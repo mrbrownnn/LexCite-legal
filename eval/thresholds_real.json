@@ -1,0 +1,13 @@
+{
+  "reranker": "BAAI/bge-reranker-v2-m3 (sigmoid, fp16 on MPS)",
+  "embedder": "BAAI/bge-m3",
+  "corpus": "data/corpus.real.json (24 docs, 4672 chunks)",
+  "dataset": "golden_real.draft.jsonl (46) + golden_real.unanswerable.draft.jsonl (9)",
+  "min_rerank_score": 0.5,
+  "min_rerank_score_balanced": 0.64,
+  "at_0.5": {"correct_refusal": 0.667, "false_refusal": 0.0},
+  "at_0.64": {"correct_refusal": 0.778, "false_refusal": 0.087},
+  "note": "0.5 = midpoint between lowest answerable top score (0.524, r45) and highest refused unanswerable (0.485, ru06). Margin is narrow; re-calibrate when the golden set grows. Lexical/hashing offline backends use a different scale (keep 0.15 there).",
+  "recall@10": 1.0,
+  "stale": 0
+}

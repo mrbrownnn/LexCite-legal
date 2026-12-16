@@ -1,0 +1,13 @@
+{"id": "g01", "type": "single", "question": "Người lao động làm hợp đồng không xác định thời hạn muốn nghỉ việc thì phải báo trước bao nhiêu ngày?", "relevant": ["45/2019/QH14:D35:K1"], "answer_keywords": ["45 ngày"]}
+{"id": "g02", "type": "single", "question": "Hợp đồng lao động 24 tháng thì nghỉ việc báo trước mấy ngày?", "relevant": ["45/2019/QH14:D35:K1"], "answer_keywords": ["30 ngày"]}
+{"id": "g03", "type": "single", "question": "Hợp đồng dưới 12 tháng muốn đơn phương chấm dứt thì báo trước bao lâu?", "relevant": ["45/2019/QH14:D35:K1"], "answer_keywords": ["03 ngày làm việc"]}
+{"id": "g04", "type": "single", "question": "Công ty trả lương chậm thì tôi có được nghỉ việc ngay không cần báo trước không?", "relevant": ["45/2019/QH14:D35:K2"], "answer_keywords": ["không cần báo trước"]}
+{"id": "g05", "type": "single", "question": "Một ngày được làm việc tối đa bao nhiêu giờ theo thời giờ làm việc bình thường?", "relevant": ["45/2019/QH14:D105:K1"], "answer_keywords": ["08 giờ"]}
+{"id": "g06", "type": "single", "question": "Nếu công ty quy định giờ làm theo tuần thì mỗi ngày làm tối đa bao nhiêu giờ?", "relevant": ["45/2019/QH14:D105:K2"], "answer_keywords": ["10 giờ"]}
+{"id": "g07", "type": "single", "question": "Người lao động được định nghĩa là ai?", "relevant": ["45/2019/QH14:D3:K1"], "answer_keywords": ["trả lương"]}
+{"id": "g08", "type": "single", "question": "Điều 105 Bộ luật Lao động quy định gì?", "relevant": ["45/2019/QH14:D105"], "answer_keywords": ["48 giờ"]}
+{"id": "g09", "type": "single", "question": "Bộ luật Lao động 2019 có hiệu lực từ ngày nào?", "relevant": ["45/2019/QH14:D220"], "answer_keywords": ["01 tháng 01 năm 2021"]}
+{"id": "g10", "type": "multi_hop", "as_of": "2095-01-01", "question": "Mức phí thử nghiệm hiện nay là bao nhiêu một lần?", "relevant": ["01/2090/QH99:D2:K1"], "must_source": "02/2094/QH99", "answer_keywords": ["150.000"]}
+{"id": "g11", "type": "multi_hop", "as_of": "2092-06-01", "question": "Năm 2092 mức phí thử nghiệm là bao nhiêu?", "relevant": ["01/2090/QH99:D2:K1"], "answer_keywords": ["100.000"]}
+{"id": "g12", "type": "multi_hop", "as_of": "2092-06-01", "question": "Muốn được miễn phí thử nghiệm thì điều kiện và hồ sơ gồm những gì?", "relevant": ["01/2090/QH99:D2:K2", "03/2091/NĐ-CP:D2"], "answer_keywords": ["5 triệu", "tờ khai"]}
+{"id": "g13", "type": "multi_hop", "as_of": "2095-01-01", "question": "Không nộp phí thử nghiệm đúng hạn thì bị xử lý thế nào?", "relevant": ["01/2090/QH99:D2:K3"], "must_not": ["01/2090/QH99:D3"], "answer_keywords": ["10 ngày"]}

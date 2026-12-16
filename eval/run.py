@@ -1,0 +1,316 @@
+"""Chạy bộ đánh giá và xuất bảng kết quả.
+
+    python -m eval.run                       # tìm kiếm + từ chối, offline (không tốn tiền)
+    python -m eval.run --generate            # thêm sinh câu trả lời, trích dẫn, giám khảo LLM (gọi API)
+    python -m eval.run --gate                # thoát mã 1 nếu chỉ số chính tụt dưới ngưỡng (dùng trong CI)
+
+Embedding và reranker: mặc định dùng bản giả lập offline (hashing / lexical) để chạy được mọi nơi.
+Đặt --embedder tei --reranker tei (cần TEI_EMBED_URL, TEI_RERANK_URL) để đo với model thật qua TEI, hoặc
+--embedder st --reranker st để chạy model thật ngay trong tiến trình (cần nhóm phụ thuộc `local-models`;
+embedding được cache ở data/cache, điểm rerank cache ở data/cache/rerank_*.json để chạy lại nhanh).
+"""
+from __future__ import annotations
+
+import argparse
+import asyncio
+import json
+import os
+import re
+import sys
+import time
+from dataclasses import replace
+from datetime import date
+from pathlib import Path
+
+from core.conversation.memory import ConversationState
+from core.corpus import Corpus
+from core.pipeline import RAGConfig, RAGPipeline
+from core.retrieval.dense import HashingEmbedder, TEIEmbedder
+from core.retrieval.rerank import LexicalReranker, TEIReranker
+from core.retrieval.search import HybridRetriever
+from eval.metrics import citation_pr, mean, percentile, recall_at_k, reciprocal_rank, stale_count
+
+ROOT = Path(__file__).parent
+DS = ROOT / "datasets"
+
+ABLATIONS: list[tuple[str, dict]] = [
+    ("chỉ vector", {"use_bm25": False, "use_dense": True, "use_rerank": False, "use_graph": False, "use_lookup": False}),
+    ("chỉ BM25", {"use_bm25": True, "use_dense": False, "use_rerank": False, "use_graph": False, "use_lookup": False}),
+    ("+ BM25 (hybrid RRF)", {"use_bm25": True, "use_dense": True, "use_rerank": False, "use_graph": False, "use_lookup": False}),
+    ("+ rerank", {"use_bm25": True, "use_dense": True, "use_rerank": True, "use_graph": False, "use_lookup": False}),
+    ("+ graph", {"use_bm25": True, "use_dense": True, "use_rerank": True, "use_graph": True, "use_lookup": False}),
+    ("+ tra đích danh", {"use_bm25": True, "use_dense": True, "use_rerank": True, "use_graph": True, "use_lookup": True}),
+]
+
+
+def load_jsonl(p: Path) -> list[dict]:
+    return [json.loads(l) for l in p.read_text(encoding="utf-8").splitlines() if l.strip()] if p.exists() else []
+
+
+def as_of_of(item: dict, default: date) -> date:
+    return date.fromisoformat(item["as_of"]) if item.get("as_of") else default
+
+
+def eval_retrieval(pipe: RAGPipeline, golden: list[dict], today: date, k: int = 10) -> dict:
+    recalls, rrs, stale, by_type, misses = [], [], 0, {}, []
+    for item in golden:
+        as_of = as_of_of(item, today)
+        hits, _ = asyncio.run(pipe.retrieve([item["question"]], as_of, question_for_lookup=item["question"]))
+        r = recall_at_k(hits, item["relevant"], k)
+        recalls.append(r)
+        rrs.append(reciprocal_rank(hits, item["relevant"]))
+        stale += stale_count(hits, as_of, item.get("must_not", []))
+        by_type.setdefault(item.get("type", "single"), []).append(r)
+        if r < 1:
+            misses.append(item["id"] if r == 0 else f"{item['id']} (một phần)")
+    return {"recall@10": mean(recalls), "mrr": mean(rrs), "stale": stale, "misses": misses,
+            **{f"recall_{t}": mean(v) for t, v in by_type.items()}}
+
+
+def eval_refusal(pipe: RAGPipeline, golden: list[dict], unans: list[dict], today: date) -> dict:
+    def top(q: str, as_of: date) -> float:
+        _hits, trace = asyncio.run(pipe.retrieve([q], as_of, question_for_lookup=q))
+        return 1.0 if trace.direct else trace.top_score
+
+    pos = [top(g["question"], as_of_of(g, today)) for g in golden]
+    neg = [top(u["question"], today) for u in unans]
+    th = pipe.cfg.min_rerank_score
+    out = {
+        "correct_refusal": mean([s < th for s in neg]) if neg else 0.0,
+        "false_refusal": mean([s < th for s in pos]) if pos else 0.0,
+    }
+    # Gợi ý ngưỡng: tối đa (từ chối đúng + trả lời đúng) / 2
+    best = max(((mean([s < t for s in neg]) + mean([s >= t for s in pos])) / 2, t)
+               for t in sorted(set(pos + neg + [th])))
+    out["suggested_threshold"] = round(best[1], 4)
+    # Ngưỡng an toàn: không từ chối nhầm câu nào có căn cứ, đặt giữa điểm thấp nhất của nhóm có căn cứ
+    # và điểm cao nhất của nhóm không căn cứ nằm dưới nó.
+    if pos:
+        below = [x for x in neg if x < min(pos)]
+        out["threshold_no_false_refusal"] = round((min(pos) + max(below)) / 2 if below else min(pos), 4)
+        out["correct_refusal_at_safe_threshold"] = mean([x < out["threshold_no_false_refusal"] for x in neg]) \
+            if neg else 0.0
+    out["scores_answerable"] = sorted(round(x, 4) for x in pos)
+    out["scores_unanswerable"] = sorted(round(x, 4) for x in neg)
+    return out
+
+
+def bench_latency(embedder, reranker, corpus: Corpus, questions: list[str], n_cands: int = 50,
+                  retriever: HybridRetriever | None = None, today: date | None = None) -> dict:
+    """Đo độ trễ embed một câu hỏi và rerank n_cands ứng viên (không dùng cache), cùng thời gian tìm
+    BM25 + vector trong bộ nhớ (embedding câu hỏi đã có trong cache nên không tính lại)."""
+    enc = getattr(embedder, "_encode", embedder.embed)
+    score = getattr(reranker, "score_uncached", reranker.score)
+    texts = [c.embed_text for c in list(corpus.chunks.values())[:n_cands]]
+    enc([questions[0]])  # khởi động
+    score(questions[0], texts[:4])
+    emb_ms, rr_ms = [], []
+    for q in questions:
+        t0 = time.perf_counter()
+        enc([q])
+        emb_ms.append((time.perf_counter() - t0) * 1000)
+        t0 = time.perf_counter()
+        score(q, texts)
+        rr_ms.append((time.perf_counter() - t0) * 1000)
+    search_ms = []
+    if retriever is not None:
+        from core.retrieval.search import SearchFilters
+        for q in questions:
+            retriever.search([q], SearchFilters(as_of=today or date.today()))  # làm nóng cache embedding
+            t0 = time.perf_counter()
+            retriever.search([q], SearchFilters(as_of=today or date.today()))
+            search_ms.append((time.perf_counter() - t0) * 1000)
+    extra = {"bm25_plus_vector_search_p50_ms": percentile(search_ms, 50)} if search_ms else {}
+    return {**extra, "embed_query_p50_ms": percentile(emb_ms, 50), "embed_query_p95_ms": percentile(emb_ms, 95),
+            f"rerank_{n_cands}_p50_ms": percentile(rr_ms, 50), f"rerank_{n_cands}_p95_ms": percentile(rr_ms, 95)}
+
+
+def make_backends(kind_embed: str, kind_rerank: str, cache_dir: Path):
+    if kind_embed == "tei":
+        embedder = TEIEmbedder(os.environ["TEI_EMBED_URL"])
+    elif kind_embed == "st":
+        from core.retrieval.local_models import SentenceTransformerEmbedder
+        embedder = SentenceTransformerEmbedder(cache_dir=cache_dir)
+    else:
+        embedder = HashingEmbedder()
+    if kind_rerank == "tei":
+        reranker = TEIReranker(os.environ["TEI_RERANK_URL"])
+    elif kind_rerank == "st":
+        from core.retrieval.local_models import CachedReranker, CrossEncoderReranker
+        reranker = CachedReranker(CrossEncoderReranker(), cache_dir)
+    else:
+        reranker = LexicalReranker()
+    return embedder, reranker
+
+
+async def eval_generation(pipe: RAGPipeline, golden: list[dict], today: date, judge: bool) -> dict:
+    rubric = (ROOT / "judge_rubric.md").read_text(encoding="utf-8")
+    precs, recs, kw, faith, corr, costs, lats, fallbacks, unverified = [], [], [], [], [], [], [], 0, 0
+    rows = []
+    for item in golden:
+        state = ConversationState(f"eval-{item['id']}")
+        if item.get("as_of"):
+            state.as_of_date = item["as_of"]
+        final = None
+        async for ev in pipe.answer(item["question"], state, today=today):
+            if ev["type"] == "final":
+                final = ev
+        assert final is not None
+        p, r = citation_pr(final.get("citations", []), item["relevant"])
+        precs.append(p)
+        recs.append(r)
+        ans = final["answer"]
+        kw.append(mean([k.lower() in ans.lower() for k in item.get("answer_keywords", [])]) if item.get("answer_keywords") else 1.0)
+        costs.append(final["cost_usd"])
+        lats.append(final["latency_ms"])
+        fallbacks += final["status"] == "regenerated"
+        unverified += bool(final.get("verification", {}).get("failed"))
+        if judge and final.get("sources"):
+            srcs = "\n".join(f"[{s['n']}] {s['article_text']}" for s in final["sources"])
+            text, _ = await pipe.llm.complete(
+                rubric, f"Câu hỏi: {item['question']}\n\nNguồn:\n{srcs}\n\nCâu trả lời:\n{ans}\n\n"
+                        f"Ý bắt buộc: {', '.join(item.get('answer_keywords', []))}",
+                model=pipe.llm.fallback_model, purpose="judge", max_tokens=1000)
+            if m := re.search(r"\{.*\}", text, re.DOTALL):
+                try:
+                    j = json.loads(m.group(0))
+                    faith.append(j["faithfulness"] / 2)
+                    corr.append(j["correctness"] / 2)
+                except (ValueError, KeyError):
+                    pass
+        rows.append({"id": item["id"], "status": final["status"], "citations": final.get("citations", []),
+                     "answer": ans})
+    (ROOT / "results" / "generation_detail.json").write_text(json.dumps(rows, ensure_ascii=False, indent=1),
+                                                            encoding="utf-8")
+    return {
+        "citation_precision": mean(precs), "citation_recall": mean(recs), "keyword_hit": mean(kw),
+        "faithfulness": mean(faith) if faith else None, "correctness": mean(corr) if corr else None,
+        "fallback_rate": fallbacks / len(golden) if golden else 0, "unverified_rate": unverified / len(golden) if golden else 0,
+        "cost_per_query_usd": mean(costs), "latency_p50_ms": percentile(lats, 50), "latency_p95_ms": percentile(lats, 95),
+    }
+
+
+async def eval_dialogues(pipe: RAGPipeline, dialogues: list[dict], today: date) -> dict:
+    turn_recall, clarify_ok = [], []
+    for d in dialogues:
+        state = ConversationState(f"eval-{d['id']}")
+        for t in d["turns"]:
+            final = None
+            async for ev in pipe.answer(t["user"], state, today=today):
+                if ev["type"] == "final":
+                    final = ev
+            cited = [pid for s in final.get("sources", []) for pid in s["provision_ids"]]
+            if t.get("relevant"):
+                turn_recall.append(mean([any(c.startswith(r) or r.startswith(c) for c in cited) for r in t["relevant"]]))
+            if "expect_clarify" in t:
+                clarify_ok.append(bool(final.get("clarify")) == t["expect_clarify"])
+    return {"dialogue_turn_recall": mean(turn_recall), "clarify_accuracy": mean(clarify_ok) if clarify_ok else None}
+
+
+def fmt(v) -> str:
+    if v is None:
+        return "–"
+    if isinstance(v, float):
+        return f"{v:.3f}" if v < 10 else f"{v:.0f}"
+    return str(v)
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--corpus", default="data/corpus.json", type=Path)
+    ap.add_argument("--embedder", choices=["hashing", "tei", "st"], default=os.getenv("EVAL_EMBEDDER", "hashing"))
+    ap.add_argument("--reranker", choices=["lexical", "tei", "st"], default=os.getenv("EVAL_RERANKER", "lexical"))
+    ap.add_argument("--cache-dir", default=Path("data/cache"), type=Path, help="cache embedding/rerank (model st)")
+    ap.add_argument("--latency", action="store_true", help="đo độ trễ embed/rerank (không cache)")
+    ap.add_argument("--generate", action="store_true")
+    ap.add_argument("--judge", action="store_true", help="chấm bằng LLM theo rubric (cần --generate)")
+    ap.add_argument("--gate", action="store_true")
+    ap.add_argument("--today", default=date.today().isoformat())
+    ap.add_argument("--golden", default=DS / "golden.jsonl", type=Path)
+    ap.add_argument("--unanswerable", default=DS / "unanswerable.jsonl", type=Path)
+    ap.add_argument("--dialogues", default=DS / "dialogues.jsonl", type=Path)
+    ap.add_argument("--out", default=ROOT / "results" / "latest.md", type=Path,
+                    help="file báo cáo markdown (kèm file .json cùng tên)")
+    args = ap.parse_args()
+
+    if not args.corpus.exists():
+        print(f"Không thấy {args.corpus}. Chạy `make ingest` trước.", file=sys.stderr)
+        return 2
+    corpus = Corpus.load(args.corpus)
+    embedder, reranker = make_backends(args.embedder, args.reranker, args.cache_dir)
+    today = date.fromisoformat(args.today)
+    golden, unans, dialogues = load_jsonl(args.golden), load_jsonl(args.unanswerable), load_jsonl(args.dialogues)
+
+    t0 = time.perf_counter()
+    retriever = HybridRetriever(corpus, embedder)
+    # Ngưỡng mặc định của RAGConfig được hiệu chỉnh cho bge-reranker-v2-m3 (st/tei); reranker lexical giả lập
+    # có thang điểm khác nên giữ 0.15 như trước.
+    default_th = RAGConfig().min_rerank_score if args.reranker in ("st", "tei") else 0.15
+    base_cfg = RAGConfig(min_rerank_score=float(os.getenv("MIN_RERANK_SCORE", default_th)))
+
+    from core.llm import AnthropicLLM
+    llm = AnthropicLLM() if args.generate else None
+    lines = [f"# Kết quả đánh giá ({date.today().isoformat()})", "",
+             (f"Corpus: {len(corpus.docs)} văn bản, {len(corpus.chunks)} chunk. Bộ câu hỏi: {len(golden)} có đáp án, "
+             f"{len(unans)} không có căn cứ, {len(dialogues)} hội thoại. Embedder: {args.embedder}, reranker: {args.reranker}."),
+             "", "## Tìm kiếm", "", "| Cấu hình | Recall@10 | MRR | Recall nhiều bước | Chunk hết hiệu lực |", "|---|---|---|---|---|"]
+    results = {}
+    for name, flags in ABLATIONS:
+        pipe = RAGPipeline(corpus, retriever, llm, reranker, replace(base_cfg, **flags))
+        r = eval_retrieval(pipe, golden, today)
+        results[name] = r
+        lines.append(f"| {name} | {fmt(r['recall@10'])} | {fmt(r['mrr'])} | {fmt(r.get('recall_multi_hop'))} | {r['stale']} |")
+    if results[ABLATIONS[-1][0]]["misses"]:
+        lines += ["", f"Câu trượt ở cấu hình đầy đủ: {', '.join(results[ABLATIONS[-1][0]]['misses'])}"]
+
+    full = RAGPipeline(corpus, retriever, llm, reranker, base_cfg)
+    ref = eval_refusal(full, golden, unans, today)
+    lines += ["", "## Từ chối khi thiếu căn cứ", "",
+              f"- Từ chối đúng (nhóm không có căn cứ): {fmt(ref['correct_refusal'])}",
+              f"- Từ chối nhầm (nhóm có căn cứ): {fmt(ref['false_refusal'])}",
+              (f"- Ngưỡng hiện tại: {base_cfg.min_rerank_score}; ngưỡng gợi ý theo dữ liệu: {ref['suggested_threshold']}"
+              f" (cân bằng); {ref.get('threshold_no_false_refusal')} (không từ chối nhầm, từ chối đúng "
+              f"{fmt(ref.get('correct_refusal_at_safe_threshold'))})")]
+
+    lat = None
+    if args.latency:
+        lat = bench_latency(embedder, reranker, corpus, [g["question"] for g in golden[:20]],
+                            n_cands=base_cfg.rerank_candidates, retriever=retriever, today=today)
+        lines += ["", "## Độ trễ (máy hiện tại, không cache)", "", "| Bước | ms |", "|---|---|"]
+        lines += [f"| {k} | {v:.0f} |" for k, v in lat.items()]
+
+    gen = None
+    if args.generate:
+        gen = asyncio.run(eval_generation(full, golden, today, args.judge))
+        dia = asyncio.run(eval_dialogues(full, dialogues, today)) if dialogues else {}
+        lines += ["", "## Câu trả lời", "", "| Chỉ số | Giá trị |", "|---|---|"]
+        for k, v in {**gen, **dia}.items():
+            lines.append(f"| {k} | {fmt(v)} |")
+
+    lines += ["", f"_Thời gian chạy: {time.perf_counter() - t0:.1f}s_"]
+    report = "\n".join(lines)
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(report + "\n", encoding="utf-8")
+    args.out.with_suffix(".json").write_text(json.dumps(
+        {"retrieval": results, "refusal": ref, "latency": lat, "generation": gen}, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(report)
+
+    if args.gate:
+        th = json.loads((ROOT / "thresholds.json").read_text())
+        final = results[ABLATIONS[-1][0]]
+        failures = []
+        if final["recall@10"] < th["recall@10"]:
+            failures.append(f"recall@10 {final['recall@10']:.3f} < {th['recall@10']}")
+        if final["stale"] > th["stale"]:
+            failures.append(f"stale {final['stale']} > {th['stale']}")
+        if ref["correct_refusal"] < th["correct_refusal"]:
+            failures.append(f"correct_refusal {ref['correct_refusal']:.3f} < {th['correct_refusal']}")
+        if failures:
+            print("\nGATE FAILED: " + "; ".join(failures), file=sys.stderr)
+            return 1
+        print("\nGATE OK")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

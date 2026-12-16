@@ -1,0 +1,2 @@
+{"id": "d01", "turns": [{"user": "Hợp đồng không xác định thời hạn nghỉ việc phải báo trước bao lâu?", "relevant": ["45/2019/QH14:D35:K1"]}, {"user": "Thế còn hợp đồng 2 năm thì sao?", "relevant": ["45/2019/QH14:D35:K1"], "rewrite_keywords": ["báo trước"]}]}
+{"id": "d02", "turns": [{"user": "Tôi muốn nghỉ việc thì báo trước bao nhiêu ngày?", "expect_clarify": true, "relevant": ["45/2019/QH14:D35:K1"]}]}
