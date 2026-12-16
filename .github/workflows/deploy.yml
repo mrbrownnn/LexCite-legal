@@ -4,7 +4,10 @@ name: Deploy
 # Production: chạy tay (workflow_dispatch) với tag image đã chạy ổn ở staging; environment "production"
 # cấu hình "Required reviewers" trong Settings > Environments nên cần người duyệt trước khi chạy.
 on:
-  push:
+  # Chỉ chạy sau khi CI trên main xanh: không build/đẩy image từ commit chưa qua test.
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
     branches: [main]
   workflow_dispatch:
     inputs:
@@ -26,13 +29,15 @@ env:
 
 jobs:
   build:
-    if: github.event_name == 'push'
+    if: github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
         with:
@@ -45,7 +50,7 @@ jobs:
           context: .
           file: Dockerfile.api
           push: true
-          tags: ${{ env.API_IMAGE }}:${{ github.sha }},${{ env.API_IMAGE }}:main
+          tags: ${{ env.API_IMAGE }}:${{ github.event.workflow_run.head_sha }},${{ env.API_IMAGE }}:main
           cache-from: type=gha,scope=api
           cache-to: type=gha,mode=max,scope=api
       - name: Build + push web
@@ -54,12 +59,13 @@ jobs:
           context: apps/web
           push: true
           build-args: API_INTERNAL_URL=http://api:8000
-          tags: ${{ env.WEB_IMAGE }}:${{ github.sha }},${{ env.WEB_IMAGE }}:main
+          tags: ${{ env.WEB_IMAGE }}:${{ github.event.workflow_run.head_sha }},${{ env.WEB_IMAGE }}:main
           cache-from: type=gha,scope=web
           cache-to: type=gha,mode=max,scope=web
 
   staging:
-    if: github.event_name == 'push'
+    # Bỏ qua cho đến khi có server staging (đặt biến repo STAGING_URL và các secret STAGING_SSH_*).
+    if: github.event_name == 'workflow_run' && vars.STAGING_URL != ''
     needs: build
     runs-on: ubuntu-latest
     environment:
@@ -72,7 +78,7 @@ jobs:
           SSH_HOST: ${{ secrets.STAGING_SSH_HOST }}
           SSH_USER: ${{ secrets.STAGING_SSH_USER }}
           KNOWN_HOSTS: ${{ secrets.STAGING_SSH_KNOWN_HOSTS }}
-          TAG: ${{ github.sha }}
+          TAG: ${{ github.event.workflow_run.head_sha }}
         run: |
           install -m 700 -d ~/.ssh
           printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
