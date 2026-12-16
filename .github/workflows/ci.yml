@@ -95,7 +95,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - name: Cấu hình dev (.env mặc định: LLM offline, billing mock, email console)
+      - name: "Cấu hình dev (.env mặc định: LLM offline, billing mock, email console)"
         run: cp .env.example .env
       - name: Dựng và chạy stack
         run: docker compose up -d --build --wait
