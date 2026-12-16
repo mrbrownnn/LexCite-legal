@@ -1,0 +1,16 @@
+{
+  "name": "legal-e2e",
+  "private": true,
+  "version": "0.1.0",
+  "description": "E2E (Playwright) trên stack docker compose thật",
+  "scripts": {
+    "test": "playwright test",
+    "report": "playwright show-report",
+    "screenshots": "playwright test --project=screenshots"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.57.0",
+    "@types/node": "^22.20.8",
+    "typescript": "^5"
+  }
+}
