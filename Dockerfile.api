@@ -1,0 +1,45 @@
+# syntax=docker/dockerfile:1.7
+# API FastAPI + lõi RAG. Build: docker compose build api
+FROM python:3.12-slim AS base
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy \
+    UV_NO_CACHE=1 \
+    VIRTUAL_ENV=/opt/venv \
+    PATH=/opt/venv/bin:$PATH
+
+COPY --from=ghcr.io/astral-sh/uv:0.8 /uv /usr/local/bin/uv
+
+WORKDIR /app
+
+# 1. Cài thư viện trước (tận dụng cache layer khi chỉ đổi code).
+COPY pyproject.toml README.md ./
+RUN uv venv /opt/venv \
+    && uv pip install -p /opt/venv/bin/python -r pyproject.toml
+
+# 2. Mã nguồn (không gồm apps/web — xem .dockerignore).
+COPY core ./core
+COPY apps/__init__.py ./apps/__init__.py
+COPY apps/api ./apps/api
+COPY eval ./eval
+COPY db ./db
+COPY scripts ./scripts
+COPY data/manifest.jsonl ./data/manifest.jsonl
+# Corpus demo dựng từ tests/fixtures; production nạp từ Postgres hoặc mount data/corpus.json.
+COPY tests/fixtures ./tests/fixtures
+
+RUN python -m core.ingest.cli --manifest data/manifest.jsonl --out data/corpus.json \
+    && useradd --system --uid 10001 --home-dir /app --shell /usr/sbin/nologin app \
+    && mkdir -p /app/keys /app/data/raw \
+    && chown -R app:app /app/keys /app/data
+
+USER app
+
+EXPOSE 8000
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
+    CMD python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=4).status == 200 else 1)"
+
+# Chạy migration (có advisory lock, an toàn khi nhiều replica) rồi khởi động API.
+CMD ["sh", "-c", "python -m apps.api.migrate && exec uvicorn apps.api.main:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips='*'"]

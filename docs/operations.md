@@ -1,0 +1,190 @@
+# Vận hành
+
+Tài liệu cho người triển khai và trực hệ thống. Lệnh tắt nằm trong `Makefile` (`make help`).
+
+## 1. Môi trường
+
+| | dev | staging | prod |
+|---|---|---|---|
+| Chạy ở đâu | máy lập trình viên | 1 VPS, `docker compose` | VPS/VM riêng, `docker compose` (hoặc nhiều replica sau load balancer) |
+| Cách khởi động | `make dev` (Postgres + Redis bằng compose, API `uvicorn --reload`, web `next dev`) hoặc `make up` | tự động khi push `main` | `workflow_dispatch` + người duyệt |
+| Embedding / rerank | `EMBEDDER=hashing`, `RERANKER=lexical` (giả lập, không cần GPU) | `make models-up` (TEI bge-m3 + bge-reranker-v2-m3) | TEI (CPU, hoặc GPU với image `ghcr.io/huggingface/text-embeddings-inference:<gpu-tag>`) |
+| LLM | `LLM_PROVIDER=offline` | `anthropic`, khóa riêng của staging, trần chi phí thấp | `anthropic`, khóa production |
+| Thanh toán / email | `mock` / `console` | Stripe test mode / Resend (tên miền phụ) | Stripe live / Resend |
+| `COOKIE_SECURE` | `false` | `true` | `true` |
+| Dữ liệu | corpus demo (`tests/fixtures`) | bản sao kho văn bản production, **không** có dữ liệu người dùng thật | thật |
+
+Cổng trên máy khi chạy compose: Postgres **5433**, Redis **6380**, API 8000, web 3000 (tránh đụng Postgres/Redis cài sẵn).
+Biến môi trường: xem `.env.example` (mọi biến đều có chú thích). `.env` không bao giờ được commit; trên máy chủ đặt ở
+`/srv/legalrag/.env`, quyền `600`, chủ sở hữu là user chạy docker.
+
+## 2. Luồng triển khai
+
+```
+PR ──► CI (ruff, pytest với Postgres+Redis thật, ingest, eval --gate, web lint/test/build, audit phụ thuộc)
+merge main ──► Deploy: build image api + web ──► push GHCR (tag = sha commit, và :main)
+           ──► staging: ssh -> docker compose pull && up -d --no-build ──► kiểm tra /api/healthz
+thủ công   ──► Actions > Deploy > Run workflow (image_tag = sha đã chạy ổn ở staging)
+           ──► environment "production" chờ người duyệt ──► backup DB ──► pull + up -d ──► healthz
+```
+
+Chuẩn bị máy chủ (một lần): cài Docker; `git clone` repo vào `/srv/legalrag` (chỉ cần `docker-compose.yml`, `scripts/`,
+`.env`); `docker login ghcr.io` bằng token chỉ có quyền `read:packages`; tạo user deploy và thêm public key.
+
+Secrets GitHub (Settings > Environments, chỉ ghi tên, không bao giờ ghi giá trị vào repo):
+`STAGING_SSH_KEY`, `STAGING_SSH_HOST`, `STAGING_SSH_USER`, `STAGING_SSH_KNOWN_HOSTS`, `PROD_SSH_KEY`, `PROD_SSH_HOST`,
+`PROD_SSH_USER`, `PROD_SSH_KNOWN_HOSTS`; biến `STAGING_URL`, `PRODUCTION_URL`. Environment `production` bật
+**Required reviewers** và chỉ cho branch `main`.
+
+Quay lui (rollback) phiên bản: chạy lại workflow production với `image_tag` của bản trước. Image cũ vẫn còn trên GHCR.
+
+## 3. Migration và quay lui
+
+- Migration là file SQL đánh số trong `db/migrations/` (`001_init.sql`, `002_...sql`), áp dụng bằng
+  `python -m apps.api.migrate` (container api chạy lệnh này trước uvicorn). Bảng `schema_migrations` ghi file đã áp dụng;
+  advisory lock đảm bảo nhiều replica khởi động cùng lúc không chạy trùng. Mỗi file chạy trong một transaction.
+- **Chỉ tiến, không lùi.** Không viết migration "down". Thay vào đó mọi migration phải **tương thích ngược với bản
+  code đang chạy** (expand → migrate → contract):
+  1. *expand*: thêm cột/bảng mới (cho phép NULL hoặc có DEFAULT), không đổi tên, không xóa;
+  2. triển khai code đọc/ghi cả hai dạng; backfill dữ liệu bằng job riêng;
+  3. *contract*: ở một bản phát hành sau, xóa cột cũ.
+  Nhờ vậy quay lui code (chạy image cũ) luôn an toàn với schema mới.
+- Tạo index trên bảng lớn bằng `CREATE INDEX CONCURRENTLY` trong file migration riêng (không trong transaction).
+- Khi một migration hỏng dữ liệu: dừng api → khôi phục bản sao lưu tự động chụp ngay trước triển khai (xem mục 4) →
+  chạy image cũ.
+
+## 4. Sao lưu và diễn tập khôi phục
+
+- `make backup` = `scripts/backup.sh` (pg_dump định dạng custom vào `backups/<db>-YYYYmmdd-HHMMSS.dump`, quyền 600,
+  giữ 7 bản mới nhất, chỉnh bằng `BACKUP_KEEP`) rồi `scripts/verify_backup.sh`.
+- Lịch: cron hằng đêm trên máy chủ, ví dụ `15 2 * * * cd /srv/legalrag && make backup >> /var/log/legalrag-backup.log 2>&1`;
+  thêm một bản trước mỗi lần deploy production (workflow đã làm).
+- **Sao lưu ra ngoài máy chủ**: đồng bộ `backups/` lên object storage khác vùng (S3/R2/B2) có mã hóa phía server và
+  lifecycle 30 ngày, ví dụ `rclone copy backups/ remote:legalrag-backups`. Bản sao chỉ nằm trên cùng máy chủ thì không phải
+  bản sao lưu.
+- **Diễn tập khôi phục** (tự động sau mỗi backup, và làm tay mỗi quý): `scripts/verify_backup.sh [FILE]` nạp bản dump vào
+  một database tạm, đếm dòng các bảng chính, rồi xóa DB tạm. Mã thoát khác 0 = bản sao lưu hỏng → cảnh báo.
+- Khôi phục thật: `docker compose stop api` → `make restore FILE=backups/....dump` (nạp vào `<db>_restore`, kiểm tra,
+  hỏi xác nhận, rồi đổi tên `<db>` → `<db>_old_<ts>` và `<db>_restore` → `<db>`) → `docker compose start api`.
+  DB cũ được giữ để so sánh; xóa tay khi chắc chắn.
+- Các script tự chọn cách chạy: biến `PG_CONTAINER` (docker exec), service compose `postgres` đang chạy, hoặc binary
+  trên máy với biến libpq (`PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD`, `PGDATABASE`).
+- Redis chỉ chứa dữ liệu tạm (rate limit, hạn mức trong ngày, cache): không cần sao lưu; bật AOF để giữ qua khởi động lại.
+- Khóa JWT (`JWT_KEYS_DIR`, volume `jwtkeys`) sao lưu riêng, mã hóa (mất khóa = mọi người phải đăng nhập lại, không mất dữ liệu).
+
+## 5. Dữ liệu pháp luật
+
+- `make ingest` dựng `data/corpus.json`; `make ingest-pg` nạp Postgres (idempotent: chạy lại chỉ cập nhật, chỉ embed
+  chunk đổi nội dung, xóa chunk không còn).
+- Job hằng ngày `make jobs-daily` (`core/ingest/update_job.py`): tải lại theo manifest (`core/ingest/crawl.py`: tôn trọng
+  robots.txt, giãn cách ≥ 3 giây, ETag/Last-Modified) → dựng lại toàn bộ corpus + graph + hiệu lực → so sánh với bản trước
+  → nạp Postgres → nếu có thay đổi: `SADD corpus:changed <doc_id...>` (TTL 7 ngày) và `PUBLISH corpus:reload
+  {"doc_ids": [...], "provision_ids": [...], "removed_docs": [...], "at": ...}`. API nghe kênh `corpus:reload` để nạp lại
+  corpus và xóa semantic cache theo doc_id; danh sách `provision_ids` dùng để báo người theo dõi điều khoản.
+  Cron gợi ý: `30 1 * * *`.
+- **Trước khi thêm nguồn crawl mới, đọc điều khoản sử dụng của trang.** Ưu tiên vbpl.vn và Công báo; không crawl trang
+  tổng hợp thương mại khi chưa có thỏa thuận.
+- Cạnh graph không chắc chắn: `python -m core.ingest.cli --confirm-edges` gửi một batch tới model nhỏ (Message Batches,
+  rẻ hơn 50%) lúc nạp; không có lệnh gọi LLM nào cho graph lúc người dùng hỏi. Mỗi lần nạp lớn, lấy mẫu 50 cạnh kiểm tra
+  tay (cột `legal_edges.verified`).
+- PDF scan: `core/ingest/ocr.py` (cài `.[ocr]` + Tesseract `vie`), văn bản OCR được gắn cờ `ocr` và giao diện cảnh báo.
+- Đổi embedder (hashing → TEI, hoặc đổi model) phải nạp lại toàn bộ vector: `load_corpus_to_postgres(..., reembed=True)`.
+
+## 6. Giám sát và cảnh báo
+
+- **Sentry** (`SENTRY_DSN`) cho api và web: lỗi chưa bắt, hiệu năng (sample 10%). Lọc PII trước khi gửi (api đã che
+  email/SĐT/CCCD trong log bằng `apps/api/pii.py`; bật `send_default_pii=False`).
+- **Uptime**: dịch vụ ngoài (UptimeRobot, Better Stack...) gọi `GET /api/healthz` (sống) và `/api/readyz` (DB + Redis)
+  mỗi phút, báo khi 2 lần liên tiếp lỗi.
+- **Ngưỡng** — `scripts/alert_check.py` chạy mỗi 5 phút (`*/5 * * * * cd /srv/legalrag && docker compose exec -T api python
+  scripts/alert_check.py`), đọc `usage_events` và bộ đếm Redis `metrics:errors:<YYYYMMDDHH>` (API INCR khi trả 5xx):
+
+  | Chỉ số | Mặc định | Biến |
+  |---|---|---|
+  | Tỷ lệ câu hỏi lỗi trong 15 phút (khi ≥ 20 câu) | > 5% | `ALERT_ERROR_RATE`, `ALERT_MIN_REQUESTS` |
+  | p95 độ trễ trả lời | > 15 s | `ALERT_P95_MS` |
+  | Lỗi 5xx trong giờ hiện tại | > 50 | `ALERT_ERRORS_PER_HOUR` |
+  | Chi phí LLM từ 00:00 (giờ VN) | > 80% `LLM_DAILY_COST_CAP_USD` | `ALERT_COST_USD` |
+
+  Có `TELEGRAM_BOT_TOKEN` + `TELEGRAM_CHAT_ID` thì gửi vào nhóm trực (tạo bot bằng @BotFather, thêm bot vào nhóm, lấy
+  chat id qua `getUpdates`). Muốn nhận email thay Telegram: chuyển stdout của cron qua `MAILTO`.
+- Theo dõi thêm hằng tuần: tỷ lệ `no_basis` (từ chối vì thiếu căn cứ), tỷ lệ phản hồi 👎, kết quả `eval` trên golden set.
+
+## 7. Sự cố nhà cung cấp LLM
+
+1. Lỗi tạm thời (429/5xx/overloaded): SDK tự thử lại (mặc định 2 lần, backoff). Model dự phòng `LLM_FALLBACK_MODEL` dùng
+   khi kiểm chứng trích dẫn thất bại; model hỗ trợ được bật server-side fallback khi bị từ chối theo chính sách.
+2. Sự cố kéo dài (status.anthropic.com): mục tiêu là API vẫn phục vụ **tra cứu không sinh câu trả lời** — trả về các điều khoản tìm
+   được kèm trích dẫn và thông báo "chức năng trả lời tạm gián đoạn"; semantic cache vẫn trả câu đã có. Không chuyển sang
+   model/nhà cung cấp chưa được đánh giá bằng `eval` (câu trả lời pháp luật sai nguy hiểm hơn không trả lời).
+   *Cần kiểm tra apps/api đã có chế độ "chỉ tra cứu" này chưa; nếu chưa, tạm đặt `LLM_PROVIDER=offline` và thông báo trên trang trạng thái.*
+3. Đặt trạng thái trên trang `/status`, ghi sự cố vào nhật ký, sau sự cố xem lại `usage_events` có `status='error'`.
+4. Vượt trần chi phí ngày (`LLM_DAILY_COST_CAP_USD`): cảnh báo ở mức 80%; chính sách khi chạm trần (ưu tiên gói trả phí) do API thực thi — xác nhận hành vi trong apps/api.
+
+## 8. Xoay khóa
+
+- **JWT** (EdDSA, `JWT_KEYS_DIR`, mỗi file `.pem` một khóa, kid = tên file; ký bằng khóa mới nhất, xác minh bằng mọi khóa,
+  JWKS công khai ở `/.well-known/jwks.json`). Quy trình 90 ngày/lần hoặc ngay khi nghi lộ:
+  1. tạo khóa mới trong thư mục (khởi động api với thư mục rỗng sẽ tự sinh; hoặc
+     `openssl genpkey -algorithm ed25519 -out keys/$(date +%Y%m%d)-new.pem`), `chmod 600`;
+  2. khởi động lại api (mọi replica cùng volume) → token mới ký bằng khóa mới, token cũ vẫn hợp lệ;
+  3. sau ≥ `ACCESS_TOKEN_TTL_SECONDS` (15 phút) xóa khóa cũ và khởi động lại.
+  Nếu khóa bị lộ: xóa khóa cũ ngay (mọi access token cũ mất hiệu lực, người dùng tự refresh) và thu hồi mọi phiên nếu cần.
+- `ANTHROPIC_API_KEY`, `STRIPE_*`, `RESEND_API_KEY`, `GOOGLE_CLIENT_SECRET`: tạo khóa mới ở trang nhà cung cấp → cập
+  nhật `.env` → `docker compose up -d api` → thu hồi khóa cũ. Webhook Stripe: Stripe cho phép hai secret song song trong lúc
+  chuyển.
+- Mật khẩu Postgres: `ALTER ROLE legal PASSWORD '...'` → cập nhật `.env` → khởi động lại api.
+- Khóa SSH deploy, token GHCR: xoay mỗi năm; cập nhật GitHub Environments secrets.
+
+## 9. OWASP API Security Top 10 (2023) — đối chiếu với mã
+
+| Rủi ro | Biện pháp trong hệ thống | Kiểm tra |
+|---|---|---|
+| API1 Broken Object Level Authorization | Mọi truy vấn dữ liệu người dùng lọc theo `org_id` từ token; **RLS FORCE** trên `conversations`, `messages`, `usage_events`, `api_keys`, `provision_watches`, `legal_*` làm lớp chặn thứ hai (`app.org_id` đặt mỗi transaction). Id là UUID ngẫu nhiên. | test truy cập chéo tổ chức trong `tests/api` |
+| API2 Broken Authentication | JWT EdDSA 15 phút, chỉ chấp nhận `alg=EdDSA`, kiểm tra `iss/aud/exp`; refresh token xoay vòng, dùng lại token cũ → thu hồi cả phiên; mật khẩu Argon2; TOTP 2FA (bắt buộc cho admin); rate limit đăng nhập. | |
+| API3 Broken Object Property Level Authorization | Schema Pydantic riêng cho input/output, không trả `password_hash`, `totp_secret`; không cho client gán `role`, `is_admin`, `plan`. | |
+| API4 Unrestricted Resource Consumption | Rate limit theo phút + hạn mức ngày theo gói (Redis), `MAX_QUESTION_CHARS`, `MAX_UPLOAD_MB` (middleware giới hạn body), trần chi phí LLM ngày, timeout gọi LLM/TEI. | |
+| API5 Broken Function Level Authorization | `require_role`, `require_admin` (kèm 2FA), `require_feature` theo entitlement đọc từ DB. | |
+| API6 Unrestricted Access to Sensitive Business Flows | Hạn mức theo gói, xác minh email trước khi dùng, chống lạm dụng đăng ký (rate limit theo IP), webhook thanh toán idempotent theo `event_id`. | |
+| API7 SSRF | API không tải URL do người dùng cung cấp. Crawler chỉ tải URL trong manifest do quản trị viên duyệt, chỉ `http(s)`, chạy ở job nạp dữ liệu (không trong tiến trình API). | |
+| API8 Security Misconfiguration | `COOKIE_SECURE`, cookie `HttpOnly` + `SameSite=Lax`, CORS danh sách trắng, header bảo mật ở web, container chạy user không phải root, không lộ stack trace (lỗi dạng `{"error","message"}`), `.env` ngoài repo. | `make lint`, audit CI |
+| API9 Improper Inventory Management | Mọi endpoint có tiền tố `/api/v1`, hợp đồng trong `docs/api.md`; staging tách khóa và dữ liệu với prod; không để môi trường thử nghiệm mở công khai. | |
+| API10 Unsafe Consumption of APIs | Kết quả LLM được kiểm chứng trích dẫn trước khi hiển thị; JSON từ LLM parse theo schema; webhook Stripe xác minh chữ ký; OAuth Google xác minh id_token qua JWKS. | |
+
+## 10. Bảo vệ dữ liệu cá nhân — Nghị định 13/2023/NĐ-CP (việc cần làm, **xác nhận với luật sư**)
+
+Danh sách dưới đây là việc cần rà soát, không phải ý kiến pháp lý.
+
+- [ ] Xác định vai trò: bên Kiểm soát và xử lý dữ liệu cá nhân (với tài khoản cá nhân) / bên Xử lý (với dữ liệu tổ chức
+      khách hàng tải lên). Ghi vào điều khoản dịch vụ.
+- [ ] Thông báo xử lý dữ liệu và **sự đồng ý** rõ ràng, tách riêng từng mục đích (cung cấp dịch vụ, email marketing,
+      cải thiện chất lượng bằng hội thoại) — không dùng ô đánh dấu sẵn; lưu bằng chứng đồng ý.
+- [ ] Phân loại dữ liệu: câu hỏi pháp lý có thể chứa **dữ liệu nhạy cảm** (sức khỏe, tình trạng hôn nhân, tiền án, tài
+      chính...). Cảnh báo người dùng không nhập thông tin định danh; cân nhắc tự che PII trước khi gửi LLM.
+- [ ] Hồ sơ **đánh giá tác động xử lý dữ liệu cá nhân** (DPIA) — lưu tại doanh nghiệp, gửi Bộ Công an (A05) trong 60 ngày
+      kể từ khi xử lý.
+- [ ] **Chuyển dữ liệu ra nước ngoài** (LLM, Sentry, Resend, Stripe, hosting nước ngoài): hồ sơ đánh giá tác động chuyển dữ
+      liệu ra nước ngoài, gửi A05; ghi rõ trong chính sách quyền riêng tư; ký DPA với từng nhà cung cấp.
+- [ ] Quyền của chủ thể dữ liệu: xem, sửa, **xóa tài khoản và dữ liệu**, rút lại đồng ý, xuất dữ liệu — có chức năng
+      trong trang tài khoản; quy trình phản hồi trong thời hạn luật định (72 giờ với yêu cầu rút đồng ý / xóa — xác nhận).
+- [ ] Thời hạn lưu trữ: theo `history_days` của gói; xóa định kỳ hội thoại hết hạn; log ứng dụng ≤ 90 ngày; bản sao lưu
+      30 ngày.
+- [ ] **Thông báo vi phạm** dữ liệu cá nhân cho A05 trong 72 giờ; quy trình nội bộ và mẫu thông báo.
+- [ ] Chỉ định bộ phận/nhân sự bảo vệ dữ liệu cá nhân; đào tạo người có quyền truy cập trang admin.
+- [ ] Biện pháp kỹ thuật: mã hóa đường truyền (TLS), mã hóa bản sao lưu, RLS, nhật ký truy cập admin (`audit_log`), che
+      PII trong log, phân quyền tối thiểu.
+- [ ] Trẻ em: không phục vụ người dưới 16 tuổi nếu không có đồng ý của cha mẹ/người giám hộ (điều khoản + xác nhận tuổi).
+- [ ] Rà soát thêm Luật Bảo vệ dữ liệu cá nhân 2025 (hiệu lực 01/01/2026) và văn bản hướng dẫn thay thế/bổ sung NĐ 13.
+
+## 11. Email: SPF, DKIM, DMARC
+
+Gửi qua Resend (hoặc dịch vụ tương đương) bằng tên miền riêng, ví dụ `mail.example.vn`:
+
+- **SPF**: bản ghi TXT cho tên miền gửi, ví dụ `v=spf1 include:amazonses.com ~all` (dùng đúng giá trị nhà cung cấp đưa).
+  Mỗi tên miền chỉ một bản ghi SPF; tổng số lookup ≤ 10.
+- **DKIM**: thêm các bản ghi CNAME/TXT nhà cung cấp sinh ra (`resend._domainkey...`), chờ trạng thái "verified".
+- **DMARC**: `_dmarc.example.vn TXT "v=DMARC1; p=none; rua=mailto:dmarc@example.vn"` trong 2–4 tuần đầu để đọc báo cáo,
+  sau đó nâng lên `p=quarantine` rồi `p=reject`.
+- `EMAIL_FROM` phải thuộc tên miền đã xác minh. Dùng tên miền phụ cho email giao dịch để tách uy tín với email marketing.
+- Kiểm tra bằng mail-tester.com và header `Authentication-Results` (spf=pass, dkim=pass, dmarc=pass).
+- Staging dùng tên miền phụ khác hoặc chế độ `console` để không gửi nhầm cho người dùng thật.

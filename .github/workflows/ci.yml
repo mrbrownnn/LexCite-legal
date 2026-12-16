@@ -1,0 +1,156 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: legal_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 3s --health-retries 20
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 3s --health-retries 20
+    env:
+      ENV: test
+      # Test API (backend) dùng legal_test; test core/store xóa schema nên dùng DB riêng.
+      DATABASE_URL: postgresql://postgres:test@localhost:5432/legal_test
+      TEST_DATABASE_URL: postgresql://postgres:test@localhost:5432/legal_test
+      STORE_TEST_DATABASE_URL: postgresql://postgres:test@localhost:5432/legal_store_test
+      REDIS_URL: redis://localhost:6379/0
+      TEST_REDIS_URL: redis://localhost:6379/0
+      EMBEDDER: hashing
+      RERANKER: lexical
+      LLM_PROVIDER: offline
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - name: Cài thư viện
+        run: |
+          uv venv -p 3.12 .venv
+          uv pip install -p .venv/bin/python -e '.[dev]'
+      - name: Ruff
+        run: .venv/bin/ruff check core apps eval scripts tests
+      - name: Tạo DB cho test core/store
+        run: PGPASSWORD=test psql -h localhost -U postgres -c 'CREATE DATABASE legal_store_test'
+      - name: Dựng corpus demo
+        run: .venv/bin/python -m core.ingest.cli --manifest data/manifest.jsonl --out data/corpus.json
+      - name: Pytest
+        run: .venv/bin/pytest -q
+      - name: Eval gate
+        run: .venv/bin/python -m eval.run --gate
+      - name: Lưu kết quả eval
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-results
+          path: eval/results/
+          if-no-files-found: ignore
+
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+        env:
+          API_INTERNAL_URL: http://localhost:8000
+          NEXT_TELEMETRY_DISABLED: "1"
+
+  e2e:
+    # Toàn bộ sản phẩm trên stack docker compose thật (postgres, redis, api, web), trình duyệt Chromium.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cấu hình dev (.env mặc định: LLM offline, billing mock, email console)
+        run: cp .env.example .env
+      - name: Dựng và chạy stack
+        run: docker compose up -d --build --wait
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+      - name: Cài Playwright
+        working-directory: e2e
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+      - name: Chạy E2E
+        working-directory: e2e
+        env:
+          E2E_BASE_URL: http://localhost:3000
+        run: npx playwright test --project=chromium
+      - name: Log compose khi lỗi
+        if: failure()
+        run: docker compose logs --no-color > e2e/compose.log 2>&1 || true
+      - name: Lưu báo cáo Playwright
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            e2e/playwright-report/
+            e2e/test-results/
+            e2e/compose.log
+          retention-days: 7
+      - name: Dừng stack
+        if: always()
+        run: docker compose down -v
+
+  audit:
+    # Kiểm tra lỗ hổng phụ thuộc. continue-on-error: không chặn merge (lỗ hổng chưa có bản vá sẽ làm đỏ mãi),
+    # nhưng kết quả hiện trong log/summary để xử lý hằng tuần.
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - name: pip-audit
+        continue-on-error: true
+        run: |
+          uv venv -p 3.12 .venv
+          uv pip install -p .venv/bin/python -e .
+          uvx pip-audit --python .venv/bin/python --progress-spinner off
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: npm audit
+        continue-on-error: true
+        working-directory: apps/web
+        run: npm audit --audit-level=high

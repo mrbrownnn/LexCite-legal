@@ -1,0 +1,111 @@
+# Hỏi đáp pháp luật — môi trường chạy bằng Docker Compose.
+#   docker compose up -d                      # postgres, redis, api, web (EMBEDDER=hashing, RERANKER=lexical)
+#   make models-up                            # thêm TEI bge-m3 + bge-reranker-v2-m3 (profile models)
+# Cổng trên máy: postgres 5433, redis 6380 (tránh đụng bản cài sẵn), api 8000, web 3000.
+name: legalrag
+
+x-restart: &restart
+  restart: unless-stopped
+
+services:
+  postgres:
+    <<: *restart
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-legal}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-legal}
+      POSTGRES_DB: ${POSTGRES_DB:-legal}
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    <<: *restart
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    ports:
+      - "6380:6379"
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  api:
+    <<: *restart
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    image: ${API_IMAGE:-legalrag-api:local}
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      # Địa chỉ nội bộ trong mạng compose (ghi đè giá trị localhost:5433 / 6380 trong .env dùng cho dev trên máy).
+      DATABASE_URL: postgresql://${POSTGRES_USER:-legal}:${POSTGRES_PASSWORD:-legal}@postgres:5432/${POSTGRES_DB:-legal}
+      REDIS_URL: redis://redis:6379/0
+      JWT_KEYS_DIR: /app/keys
+      EMBEDDER: ${EMBEDDER:-hashing}
+      RERANKER: ${RERANKER:-lexical}
+      TEI_EMBED_URL: http://tei-embed:80
+      TEI_RERANK_URL: http://tei-rerank:80
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+    volumes:
+      - jwtkeys:/app/keys
+
+  web:
+    <<: *restart
+    build:
+      context: apps/web
+      args:
+        API_INTERNAL_URL: http://api:8000
+    image: ${WEB_IMAGE:-legalrag-web:local}
+    environment:
+      API_INTERNAL_URL: http://api:8000
+      NODE_ENV: production
+    depends_on:
+      - api
+    ports:
+      # WEB_PORT: đổi cổng trên máy nếu 3000 đã bị chiếm (vd. WEB_PORT=3001 docker compose up -d)
+      - "${WEB_PORT:-3000}:3000"
+
+  # ---------- profile "models": embedding + rerank tự host (CPU). Bật bằng: make models-up
+  tei-embed:
+    <<: *restart
+    profiles: ["models"]
+    image: ghcr.io/huggingface/text-embeddings-inference:cpu-1.8
+    command: ["--model-id", "BAAI/bge-m3", "--max-client-batch-size", "64"]
+    ports:
+      - "8080:80"
+    volumes:
+      - tei-models:/data
+
+  tei-rerank:
+    <<: *restart
+    profiles: ["models"]
+    image: ghcr.io/huggingface/text-embeddings-inference:cpu-1.8
+    command: ["--model-id", "BAAI/bge-reranker-v2-m3"]
+    ports:
+      - "8081:80"
+    volumes:
+      - tei-models:/data
+
+volumes:
+  pgdata:
+  redisdata:
+  jwtkeys:
+  tei-models:
