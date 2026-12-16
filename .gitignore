@@ -1,0 +1,47 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
+dist/
+build/
+
+# Node / Next.js
+node_modules/
+.next/
+apps/web/out/
+*.tsbuildinfo
+
+# Bí mật và khóa — KHÔNG commit
+.env
+.env.*
+!.env.example
+keys/
+*.pem
+
+# Dữ liệu
+data/raw/
+backups/
+*.dump
+
+# Kết quả đánh giá (giữ latest.md để xem trong PR)
+eval/results/*.json
+
+# Khác
+.DS_Store
+.idea/
+.vscode/
+coverage/
+data/cache/
+
+# Artefact sinh ra (tạo lại bằng make ingest)
+data/corpus.real.json
+
+# Playwright
+e2e/test-results/
+e2e/playwright-report/
+e2e/blob-report/
+e2e/.auth/

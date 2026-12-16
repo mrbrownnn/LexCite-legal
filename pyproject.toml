@@ -1,0 +1,57 @@
+[project]
+name = "legal-rag"
+version = "0.1.0"
+description = "Hỏi đáp pháp luật Việt Nam có dẫn nguồn (RAG + knowledge graph + SaaS)"
+requires-python = ">=3.12"
+dependencies = [
+    "anthropic>=1.0",
+    "pydantic>=2.7",
+    "pydantic-settings>=2.3",
+    "httpx>=0.27",
+    "numpy>=1.26",
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.30",
+    "sse-starlette>=2.1",
+    "asyncpg>=0.29",
+    "pgvector>=0.3",
+    "redis>=5.0",
+    "pyjwt[crypto]>=2.9",
+    "argon2-cffi>=23.1",
+    "pyotp>=2.9",
+    "selectolax>=0.3",
+    "email-validator>=2.2",
+    "python-multipart>=0.0.9",
+    "reportlab>=4.0",
+    "python-docx>=1.1",
+    "pypdf>=4.0",
+]
+
+[project.optional-dependencies]
+vi = ["underthesea>=6.8"]
+# OCR PDF scan (core/ingest/ocr.py); cần thêm Tesseract hệ thống + gói ngôn ngữ vie (và poppler cho pdf2image).
+ocr = ["pypdf>=4.0", "pytesseract>=0.3.10", "pdf2image>=1.17", "pillow>=10"]
+dev = ["pytest>=8", "pytest-asyncio>=0.23", "ruff>=0.6"]
+# bge-m3 / bge-reranker-v2-m3 chạy trong tiến trình, không cần TEI (core/retrieval/local_models.py; eval --embedder st).
+local-models = ["sentence-transformers>=3.0", "torch>=2.2"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+pythonpath = ["."]
+markers = ["slow: test chậm (corpus tổng hợp lớn); bỏ qua bằng -m \"not slow\""]
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+
+[tool.ruff.lint.flake8-bugbear]
+# FastAPI dùng Depends/Query/File làm giá trị mặc định của tham số.
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Query", "fastapi.File", "fastapi.Body", "fastapi.Header"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["core", "apps", "eval"]

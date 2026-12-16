@@ -1,0 +1,25 @@
+# Giữ context build nhỏ và không lọt bí mật vào image.
+.git
+.github
+.venv
+**/__pycache__
+**/*.py[cod]
+.pytest_cache
+.ruff_cache
+.env
+.env.*
+!.env.example
+keys/
+backups/
+*.dump
+data/raw/
+data/corpus.json
+eval/results/
+apps/web/node_modules
+apps/web/.next
+**/node_modules
+docs/
+*.md
+!README.md
+!eval/*.md
+.DS_Store
