@@ -1,0 +1,57 @@
+"use client";
+
+import { memo, useMemo } from "react";
+import ReactMarkdown, { type Components } from "react-markdown";
+import remarkGfm from "remark-gfm";
+import { citeNumberFromHref, linkifyCitations } from "@/lib/citations";
+
+type Props = {
+  content: string;
+  /** Các số nguồn hợp lệ; nếu bỏ trống thì mọi [n] đều thành chip. */
+  validNumbers?: number[];
+  onCite?: (n: number) => void;
+  streaming?: boolean;
+};
+
+function AnswerMarkdownImpl({ content, validNumbers, onCite, streaming }: Props) {
+  const md = useMemo(
+    () => linkifyCitations(content, validNumbers && validNumbers.length ? new Set(validNumbers) : undefined),
+    [content, validNumbers],
+  );
+  const components = useMemo<Components>(
+    () => ({
+      a({ href, children, ...rest }) {
+        const n = citeNumberFromHref(href);
+        if (n !== null) {
+          return (
+            <button
+              type="button"
+              className="cite-chip mx-0.5 inline-flex h-5 min-w-5 -translate-y-px items-center justify-center rounded-md bg-brand-soft px-1 align-baseline text-[11px] font-semibold text-brand hover:bg-brand hover:text-brand-fg focus-visible:outline-2 focus-visible:outline-brand"
+              aria-label={`Xem nguồn số ${n}`}
+              onClick={() => onCite?.(n)}
+            >
+              {n}
+            </button>
+          );
+        }
+        // Liên kết ngoài: mở tab mới, không gửi referrer
+        void rest;
+        return (
+          <a href={href} target="_blank" rel="noopener noreferrer nofollow">
+            {children}
+          </a>
+        );
+      },
+    }),
+    [onCite],
+  );
+  return (
+    <div className={`prose-answer text-[15px] ${streaming ? "caret" : ""}`}>
+      <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
+        {md}
+      </ReactMarkdown>
+    </div>
+  );
+}
+
+export const AnswerMarkdown = memo(AnswerMarkdownImpl);

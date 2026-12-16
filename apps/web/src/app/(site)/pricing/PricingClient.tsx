@@ -1,0 +1,184 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { Check, Minus } from "lucide-react";
+import { api, errorMessage } from "@/lib/api";
+import type { Plan, PlanId } from "@/lib/types";
+import { ENTITLEMENT_ROWS, FALLBACK_PLANS, PLAN_TAGLINES } from "@/lib/plans";
+import { formatVnd } from "@/lib/format";
+import { useAuth } from "@/components/auth/AuthProvider";
+import { Alert } from "@/components/ui/Alert";
+
+function Cell({ v }: { v: string | boolean }) {
+  if (v === true) return <Check className="mx-auto h-4 w-4 text-brand" aria-label="Có" />;
+  if (v === false) return <Minus className="mx-auto h-4 w-4 text-fg-muted" aria-label="Không" />;
+  return <span>{v}</span>;
+}
+
+// Gói trả phí chưa có giá niêm yết (Business): không mua trực tuyến, API checkout từ chối -> hiện "Liên hệ".
+function isContactSales(p: Plan): boolean {
+  return p.id !== "free" && !p.price_vnd;
+}
+
+export function PricingClient() {
+  const router = useRouter();
+  const { status, me } = useAuth();
+  const [plans, setPlans] = useState<Plan[]>(FALLBACK_PLANS);
+  const [fallback, setFallback] = useState(false);
+  const [busy, setBusy] = useState<PlanId | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .get<Plan[]>("/plans", { auth: false })
+      .then((p) => {
+        if (!cancelled && Array.isArray(p) && p.length) setPlans(p);
+      })
+      .catch(() => {
+        if (!cancelled) setFallback(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const current = me?.org.plan;
+
+  async function choose(plan: Plan) {
+    setError(null);
+    if (plan.id === "free") {
+      router.push(status === "authenticated" ? "/chat" : "/register");
+      return;
+    }
+    if (isContactSales(plan)) {
+      setError(null);
+      setInfo(`Gói ${plan.name} được tư vấn và báo giá riêng theo số thành viên. Bạn liên hệ bộ phận kinh doanh để được kích hoạt nhé.`);
+      return;
+    }
+    if (status !== "authenticated") {
+      router.push(`/register?next=${encodeURIComponent("/pricing")}`);
+      return;
+    }
+    setBusy(plan.id);
+    try {
+      const { url } = await api.post<{ url: string }>("/billing/checkout", { plan_id: plan.id });
+      window.location.assign(url);
+    } catch (e) {
+      setError(errorMessage(e));
+      setBusy(null);
+    }
+  }
+
+  return (
+    <div className="mt-10">
+      {fallback && (
+        <Alert tone="info" className="mx-auto mb-6 max-w-2xl">
+          Chưa tải được bảng giá mới nhất từ máy chủ, đang hiển thị bảng giá tham khảo.
+        </Alert>
+      )}
+      {info && (
+        <Alert tone="info" className="mx-auto mb-6 max-w-2xl">
+          {info}
+        </Alert>
+      )}
+      {error && (
+        <Alert tone="error" className="mx-auto mb-6 max-w-2xl">
+          {error}
+        </Alert>
+      )}
+      <div className="grid gap-4 md:grid-cols-3">
+        {plans.map((p) => {
+          const highlight = p.id === "pro";
+          const isCurrent = current === p.id;
+          return (
+            <section
+              key={p.id}
+              aria-labelledby={`plan-${p.id}`}
+              className={`card relative flex flex-col p-6 ${highlight ? "border-brand shadow-lg ring-1 ring-brand" : ""}`}
+            >
+              {highlight && <span className="badge absolute -top-3 left-6 bg-brand text-brand-fg">Phổ biến nhất</span>}
+              <h2 id={`plan-${p.id}`} className="text-lg font-semibold">
+                {p.name}
+              </h2>
+              <p className="mt-1 text-sm text-fg-muted">{PLAN_TAGLINES[p.id] ?? ""}</p>
+              <p className="mt-5">
+                <span className="text-3xl font-semibold">{isContactSales(p) ? "Liên hệ" : formatVnd(p.price_vnd)}</span>
+                {p.price_vnd > 0 && <span className="text-sm text-fg-muted"> / tháng</span>}
+              </p>
+              <ul className="mt-5 flex-1 space-y-2 text-sm">
+                {ENTITLEMENT_ROWS.map((r) => {
+                  const v = r.value(p.entitlements);
+                  if (v === false) return null;
+                  return (
+                    <li key={r.label} className="flex items-start gap-2">
+                      <Check className="mt-0.5 h-4 w-4 shrink-0 text-brand" aria-hidden />
+                      <span>
+                        {r.label}
+                        {typeof v === "string" && (
+                          <>
+                            : <strong className="font-medium">{v}</strong>
+                          </>
+                        )}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+              <button
+                className={`${highlight ? "btn-primary" : "btn-secondary"} mt-6 w-full py-2.5`}
+                disabled={isCurrent || busy !== null}
+                onClick={() => void choose(p)}
+              >
+                {isCurrent
+                  ? "Gói hiện tại"
+                  : busy === p.id
+                    ? "Đang chuyển tới thanh toán…"
+                    : p.id === "free"
+                      ? "Dùng miễn phí"
+                      : isContactSales(p)
+                        ? "Liên hệ tư vấn"
+                        : `Nâng cấp lên ${p.name}`}
+              </button>
+            </section>
+          );
+        })}
+      </div>
+
+      <div className="mt-14 overflow-x-auto">
+        <table className="w-full min-w-[560px] border-collapse text-sm">
+          <caption className="mb-3 text-left text-lg font-semibold">So sánh quyền lợi</caption>
+          <thead>
+            <tr className="border-b border-line">
+              <th scope="col" className="py-2 pr-4 text-left font-medium text-fg-muted">
+                Quyền lợi
+              </th>
+              {plans.map((p) => (
+                <th key={p.id} scope="col" className="px-4 py-2 text-center font-semibold">
+                  {p.name}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {ENTITLEMENT_ROWS.map((r) => (
+              <tr key={r.label} className="border-b border-line">
+                <th scope="row" className="py-2.5 pr-4 text-left font-normal">
+                  {r.label}
+                </th>
+                {plans.map((p) => (
+                  <td key={p.id} className="px-4 py-2.5 text-center">
+                    <Cell v={r.value(p.entitlements)} />
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p className="mt-3 text-xs text-fg-muted">Giá có thể thay đổi; giá áp dụng được hiển thị ở bước thanh toán. Bạn có thể hủy bất cứ lúc nào.</p>
+      </div>
+    </div>
+  );
+}
