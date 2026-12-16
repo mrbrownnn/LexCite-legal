@@ -1,0 +1,169 @@
+# Hợp đồng API (v1)
+
+Nguồn sự thật chung giữa backend (`apps/api`) và frontend (`apps/web`). Mọi đường dẫn có tiền tố `/api/v1`.
+Frontend gọi qua rewrite của Next.js (`/api/*` -> API) nên cùng origin; cookie refresh hoạt động không cần CORS.
+
+## Quy ước chung
+
+- Xác thực: `Authorization: Bearer <access_token>` (JWT EdDSA, sống 15 phút). Refresh token nằm trong cookie
+  `lq_refresh` (HttpOnly, Secure ở production, SameSite=Lax, Path=`/api/v1/auth`), sống 30 ngày, xoay vòng mỗi lần dùng.
+- Lỗi luôn có dạng `{"error": "<mã>", "message": "<tiếng Việt cho người dùng>", ...}`.
+  Mã: `invalid_credentials`, `totp_required`, `invalid_totp`, `email_taken`, `weak_password`, `unauthorized`,
+  `forbidden`, `plan_required` (403, kèm `feature`), `rate_limited` (429, kèm `retry_after`, header `Retry-After`),
+  `quota_exceeded` (429, kèm `limit`, `reset_at`), `not_found`, `validation_error` (422), `email_not_verified`,
+  `invalid_token` (400, link xác minh/đặt lại/lời mời sai hoặc hết hạn), `payload_too_large` (413), `internal_error` (500).
+- Mọi phản hồi của endpoint có giới hạn tốc độ có header `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset`.
+- Thời gian ISO 8601 UTC. Id là UUID.
+
+## Kiểu dữ liệu
+
+```ts
+type User = { id: string; email: string; name: string; email_verified: boolean; totp_enabled: boolean; is_admin: boolean };
+type Org = { id: string; name: string; role: "owner" | "admin" | "member"; plan: "free" | "pro" | "business"; personal: boolean };
+type Entitlements = { questions_per_day: number | null; rate_per_minute: number; history_days: number | null;
+  fallback_model: boolean; private_docs: number; export: boolean; members: number | null; api_keys: boolean; watch_provisions: boolean };
+type AuthResponse = { access_token: string; expires_in: number; user: User };
+
+type Source = {
+  n: number;                 // số [n] trong câu trả lời
+  dieu_id: string; doc_id: string;
+  citation: string;          // "Khoản 1 Điều 35 Bộ luật Lao động số 45/2019/QH14"
+  doc_title: string;
+  validity: string;          // "Còn hiệu lực" | "Còn hiệu lực (đã sửa đổi bởi ...)" | ...
+  url: string;               // link bản gốc (có thể rỗng)
+  highlights: string[];      // đoạn khoản/điểm cần tô sáng bên trong article_text
+  provision_ids: string[];
+  article_text: string;      // toàn văn Điều
+  score: number; ocr: boolean;
+};
+
+type FinalEvent = {
+  message_id: string; answer: string; disclaimer: string; sources: Source[]; cited: number[];
+  suggestions: string[]; clarify: { question: string; options: string[] } | null;
+  status: "ok" | "partially_verified" | "regenerated" | "no_basis" | "greeting" | "out_of_scope"
+    | "llm_unavailable" | "refused";   // 2 trạng thái cuối: LLM sự cố / từ chối, vẫn có sources, không trừ hạn mức
+  verification?: { fail_ratio: number; failed: { text: string; reasons: string[] }[] };
+  cost_usd: number; latency_ms: number; cached?: boolean;
+};
+
+type Message = { id: string; role: "user" | "assistant"; content: string; payload: FinalEvent | null;
+  feedback: -1 | 1 | null; created_at: string };
+```
+
+## Xác thực
+
+| Method | Path | Body | Trả về |
+|---|---|---|---|
+| POST | /auth/register | `{email, password, name}` | 201 `AuthResponse` + cookie. Gửi email xác minh. Mật khẩu >= 8 ký tự. |
+| POST | /auth/login | `{email, password, totp_code?}` | `AuthResponse` + cookie; 401 `invalid_credentials` / `totp_required` / `invalid_totp`; 429 khi sai quá nhiều |
+| POST | /auth/refresh | (cookie) | `AuthResponse` + cookie mới; 401 nếu không hợp lệ. Token cũ dùng lại trong 30 giây sau khi xoay (nhiều tab refresh cùng lúc, `REFRESH_REUSE_GRACE_SECONDS`) vẫn được cấp token mới trong cùng phiên; dùng lại sau đó -> thu hồi cả phiên |
+| POST | /auth/logout | – | 204, thu hồi phiên hiện tại, xóa cookie |
+| POST | /auth/verify-email | `{token}` | 204 |
+| POST | /auth/resend-verification | – (auth) | 204 |
+| POST | /auth/forgot-password | `{email}` | 202 (luôn 202, không lộ email có tồn tại hay không) |
+| POST | /auth/reset-password | `{token, new_password}` | 204, thu hồi mọi phiên |
+| GET | /auth/google/start | `?next=/chat` | 302 tới Google (OIDC + PKCE). 404 nếu chưa cấu hình |
+| GET | /auth/google/callback | – | đặt cookie refresh rồi 302 về `${WEB_URL}/auth/callback?next=...`; frontend gọi /auth/refresh |
+| POST | /auth/2fa/setup | – (auth) | `{secret, otpauth_url}` |
+| POST | /auth/2fa/enable | `{code}` | 204 |
+| POST | /auth/2fa/disable | `{code}` | 204 |
+| GET | /.well-known/jwks.json (không có tiền tố) | – | JWKS |
+
+## Tài khoản, phiên
+
+| Method | Path | Trả về |
+|---|---|---|
+| GET | /me | `{user: User, org: Org, entitlements: Entitlements, usage: {questions_today, questions_per_day, rate_per_minute, cost_today_usd}}` |
+| PATCH | /me | body `{name}` -> `User` |
+| POST | /me/change-password | `{current_password, new_password}` -> 204 (thu hồi các phiên khác) |
+| GET | /me/export | file JSON chứa toàn bộ dữ liệu của người dùng |
+| DELETE | /me | `{password}` -> 204 (xóa tài khoản và tổ chức cá nhân) |
+| GET | /sessions | `[{id, user_agent, ip, created_at, last_used_at, current}]` |
+| DELETE | /sessions/{id} | 204 |
+| DELETE | /sessions | 204, đăng xuất mọi thiết bị (kể cả hiện tại) |
+
+## Hội thoại
+
+| Method | Path | Ghi chú |
+|---|---|---|
+| GET | /conversations | `[{id, title, updated_at}]` mới nhất trước |
+| POST | /conversations | `{title?}` -> `{id, title, updated_at}` |
+| GET | /conversations/{id} | `{id, title, messages: Message[]}` (bỏ tin nhắn đã bị thay thế) |
+| PATCH | /conversations/{id} | `{title}` |
+| DELETE | /conversations/{id} | 204 |
+| POST | /conversations/{id}/messages | `{content, as_of_date?, edit_message_id?, regenerate?}` -> **SSE** (bên dưới) |
+| POST | /messages/{id}/feedback | `{value: 1 | -1, note?}` -> 204 |
+| GET | /messages/{id}/export?format=pdf\|docx | file (403 `plan_required` nếu gói không có `export`) |
+| POST | /conversations/{id}/share | `{url, token}` |
+| DELETE | /conversations/{id}/share | 204, tắt link chia sẻ |
+| GET | /share/{token} | công khai, không cần đăng nhập: `{title, messages: Message[]}` |
+
+`edit_message_id`: sửa một câu hỏi cũ -> các tin nhắn từ đó trở đi bị đánh dấu thay thế, câu hỏi mới được trả lời lại.
+`regenerate: true`: tạo lại câu trả lời cho câu hỏi cuối (content bỏ trống).
+
+### Luồng SSE
+
+`Content-Type: text/event-stream`. Mỗi sự kiện: `event: <type>\ndata: <json>\n\n`. Theo thứ tự:
+
+1. `user_message` `{id}`
+2. `understanding` `{standalone_question, intent, as_of_date, user_facts}`
+3. `sources` `{sources: Source[]}` — hiện bảng nguồn ngay, trước khi model viết xong
+4. `token` `{text}` — nhiều lần, nối lại thành câu trả lời
+5. `replace` `{text}` — (hiếm) câu trả lời được sinh lại bằng model lớn hơn, thay toàn bộ phần đã hiện
+6. `final` `FinalEvent`
+7. `error` `{error, message}` — nếu có lỗi giữa chừng
+
+Lỗi trước khi stream (429/403/401) trả JSON thường với status tương ứng.
+
+## Tài liệu riêng, theo dõi văn bản
+
+| Method | Path | Ghi chú |
+|---|---|---|
+| GET | /documents | `[{doc_id, title, chunks, created_at}]` |
+| POST | /documents | multipart `file` (.txt .md .html .pdf .docx, <= 10 MB) -> `{doc_id, title, chunks}`; 403 `plan_required` / vượt hạn mức `private_docs` |
+| DELETE | /documents/{doc_id} | 204 |
+| GET | /watches | `[{provision_id, citation, created_at, changed: boolean}]` |
+| POST | /watches | `{provision_id}` -> 201 (403 nếu gói không có `watch_provisions`) |
+| DELETE | /watches/{provision_id} | 204 |
+
+## Gói và thanh toán
+
+| Method | Path | Ghi chú |
+|---|---|---|
+| GET | /plans | công khai: `[{id, name, price_vnd, price_usd_cents, entitlements: Entitlements}]` |
+| GET | /billing/subscription | `{plan_id, status, current_period_end, grace_until, provider}` |
+| POST | /billing/checkout | `{plan_id}` -> `{url}` (Stripe Checkout; khi `BILLING_PROVIDER=mock` trả url nội bộ của frontend `/billing/mock?plan=pro`) |
+| POST | /billing/mock/complete | `{plan_id}` -> 204; chỉ bật khi `BILLING_PROVIDER=mock` (demo trọn luồng không cần Stripe) |
+| POST | /billing/portal | `{url}` |
+| POST | /billing/webhook/stripe | webhook, xác minh chữ ký, idempotent theo event id |
+
+## Tổ chức (Business)
+
+| Method | Path | Ghi chú |
+|---|---|---|
+| GET | /org/members | `[{user_id, email, name, role}]` |
+| POST | /org/invites | `{email, role}` -> `{invite_url}` (403 nếu vượt `members`) |
+| POST | /org/invites/accept | `{token}` -> 204 |
+| PATCH | /org/members/{user_id} | `{role}` |
+| DELETE | /org/members/{user_id} | 204 |
+| GET | /api-keys | `[{id, name, prefix, scopes, created_at, last_used_at}]` |
+| POST | /api-keys | `{name}` -> `{id, key, prefix}` (key chỉ hiện một lần) |
+| DELETE | /api-keys/{id} | 204 |
+
+API công khai cho gói Business: `POST /api/v1/ask` với `Authorization: Bearer lq_live_...`,
+body `{question, as_of_date?}` -> `FinalEvent` (JSON, không stream).
+
+## Quản trị (is_admin, bắt buộc đã bật 2FA)
+
+| Method | Path | Trả về |
+|---|---|---|
+| GET | /admin/stats | `{users, orgs, paying_orgs, questions_today, cost_today_usd, cost_by_day: [{day, cost_usd, questions}]}` |
+| GET | /admin/users?q= | `[{id, email, name, plan, org_id, created_at, questions_30d, cost_30d_usd}]` |
+| GET | /admin/costs?days=30 | `[{org_id, org_name, plan, questions, cost_usd, revenue_usd}]` — gói nào lời/lỗ |
+| GET | /admin/feedback | câu trả lời bị đánh giá không tốt `[{message_id, question, answer, note, created_at}]` |
+| POST | /admin/feedback/{message_id}/to-eval | 204, đưa vào `eval_candidates` |
+| GET | /admin/eval-candidates | `[{id, question, answer, note, status}]` |
+
+## Vận hành
+
+`GET /healthz` (sống), `GET /readyz` (DB + Redis + corpus đã nạp).

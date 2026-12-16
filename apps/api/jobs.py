@@ -1,0 +1,110 @@
+"""Job định kỳ. Chạy hằng ngày (cron / scheduler):
+
+    python -m apps.api.jobs daily
+
+- Hết thời gian ân hạn thanh toán -> hạ về Free (không xóa dữ liệu).
+- Xóa hội thoại cũ hơn history_days của gói.
+- Điều khoản đang theo dõi đã bị sửa đổi / có phiên bản mới -> gửi email, đánh dấu notified_at.
+"""
+from __future__ import annotations
+
+import asyncio
+import logging
+import sys
+from pathlib import Path
+
+from apps.api.audit import audit
+from apps.api.billing.subscriptions import downgrade_to_free
+from apps.api.db import Database
+from apps.api.email import make_email_sender
+from apps.api.routes.watches import provision_info
+from apps.api.settings import Settings, get_settings
+
+log = logging.getLogger("jobs")
+
+PLAN_OF_ORG = ("COALESCE((SELECT CASE WHEN s.status = 'canceled' OR (s.status = 'past_due' AND s.grace_until < now()) "
+               "THEN 'free' ELSE s.plan_id END FROM subscriptions s WHERE s.org_id = c.org_id), 'free')")
+
+
+async def expire_grace(db: Database) -> int:
+    async with db.system_tx() as conn:
+        rows = await conn.fetch("SELECT org_id FROM subscriptions WHERE status = 'past_due' AND grace_until < now()")
+        for r in rows:
+            await downgrade_to_free(conn, r["org_id"], reason="grace_expired")
+    return len(rows)
+
+
+async def purge_history(db: Database) -> int:
+    total = 0
+    async with db.system_tx() as conn:
+        plans = await conn.fetch("SELECT plan_id, value FROM plan_entitlements WHERE key = 'history_days'")
+        for p in plans:
+            if p["value"] is None:
+                continue
+            rows = await conn.fetch(
+                f"DELETE FROM conversations c WHERE c.updated_at < now() - make_interval(days => $2) "
+                f"AND {PLAN_OF_ORG} = $1 RETURNING c.org_id", p["plan_id"], int(p["value"]))
+            by_org: dict = {}
+            for r in rows:
+                by_org[r["org_id"]] = by_org.get(r["org_id"], 0) + 1
+            for org_id, n in by_org.items():
+                await audit(conn, "data_deletion", org_id=org_id, kind="conversation_retention", count=n,
+                            history_days=int(p["value"]))
+            total += len(rows)
+    return total
+
+
+async def notify_watches(db: Database, corpus, email, web_url: str) -> int:
+    sent = 0
+    async with db.system_tx() as conn:
+        rows = await conn.fetch("SELECT w.user_id, w.org_id, w.provision_id, u.email FROM provision_watches w "
+                                "JOIN users u ON u.id = w.user_id WHERE w.notified_at IS NULL")
+        by_user: dict = {}
+        for r in rows:
+            info = provision_info(corpus, r["provision_id"])
+            if info and info[1]:
+                by_user.setdefault((r["user_id"], r["email"]), []).append((r["provision_id"], info[0]))
+        for (user_id, addr), items in by_user.items():
+            lines = "\n".join(f"- {cit}" for _, cit in items)
+            await email.send(addr, "Điều khoản bạn theo dõi đã thay đổi",
+                             f"Các điều khoản sau đã được sửa đổi, bổ sung hoặc có phiên bản mới:\n{lines}\n\n"
+                             f"Xem chi tiết tại {web_url}/watches")
+            await conn.execute("UPDATE provision_watches SET notified_at = now() WHERE user_id = $1 "
+                               "AND provision_id = ANY($2::text[])", user_id, [p for p, _ in items])
+            sent += 1
+    return sent
+
+
+async def daily(db: Database, settings: Settings, email=None, corpus=None) -> dict:
+    from core.corpus import Corpus
+
+    if corpus is None:
+        path = Path(settings.CORPUS_PATH)
+        corpus = Corpus.load(path) if path.exists() else Corpus()
+    email = email or make_email_sender(settings)
+    out = {"grace_expired": await expire_grace(db), "conversations_purged": await purge_history(db),
+           "watch_emails": await notify_watches(db, corpus, email, settings.WEB_URL)}
+    log.info("daily: %s", out)
+    return out
+
+
+async def _main(cmd: str) -> None:
+    settings = get_settings()
+    db = Database(settings.DATABASE_URL, max_size=2)
+    await db.connect()
+    try:
+        if cmd == "daily":
+            print(await daily(db, settings))
+        else:
+            raise SystemExit(f"lệnh không hợp lệ: {cmd} (dùng: daily)")
+    finally:
+        await db.close()
+
+
+def main() -> None:
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    asyncio.run(_main(sys.argv[1] if len(sys.argv) > 1 else "daily"))
+
+
+if __name__ == "__main__":
+    main()

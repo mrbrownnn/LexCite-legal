@@ -1,0 +1,345 @@
+"""Hội thoại và hỏi đáp (SSE).
+
+Luồng một câu hỏi: kiểm tra giới hạn tốc độ + hạn mức (trước khi stream, lỗi trả JSON) -> lưu câu hỏi ->
+chạy pipeline trong một task riêng (câu trả lời vẫn được lưu nếu người dùng đóng tab) -> stream sự kiện ->
+lưu câu trả lời (payload = sự kiện final), trạng thái hội thoại và usage_events.
+"""
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+import secrets
+import uuid
+from datetime import date, datetime
+from typing import Literal
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, Query, Request, Response
+from fastapi.responses import StreamingResponse
+from pydantic import BaseModel, Field
+
+from apps.api.billing import entitlements
+from apps.api.deps import AuthContext, get_auth
+from apps.api.errors import not_found, plan_required, validation
+from apps.api.metrics import count_error
+from apps.api.middleware.quota import NO_CHARGE_STATUSES, VN_TZ
+from core.conversation.memory import ConversationState
+
+log = logging.getLogger(__name__)
+router = APIRouter(tags=["chat"])
+
+DEFAULT_TITLE = "Cuộc trò chuyện mới"
+CLIENT_HIDDEN = {"type", "trace", "usage"}
+
+
+class ConvIn(BaseModel):
+    title: str | None = Field(default=None, max_length=200)
+
+
+class ConvPatch(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+
+
+class AskIn(BaseModel):
+    content: str = Field(default="", max_length=20000)
+    as_of_date: date | None = None
+    edit_message_id: UUID | None = None
+    regenerate: bool = False
+
+
+class FeedbackIn(BaseModel):
+    value: Literal[1, -1]
+    note: str | None = Field(default=None, max_length=2000)
+
+
+# ---------------------------------------------------------------------- giới hạn
+async def enforce_limits(request: Request, auth: AuthContext) -> dict:
+    """Rate limit (token bucket) + hạn mức ngày. Trả về quyền lợi của tổ chức."""
+    st = request.app.state
+    ents = await entitlements.service().all_for(auth.org_id)
+    rate = int(ents.get("rate_per_minute") or 1)
+    if auth.is_api_key:
+        buckets = [(f"key:{auth.api_key_id}", auth.key_rate_limit or rate), (f"org:{auth.org_id}", rate * 10)]
+    else:
+        buckets = [(f"user:{auth.user_id}", rate), (f"org:{auth.org_id}", rate * 10)]
+    await st.ratelimiter.enforce(request, buckets)
+    await st.quota.consume(auth.org_id, ents.get("questions_per_day"))
+    return ents
+
+
+async def allow_fallback(request: Request, auth: AuthContext, ents: dict) -> bool:
+    """Gói có fallback_model luôn được sinh lại bằng model lớn. Gói khác chỉ được khi tổng chi phí LLM hôm nay
+    của cả hệ thống còn dưới LLM_DAILY_COST_CAP_USD."""
+    if ents.get("fallback_model"):
+        return True
+    st = request.app.state
+    return await st.quota.cost_today() < st.settings.LLM_DAILY_COST_CAP_USD
+
+
+def check_question(request: Request, text: str) -> str:
+    text = (text or "").strip()
+    limit = request.app.state.settings.MAX_QUESTION_CHARS
+    if not text:
+        raise validation("Câu hỏi không được để trống.")
+    if len(text) > limit:
+        raise validation(f"Câu hỏi quá dài (tối đa {limit} ký tự).", max_chars=limit)
+    return text
+
+
+def client_final(final: dict, message_id: str) -> dict:
+    return {k: v for k, v in final.items() if k not in CLIENT_HIDDEN} | {"message_id": message_id}
+
+
+async def record_usage(st, auth: AuthContext, final: dict, conversation_id=None) -> None:
+    usage = final.get("usage") or []
+    model = next((u["model"] for u in reversed(usage) if u.get("purpose", "").startswith("answer")),
+                 usage[-1]["model"] if usage else None)
+    cost = float(final.get("cost_usd") or 0)
+    async with st.db.tenant_tx(auth.org_id) as conn:
+        await conn.execute(
+            "INSERT INTO usage_events (org_id, user_id, api_key_id, conversation_id, kind, status, model, "
+            "input_tokens, output_tokens, cost_usd, latency_ms) VALUES ($1, $2, $3, $4, 'question', $5, $6, $7, $8, $9, $10)",
+            auth.org_id, auth.user_id, auth.api_key_id, conversation_id, final.get("status", "ok"), model,
+            sum(int(u.get("input_tokens", 0)) + int(u.get("cache_read_tokens", 0)) for u in usage),
+            sum(int(u.get("output_tokens", 0)) for u in usage), cost, int(final.get("latency_ms") or 0))
+    await st.quota.add_cost(auth.org_id, cost)
+
+
+async def run_pipeline(request: Request, auth: AuthContext, ents: dict, question: str, state: ConversationState):
+    st = request.app.state
+    private = None
+    if (ents.get("private_docs") or 0) != 0:
+        private = await st.rag.private_index(st.db, auth.org_id)
+    fallback = await allow_fallback(request, auth, ents)
+    async for ev in st.rag.pipeline.answer(question, state, today=datetime.now(VN_TZ).date(), private=private,
+                                           allow_fallback=fallback):
+        yield ev
+
+
+# ---------------------------------------------------------------------- hội thoại
+async def _get_conv(conn, conv_id, auth: AuthContext):
+    row = await conn.fetchrow("SELECT id, title, state, share_token, updated_at FROM conversations "
+                              "WHERE id = $1 AND user_id = $2", conv_id, auth.user_id)
+    if row is None:
+        raise not_found("Không tìm thấy cuộc trò chuyện.")
+    return row
+
+
+def message_public(m) -> dict:
+    return {"id": str(m["id"]), "role": m["role"], "content": m["content"], "payload": m["payload"],
+            "feedback": m["feedback"], "created_at": m["created_at"]}
+
+
+@router.get("/conversations")
+async def list_conversations(request: Request, auth: AuthContext = Depends(get_auth), limit: int = Query(100, le=500)):
+    async with request.app.state.db.tenant_tx(auth.org_id) as conn:
+        rows = await conn.fetch("SELECT id, title, updated_at FROM conversations WHERE user_id = $1 "
+                                "ORDER BY updated_at DESC LIMIT $2", auth.user_id, limit)
+    return [{"id": str(r["id"]), "title": r["title"], "updated_at": r["updated_at"]} for r in rows]
+
+
+@router.post("/conversations", status_code=201)
+async def create_conversation(body: ConvIn, request: Request, auth: AuthContext = Depends(get_auth)):
+    async with request.app.state.db.tenant_tx(auth.org_id) as conn:
+        r = await conn.fetchrow("INSERT INTO conversations (org_id, user_id, title) VALUES ($1, $2, $3) "
+                                "RETURNING id, title, updated_at", auth.org_id, auth.user_id,
+                                (body.title or "").strip() or DEFAULT_TITLE)
+    return {"id": str(r["id"]), "title": r["title"], "updated_at": r["updated_at"]}
+
+
+@router.get("/conversations/{conv_id}")
+async def get_conversation(conv_id: UUID, request: Request, auth: AuthContext = Depends(get_auth)):
+    async with request.app.state.db.tenant_tx(auth.org_id) as conn:
+        conv = await _get_conv(conn, conv_id, auth)
+        msgs = await conn.fetch("SELECT id, role, content, payload, feedback, created_at FROM messages "
+                                "WHERE conversation_id = $1 AND NOT superseded ORDER BY created_at, role DESC", conv_id)
+    return {"id": str(conv["id"]), "title": conv["title"], "messages": [message_public(m) for m in msgs]}
+
+
+@router.patch("/conversations/{conv_id}")
+async def patch_conversation(conv_id: UUID, body: ConvPatch, request: Request, auth: AuthContext = Depends(get_auth)):
+    async with request.app.state.db.tenant_tx(auth.org_id) as conn:
+        await _get_conv(conn, conv_id, auth)
+        r = await conn.fetchrow("UPDATE conversations SET title = $2, updated_at = now() WHERE id = $1 "
+                                "RETURNING id, title, updated_at", conv_id, body.title.strip())
+    return {"id": str(r["id"]), "title": r["title"], "updated_at": r["updated_at"]}
+
+
+@router.delete("/conversations/{conv_id}", status_code=204)
+async def delete_conversation(conv_id: UUID, request: Request, auth: AuthContext = Depends(get_auth)):
+    async with request.app.state.db.tenant_tx(auth.org_id) as conn:
+        await _get_conv(conn, conv_id, auth)
+        await conn.execute("DELETE FROM conversations WHERE id = $1", conv_id)
+    return Response(status_code=204)
+
+
+@router.post("/conversations/{conv_id}/share")
+async def share_conversation(conv_id: UUID, request: Request, auth: AuthContext = Depends(get_auth)):
+    async with request.app.state.db.tenant_tx(auth.org_id) as conn:
+        conv = await _get_conv(conn, conv_id, auth)
+        token = conv["share_token"]
+        if not token:
+            token = secrets.token_urlsafe(18)
+            await conn.execute("UPDATE conversations SET share_token = $2 WHERE id = $1", conv_id, token)
+    return {"url": f"{request.app.state.settings.WEB_URL}/share/{token}", "token": token}
+
+
+@router.delete("/conversations/{conv_id}/share", status_code=204)
+async def unshare_conversation(conv_id: UUID, request: Request, auth: AuthContext = Depends(get_auth)):
+    async with request.app.state.db.tenant_tx(auth.org_id) as conn:
+        await _get_conv(conn, conv_id, auth)
+        await conn.execute("UPDATE conversations SET share_token = NULL WHERE id = $1", conv_id)
+    return Response(status_code=204)
+
+
+@router.post("/messages/{message_id}/feedback", status_code=204)
+async def feedback(message_id: UUID, body: FeedbackIn, request: Request, auth: AuthContext = Depends(get_auth)):
+    async with request.app.state.db.tenant_tx(auth.org_id) as conn:
+        n = await conn.fetchval(
+            "UPDATE messages m SET feedback = $2, feedback_note = $3 FROM conversations c "
+            "WHERE m.id = $1 AND m.role = 'assistant' AND c.id = m.conversation_id AND c.user_id = $4 RETURNING m.id",
+            message_id, body.value, body.note, auth.user_id)
+    if n is None:
+        raise not_found("Không tìm thấy câu trả lời.")
+    return Response(status_code=204)
+
+
+@router.get("/messages/{message_id}/export")
+async def export_message(message_id: UUID, request: Request, format: Literal["pdf", "docx"] = "pdf",
+                         auth: AuthContext = Depends(get_auth)):
+    if not await entitlements.can(auth.org_id, "export"):
+        raise plan_required("export", "Xuất PDF/DOCX có trong gói Pro trở lên.")
+    from apps.api import exports
+
+    async with request.app.state.db.tenant_tx(auth.org_id) as conn:
+        m = await conn.fetchrow("SELECT m.conversation_id, m.payload, m.created_at FROM messages m "
+                                "JOIN conversations c ON c.id = m.conversation_id "
+                                "WHERE m.id = $1 AND m.role = 'assistant' AND c.user_id = $2", message_id, auth.user_id)
+        if m is None:
+            raise not_found("Không tìm thấy câu trả lời.")
+        q = await conn.fetchval("SELECT content FROM messages WHERE conversation_id = $1 AND role = 'user' "
+                                "AND created_at <= $2 ORDER BY created_at DESC LIMIT 1", m["conversation_id"],
+                                m["created_at"])
+    final = m["payload"] or {}
+    if format == "pdf":
+        data, mime = await asyncio.to_thread(exports.export_pdf, q or "", final), "application/pdf"
+    else:
+        data = await asyncio.to_thread(exports.export_docx, q or "", final)
+        mime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    return Response(data, media_type=mime,
+                    headers={"Content-Disposition": f'attachment; filename="tra-loi-{str(message_id)[:8]}.{format}"'})
+
+
+# ---------------------------------------------------------------------- hỏi đáp (SSE)
+def sse(event: str, data: dict) -> str:
+    return f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False, default=str)}\n\n"
+
+
+def rebuild_state(conv_id, rows, old: ConversationState | None) -> ConversationState:
+    """Dựng lại trạng thái từ các tin nhắn còn hiệu lực (sau khi sửa câu hỏi / tạo lại câu trả lời)."""
+    state = ConversationState(session_id=str(conv_id))
+    if old is not None:
+        state.as_of_date = old.as_of_date
+    for r in rows:
+        if r["role"] == "user":
+            state.add_user(r["content"])
+        else:
+            state.add_assistant(r["content"], list((r["payload"] or {}).get("citations") or []))
+    return state
+
+
+@router.post("/conversations/{conv_id}/messages")
+async def ask(conv_id: UUID, body: AskIn, request: Request, auth: AuthContext = Depends(get_auth)):
+    st = request.app.state
+    async with st.db.tenant_tx(auth.org_id) as conn:
+        conv = await _get_conv(conn, conv_id, auth)
+        old_state = ConversationState.from_json(json.dumps(conv["state"])) if conv["state"] else None
+        edit_from = None
+        if body.regenerate:
+            last = await conn.fetchrow("SELECT id, content, created_at FROM messages WHERE conversation_id = $1 "
+                                       "AND role = 'user' AND NOT superseded ORDER BY created_at DESC LIMIT 1", conv_id)
+            if last is None:
+                raise validation("Chưa có câu hỏi nào để tạo lại câu trả lời.")
+            question, edit_from = last["content"], last
+        elif body.edit_message_id:
+            edit_from = await conn.fetchrow("SELECT id, content, created_at FROM messages WHERE id = $1 "
+                                            "AND conversation_id = $2 AND role = 'user' AND NOT superseded",
+                                            body.edit_message_id, conv_id)
+            if edit_from is None:
+                raise not_found("Không tìm thấy câu hỏi cần sửa.")
+            question = body.content
+        else:
+            question = body.content
+    question = check_question(request, question)
+    ents = await enforce_limits(request, auth)  # lỗi 429 trả JSON trước khi stream
+
+    async with st.db.tenant_tx(auth.org_id) as conn:
+        if edit_from is not None:
+            await conn.execute("UPDATE messages SET superseded = true WHERE conversation_id = $1 AND created_at >= $2",
+                               conv_id, edit_from["created_at"])
+            rows = await conn.fetch("SELECT role, content, payload FROM messages WHERE conversation_id = $1 "
+                                    "AND NOT superseded ORDER BY created_at", conv_id)
+            state = rebuild_state(conv_id, rows, old_state)
+        else:
+            state = old_state or ConversationState(session_id=str(conv_id))
+        if body.as_of_date:
+            state.as_of_date = body.as_of_date.isoformat()
+        user_msg_id = await conn.fetchval(
+            "INSERT INTO messages (conversation_id, org_id, role, content, created_at) "
+            "VALUES ($1, $2, 'user', $3, clock_timestamp()) RETURNING id", conv_id, auth.org_id, question)
+        title = conv["title"]
+        if title == DEFAULT_TITLE:
+            title = question[:80] + ("…" if len(question) > 80 else "")
+        await conn.execute("UPDATE conversations SET title = $2, updated_at = now() WHERE id = $1", conv_id, title)
+
+    queue: asyncio.Queue[str | None] = asyncio.Queue()
+    assistant_id = str(uuid.uuid4())
+
+    async def produce() -> None:
+        final = None
+        try:
+            await queue.put(sse("user_message", {"id": str(user_msg_id)}))
+            async for ev in run_pipeline(request, auth, ents, question, state):
+                typ = ev.get("type")
+                if typ == "final":
+                    final = ev
+                    break
+                await queue.put(sse(typ, {k: v for k, v in ev.items() if k != "type"}))
+            if final is None:
+                raise RuntimeError("pipeline kết thúc mà không có sự kiện final")
+            payload = client_final(final, assistant_id)
+            async with st.db.tenant_tx(auth.org_id) as conn:
+                await conn.execute(
+                    "INSERT INTO messages (id, conversation_id, org_id, role, content, payload, created_at) "
+                    "VALUES ($1, $2, $3, 'assistant', $4, $5, clock_timestamp())",
+                    assistant_id, conv_id, auth.org_id, final.get("answer", ""), payload)
+                await conn.execute("UPDATE conversations SET state = $2, updated_at = now() WHERE id = $1",
+                                   conv_id, json.loads(state.to_json()))
+            await record_usage(st, auth, final, conv_id)
+            if final.get("status") in NO_CHARGE_STATUSES:
+                await st.quota.refund(auth.org_id)
+            await queue.put(sse("final", client_final(final, assistant_id)))
+        except Exception:
+            log.exception("lỗi khi trả lời")
+            await count_error(st.redis)
+            if final is None:
+                await st.quota.refund(auth.org_id)
+            await queue.put(sse("error", {"error": "internal_error",
+                                          "message": "Đã có lỗi khi tạo câu trả lời. Vui lòng thử lại."}))
+        finally:
+            await queue.put(None)
+
+    task = asyncio.create_task(produce())
+    st.background.add(task)
+    task.add_done_callback(st.background.discard)
+
+    async def stream():
+        while True:
+            item = await queue.get()
+            if item is None:
+                break
+            yield item
+
+    return StreamingResponse(stream(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})

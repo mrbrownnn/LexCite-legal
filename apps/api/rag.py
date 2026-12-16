@@ -1,0 +1,226 @@
+"""Pipeline RAG dùng chung (singleton, dựng lúc khởi động) + chỉ mục tài liệu riêng theo tổ chức.
+
+Tài liệu người dùng tải lên là dữ liệu KHÔNG tin cậy: chỉ được cắt thành Corpus riêng của tổ chức đó
+(có "Điều" -> phân tích cấu trúc; không -> cắt theo đoạn/ngữ nghĩa) và prompt đã bọc mọi nguồn trong thẻ <nguon>.
+Chỉ mục riêng chỉ dựng từ legal_documents của đúng tổ chức (đọc trong tenant_tx), không bao giờ dùng chung.
+"""
+from __future__ import annotations
+
+import asyncio
+import logging
+import re
+from dataclasses import dataclass
+from pathlib import Path
+
+from apps.api.settings import Settings
+from core.cache import SemanticCache
+from core.corpus import Corpus
+from core.models import Chunk, DocType, Document, ValidityStatus
+from core.pipeline import PrivateIndex, RAGConfig, RAGPipeline
+from core.retrieval.dense import HashingEmbedder, TEIEmbedder
+from core.retrieval.rerank import LexicalReranker, TEIReranker
+from core.retrieval.search import HybridRetriever
+
+log = logging.getLogger(__name__)
+
+RE_DIEU = re.compile(r"(?m)^\s*Điều\s+\d+")
+MAX_PRIVATE_INDEXES = 200
+RELOAD_CHANNEL = "corpus:reload"
+CHANGED_KEY = "corpus:changed"
+
+
+def build_embedder(settings: Settings):
+    if settings.EMBEDDER == "tei":
+        return TEIEmbedder(settings.TEI_EMBED_URL)
+    if settings.EMBEDDER == "st":  # bge-m3 chạy trong tiến trình (cần nhóm phụ thuộc local-models)
+        from core.retrieval.local_models import SentenceTransformerEmbedder
+        return SentenceTransformerEmbedder()
+    return HashingEmbedder()
+
+
+def build_reranker(settings: Settings):
+    if settings.RERANKER == "tei":
+        return TEIReranker(settings.TEI_RERANK_URL)
+    if settings.RERANKER == "st":  # bge-reranker-v2-m3 chạy trong tiến trình
+        from core.retrieval.local_models import CrossEncoderReranker
+        return CrossEncoderReranker()
+    return LexicalReranker()
+
+
+def build_llm(settings: Settings):
+    """LLM qua core.llm.build_llm_from_env (có FailoverLLM nếu cấu hình LLM_SECONDARY); offline khi không có khóa."""
+    from core.llm_offline import OfflineLLM
+
+    if settings.llm_provider != "anthropic":
+        return OfflineLLM()
+    import os
+
+    from core.llm import build_llm_from_env
+
+    os.environ["LLM_PROVIDER"] = "anthropic"
+    os.environ["LLM_SMALL_MODEL"] = settings.LLM_SMALL_MODEL
+    os.environ["LLM_FALLBACK_MODEL"] = settings.LLM_FALLBACK_MODEL
+    if settings.ANTHROPIC_API_KEY:
+        os.environ.setdefault("ANTHROPIC_API_KEY", settings.ANTHROPIC_API_KEY)
+    return build_llm_from_env()
+
+
+def private_corpus(rows: list, embedder) -> Corpus:
+    """Dựng Corpus riêng từ các dòng legal_documents (doc_id, title, raw_text, created/updated)."""
+    from core.ingest.chunk import semantic_chunk
+
+    corpus = Corpus()
+    for r in rows:
+        text = r["raw_text"] or ""
+        doc = Document(doc_id=r["doc_id"], title=r["title"], doc_type=DocType.KHAC,
+                       status=ValidityStatus.CON_HIEU_LUC, legal_field="", source_url="")
+        before = len(corpus.chunks)
+        if RE_DIEU.search(text):
+            try:
+                corpus.add_document(doc, text)
+            except Exception as exc:  # noqa: BLE001 - tài liệu lạ không được làm hỏng cả chỉ mục
+                log.warning("phân tích cấu trúc tài liệu riêng thất bại, cắt theo đoạn: %s", exc)
+        if len(corpus.chunks) == before:
+            corpus.docs[doc.doc_id] = doc
+            blocks = semantic_chunk(text, embedder.embed) if text.strip() else []
+            for i, block in enumerate(blocks, 1):
+                cid = f"{doc.doc_id}:P{i}"
+                corpus.articles[cid] = block
+                corpus._put_chunk(Chunk(
+                    chunk_id=cid, provision_id=cid, doc_id=doc.doc_id, dieu_id=cid, text=block,
+                    breadcrumb=f"{doc.title} › Đoạn {i}", citation=f"Đoạn {i} tài liệu {doc.title}",
+                    source_doc_id=doc.doc_id, kind="unstructured", rank=9))
+    return corpus
+
+
+@dataclass
+class _Cached:
+    version: tuple
+    index: PrivateIndex | None
+
+
+class RagService:
+    def __init__(self, settings: Settings):
+        self.settings = settings
+        self.corpus_loaded = False
+        self.pipeline: RAGPipeline | None = None
+        self.embedder = None
+        self._private: dict[str, _Cached] = {}
+        self._locks: dict[str, asyncio.Lock] = {}
+        self._pool = None
+
+    async def start(self) -> None:
+        """Dựng pipeline lúc khởi động (corpus từ file hoặc Postgres, retriever trong bộ nhớ hoặc Postgres)."""
+        s = self.settings
+        self.embedder = build_embedder(s)
+        corpus, retriever = await self._build_public()
+        self.pipeline = RAGPipeline(corpus, retriever, build_llm(s), build_reranker(s),
+                                    RAGConfig(min_rerank_score=s.min_rerank_score),
+                                    cache=SemanticCache(self.embedder))
+        log.info("RAG sẵn sàng: %d văn bản, %d chunk, LLM=%s, retriever=%s", len(corpus.docs), len(corpus.chunks),
+                 s.llm_provider, s.RETRIEVER)
+
+    async def _pg_pool(self):
+        if self._pool is None:
+            from core.store.postgres import create_pool
+
+            self._pool = await create_pool(self.settings.DATABASE_URL, max_size=5)
+        return self._pool
+
+    async def _build_public(self):
+        s = self.settings
+        if s.CORPUS_SOURCE == "postgres":
+            from core.store.postgres import load_corpus_from_postgres
+
+            corpus = await load_corpus_from_postgres(await self._pg_pool())
+            self.corpus_loaded = bool(corpus.docs)
+        else:
+            path = Path(s.CORPUS_PATH)
+            corpus = await asyncio.to_thread(Corpus.load, path) if path.exists() else Corpus()
+            self.corpus_loaded = path.exists()
+            if not path.exists():
+                log.warning("không thấy %s: chạy với kho văn bản rỗng (python -m core.ingest.cli)", path)
+        if s.RETRIEVER == "postgres":
+            from core.store.postgres import PgRetriever, make_embedder
+
+            retriever = PgRetriever(await self._pg_pool(), make_embedder(s))
+        else:
+            retriever = await asyncio.to_thread(HybridRetriever, corpus, self.embedder)
+        return corpus, retriever
+
+    async def reload(self, changed_docs: set[str] | None = None) -> None:
+        """Nạp lại kho văn bản công khai (sau job cập nhật) và xóa semantic cache của văn bản đổi."""
+        corpus, retriever = await self._build_public()
+        p = self.pipeline
+        p.corpus, p.retriever = corpus, retriever
+        if p.cache is not None:
+            n = p.cache.invalidate_docs(changed_docs) if changed_docs else len(p.cache.items)
+            if not changed_docs:
+                p.cache.items = []
+            log.info("đã nạp lại corpus: %d văn bản; xóa %d mục cache", len(corpus.docs), n)
+
+    async def listen_reload(self, redis) -> None:
+        """Nghe kênh `corpus:reload` (core/ingest/update_job.py); chạy nền suốt vòng đời app."""
+        import json as _json
+
+        while True:
+            try:
+                pubsub = redis.pubsub()
+                await pubsub.subscribe(RELOAD_CHANNEL)
+                async for msg in pubsub.listen():
+                    if msg.get("type") != "message":
+                        continue
+                    try:
+                        data = _json.loads(msg.get("data") or "{}")
+                    except ValueError:
+                        data = {}
+                    changed = set(data.get("doc_ids") or []) | set(data.get("removed_docs") or [])
+                    changed |= set(await redis.smembers(CHANGED_KEY) or [])
+                    await self.reload(changed)
+            except asyncio.CancelledError:
+                raise
+            except Exception as exc:  # noqa: BLE001 - mất kết nối Redis: thử lại
+                log.warning("nghe %s lỗi: %s; thử lại sau 5 giây", RELOAD_CHANNEL, exc)
+                await asyncio.sleep(5)
+
+    async def close(self) -> None:
+        if self._pool is not None:
+            await self._pool.close()
+            self._pool = None
+
+    # ------------------------------------------------------------------ tài liệu riêng
+    async def private_index(self, db, org_id: str) -> PrivateIndex | None:
+        org_id = str(org_id)
+        async with db.tenant_tx(org_id) as conn:
+            ver = await conn.fetchrow("SELECT count(*) AS n, max(updated_at) AS t FROM legal_documents "
+                                      "WHERE org_id = $1", org_id)
+        version = (ver["n"], ver["t"])
+        hit = self._private.get(org_id)
+        if hit and hit.version == version:
+            return hit.index
+        lock = self._locks.setdefault(org_id, asyncio.Lock())
+        async with lock:
+            hit = self._private.get(org_id)
+            if hit and hit.version == version:
+                return hit.index
+            index = None
+            if ver["n"]:
+                async with db.tenant_tx(org_id) as conn:
+                    rows = await conn.fetch("SELECT doc_id, title, raw_text FROM legal_documents WHERE org_id = $1 "
+                                            "ORDER BY updated_at", org_id)
+                index = await asyncio.to_thread(self._build_private, rows)
+            if len(self._private) >= MAX_PRIVATE_INDEXES:
+                self._private.pop(next(iter(self._private)))
+            self._private[org_id] = _Cached(version, index)
+            return index
+
+    def _build_private(self, rows) -> PrivateIndex:
+        corpus = private_corpus(rows, self.embedder)
+        return PrivateIndex(corpus, HybridRetriever(corpus, self.embedder))
+
+    def invalidate(self, org_id) -> None:
+        self._private.pop(str(org_id), None)
+
+    def count_chunks(self, raw_text: str, doc_id: str, title: str) -> int:
+        corpus = private_corpus([{"doc_id": doc_id, "title": title, "raw_text": raw_text}], self.embedder)
+        return len(corpus.chunks)
