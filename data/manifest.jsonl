@@ -1,0 +1,5 @@
+# Corpus demo: các file trong tests/fixtures (trích đoạn rút gọn + văn bản giả lập). Thay bằng văn bản thật từ vbpl.vn.
+{"path": "../tests/fixtures/blld_2019_excerpt.txt", "title": "Bộ luật Lao động", "legal_field": "lao_dong", "aliases": ["BLLĐ", "BLLĐ 2019", "Bộ luật Lao động 2019"], "source_url": "https://vbpl.vn/"}
+{"path": "../tests/fixtures/synthetic_base.txt", "title": "Luật Mẫu thử nghiệm", "legal_field": "mau"}
+{"path": "../tests/fixtures/synthetic_amend.txt", "title": "Luật sửa đổi, bổ sung một số điều của Luật Mẫu thử nghiệm", "legal_field": "mau"}
+{"path": "../tests/fixtures/synthetic_decree.txt", "title": "Nghị định quy định chi tiết Luật Mẫu thử nghiệm", "legal_field": "mau"}
