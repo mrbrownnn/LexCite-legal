@@ -3,6 +3,7 @@
     python -m apps.api.jobs daily
 
 - Hết thời gian ân hạn thanh toán -> hạ về Free (không xóa dữ liệu).
+- Gói đặt thủ công (quản trị viên) hết hạn -> hạ về Free.
 - Xóa hội thoại cũ hơn history_days của gói.
 - Điều khoản đang theo dõi đã bị sửa đổi / có phiên bản mới -> gửi email, đánh dấu notified_at.
 """
@@ -31,6 +32,15 @@ async def expire_grace(db: Database) -> int:
         rows = await conn.fetch("SELECT org_id FROM subscriptions WHERE status = 'past_due' AND grace_until < now()")
         for r in rows:
             await downgrade_to_free(conn, r["org_id"], reason="grace_expired")
+    return len(rows)
+
+
+async def expire_manual(db: Database) -> int:
+    async with db.system_tx() as conn:
+        rows = await conn.fetch("SELECT org_id FROM subscriptions WHERE provider = 'manual' AND plan_id <> 'free' "
+                                "AND current_period_end < now()")
+        for r in rows:
+            await downgrade_to_free(conn, r["org_id"], reason="manual_expired")
     return len(rows)
 
 
@@ -82,7 +92,8 @@ async def daily(db: Database, settings: Settings, email=None, corpus=None) -> di
         path = Path(settings.CORPUS_PATH)
         corpus = Corpus.load(path) if path.exists() else Corpus()
     email = email or make_email_sender(settings)
-    out = {"grace_expired": await expire_grace(db), "conversations_purged": await purge_history(db),
+    out = {"grace_expired": await expire_grace(db), "manual_expired": await expire_manual(db),
+           "conversations_purged": await purge_history(db),
            "watch_emails": await notify_watches(db, corpus, email, settings.WEB_URL)}
     log.info("daily: %s", out)
     return out

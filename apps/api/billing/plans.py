@@ -21,10 +21,13 @@ def effective_plan(sub, now) -> str:
     """Gói đang áp dụng từ dòng subscriptions (None -> free).
 
     past_due vẫn giữ gói trong thời gian ân hạn; quá hạn -> free (job hằng ngày sẽ hạ gói hẳn, không xóa dữ liệu).
+    Gói đặt thủ công (provider "manual") có ngày hết hạn: quá hạn -> free.
     """
     if sub is None:
         return "free"
     if sub["status"] == "canceled":
+        return "free"
+    if sub["provider"] == "manual" and sub["current_period_end"] is not None and sub["current_period_end"] < now:
         return "free"
     if sub["status"] == "past_due" and sub["grace_until"] is not None and sub["grace_until"] < now:
         return "free"

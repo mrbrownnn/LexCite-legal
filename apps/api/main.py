@@ -35,6 +35,7 @@ from apps.api.routes import (
     health,
     org,
     public_api,
+    sales,
     sessions,
     share,
     watches,
@@ -128,7 +129,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     # ---------------------------------------------------------------- routes
     prefix = "/api/v1"
-    for r in (auth, account, sessions, chat, documents, watches, billing, org, api_keys, admin, public_api, share):
+    for r in (auth, account, sessions, chat, documents, watches, billing, org, api_keys, admin, public_api, share,
+              sales):
         app.include_router(r.router, prefix=prefix)
     app.include_router(health.router)
 

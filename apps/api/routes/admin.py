@@ -1,13 +1,18 @@
-"""Trang quản trị (is_admin + bắt buộc 2FA): thống kê, người dùng, chi phí theo gói, phản hồi xấu -> eval."""
+"""Trang quản trị (is_admin + bắt buộc 2FA): thống kê, người dùng, chi phí theo gói, phản hồi xấu -> eval,
+yêu cầu tư vấn Business và đặt gói thủ công cho tổ chức."""
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Request, Response
+from pydantic import BaseModel
 
 from apps.api.audit import audit
+from apps.api.billing import entitlements
+from apps.api.billing.subscriptions import set_subscription
 from apps.api.deps import AuthContext, client_ip, require_admin
-from apps.api.errors import not_found
+from apps.api.errors import not_found, validation
 
 router = APIRouter(prefix="/admin", tags=["admin"], dependencies=[Depends(require_admin)])
 
@@ -103,3 +108,45 @@ async def eval_candidates(request: Request, status: str = Query("", max_length=2
         rows = await conn.fetch("SELECT id, question, answer, note, status, created_at FROM eval_candidates "
                                 "WHERE ($1 = '' OR status = $1) ORDER BY created_at DESC LIMIT 500", status)
     return [dict(r) | {"id": str(r["id"])} for r in rows]
+
+
+@router.get("/leads")
+async def leads(request: Request, limit: int = Query(100, le=500)):
+    async with request.app.state.db.system_tx() as conn:
+        rows = await conn.fetch(
+            f"SELECT l.id, l.name, l.email, l.company, l.team_size, l.message, l.org_id, l.created_at, "
+            f"o.name AS org_name, {PLAN_SQL} AS org_plan "
+            "FROM sales_leads l LEFT JOIN orgs o ON o.id = l.org_id AND o.deleted_at IS NULL "
+            "LEFT JOIN subscriptions s ON s.org_id = o.id "
+            "ORDER BY l.created_at DESC LIMIT $1", limit)
+    return [dict(r) | {"id": str(r["id"]), "org_id": str(r["org_id"]) if r["org_name"] is not None else None,
+                       "org_plan": r["org_plan"] if r["org_name"] is not None else None} for r in rows]
+
+
+class OrgPlanIn(BaseModel):
+    plan_id: str
+    expires_at: datetime | None = None
+
+
+@router.post("/orgs/{org_id}/plan")
+async def set_org_plan(org_id: UUID, body: OrgPlanIn, request: Request):
+    """Đặt gói thủ công (hợp đồng Business ký ngoài hệ thống). Áp dụng ngay; hết hạn -> job hằng ngày hạ về Free."""
+    auth: AuthContext = request.state.auth
+    if body.expires_at is not None:
+        if body.expires_at.tzinfo is None:
+            body.expires_at = body.expires_at.replace(tzinfo=UTC)
+        if body.expires_at <= datetime.now(UTC):
+            raise validation("Ngày hết hạn phải ở tương lai.")
+    async with request.app.state.db.system_tx() as conn:
+        if not await conn.fetchval("SELECT 1 FROM plans WHERE id = $1", body.plan_id):
+            raise validation("Gói không hợp lệ.")
+        if not await conn.fetchval("SELECT 1 FROM orgs WHERE id = $1 AND deleted_at IS NULL", org_id):
+            raise not_found("Không tìm thấy tổ chức.")
+        await set_subscription(conn, org_id, plan_id=body.plan_id, status="active", provider="manual",
+                               current_period_end=body.expires_at, actor=auth.user_id, reason="admin_manual")
+        await audit(conn, "admin_set_plan", org_id=org_id, user_id=auth.user_id, ip=client_ip(request),
+                    plan_id=body.plan_id, expires_at=body.expires_at.isoformat() if body.expires_at else None)
+        row = await conn.fetchrow("SELECT plan_id, status, current_period_end, grace_until, provider "
+                                  "FROM subscriptions WHERE org_id = $1", org_id)
+    entitlements.service().invalidate(org_id)
+    return dict(row) | {"org_id": str(org_id)}

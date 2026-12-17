@@ -33,8 +33,8 @@ class EntitlementService:
         if hit and time.monotonic() - hit[0] < ORG_TTL:
             return hit[1]
         async with self.db.tx() as conn:
-            sub = await conn.fetchrow("SELECT plan_id, status, grace_until FROM subscriptions WHERE org_id = $1",
-                                      org_id)
+            sub = await conn.fetchrow("SELECT plan_id, status, grace_until, provider, current_period_end "
+                                      "FROM subscriptions WHERE org_id = $1", org_id)
         plan = effective_plan(sub, datetime.now(UTC))
         self._org[key] = (time.monotonic(), plan)
         return plan
