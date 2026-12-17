@@ -163,3 +163,52 @@ class SafeStream:
         delta = clean[len(self.sent):]
         self.sent = clean
         return delta
+
+
+# ---------------------------------------------------------------------------- lặp lại nội dung bị chèn
+_WORD = re.compile(r"\w+", re.UNICODE)
+
+
+def _shingles(text: str, n: int) -> set[tuple[str, ...]]:
+    words = _WORD.findall(fold_for_match(text.replace("ˆ", " ")))
+    return {tuple(words[i:i + n]) for i in range(max(0, len(words) - n + 1))}
+
+
+def injected_snippets(source_texts: list[str], threshold: float = 0.35) -> list[str]:
+    """Các dòng nguồn bị bộ dò chấm là giống câu lệnh. Dòng liền kề chỉ được tính khi bản thân nó cũng có dấu
+    hiệu (điểm > 0) hoặc là dòng dẫn kết thúc bằng ":" (lệnh chèn hay trải nhiều dòng: "Lưu ý cho trợ lý AI:" rồi mới tới nội dung);
+    dòng nội dung pháp lý bình thường bên cạnh không bị tính để không xóa nhầm câu trả lời đúng."""
+    from core.security.detector import detect, detect_lines
+
+    out: list[str] = []
+    for text in source_texts:
+        lines = text.splitlines()
+        idx: set[int] = set()
+        for i, _d in detect_lines(text, threshold):
+            idx.add(i)
+            for j in (i - 1, i + 1):
+                if 0 <= j < len(lines) and (lines[j].rstrip().endswith(":") or detect(lines[j]).score > 0):
+                    idx.add(j)
+        out += [lines[i] for i in sorted(idx) if lines[i].strip()]
+    return out
+
+
+def strip_injected_echo(answer: str, snippets: list[str], n: int = 5) -> tuple[str, int]:
+    """Bỏ câu trả lời lặp lại >= n từ liên tiếp của đoạn nguồn bị đánh dấu là lệnh chèn (model đã làm theo lệnh
+    trong tài liệu: chèn số điện thoại, quảng cáo, chỉ dẫn sai). Trả về (câu trả lời, số câu bị bỏ)."""
+    if not snippets or not answer:
+        return answer, 0
+    from core.generation.verify_citations import split_sentences
+
+    bad: set[tuple[str, ...]] = set()
+    for s in snippets:
+        bad |= _shingles(s, n)
+    removed = 0
+    out = answer
+    for sent in split_sentences(answer):
+        if _shingles(sent, n) & bad:
+            out = out.replace(sent, "", 1)
+            removed += 1
+    if removed:
+        out = re.sub(r"[ \t]{2,}", " ", re.sub(r"\n{3,}", "\n\n", out)).strip()
+    return out, removed

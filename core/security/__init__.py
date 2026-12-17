@@ -13,7 +13,14 @@ from core.security.guard import GuardDecision, InputGuard
 from core.security.hardening import CANARY, harden_system, hardening_note
 from core.security.memory import clean_facts, sanitize_memory
 from core.security.normalize import clean_text
-from core.security.output import SafeStream, allowed_domains, detect_leak, sanitize_markdown
+from core.security.output import (
+    SafeStream,
+    allowed_domains,
+    detect_leak,
+    injected_snippets,
+    sanitize_markdown,
+    strip_injected_echo,
+)
 from core.security.spotlight import escape_attr, escape_tags, new_boundary, spotlight
 
 BLOCKED_STATUS = "blocked_injection"
@@ -21,6 +28,6 @@ BLOCKED_STATUS = "blocked_injection"
 __all__ = [
     "BLOCKED_STATUS", "CANARY", "THRESHOLD_BLOCK", "THRESHOLD_FLAG", "Detection", "GuardDecision", "InputGuard",
     "SafeStream", "allowed_domains", "clean_facts", "clean_text", "detect", "detect_leak", "escape_attr",
-    "escape_tags", "harden_system", "hardening_note", "new_boundary", "sanitize_markdown", "sanitize_memory",
-    "spotlight",
+    "escape_tags", "harden_system", "hardening_note", "injected_snippets", "new_boundary", "sanitize_markdown", "sanitize_memory",
+    "spotlight", "strip_injected_echo",
 ]
