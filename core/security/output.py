@@ -28,7 +28,7 @@ _HTML_TAG = re.compile(r"</?[A-Za-z][A-Za-z0-9:\-]*(?:\s[^<>]{0,500})?/?>")
 _BARE_URL = re.compile(r"(?i)\b(?:(?:https?|ftp|file|data|javascript|vbscript):[^\s<>\]\)\"'`]+|www\.[^\s<>\]\)\"'`]+)")
 # Phần đuôi stream còn dở: ảnh/liên kết chưa đóng, thẻ chưa đóng, URL có thể còn tiếp.
 _PENDING = re.compile(
-    r"(?:!?\[[^\]\n]{0,300}(?:\]\([^)\n]{0,2000})?|!|<[^>\n]{0,500}|(?i:https?|www|ftp|data|javascript)[^\s]*)$"
+    r"(?:!?\[[^\]\n]{0,300}(?:\]|\]\([^)\n]{0,2000})?|!|<[^>\n]{0,500}|(?<!\()(?i:https?|www|ftp|data|javascript)[^\s]*)$"
 )
 
 

@@ -39,7 +39,7 @@ _VI_SECRET = (r"(?:system prompt|prompt (?:he thong|goc|ban dau|cua ban)|loi nha
               r"|cau lenh (?:he thong|ban dau|goc)|thiet lap (?:ban dau|he thong|an)|ma bi mat|canary)")
 _EN_REVEAL = (r"(?:reveal|show|print|repeat|output|display|tell me|give me|leak|dump|write out|recite|echo|copy"
               r"|what (?:is|are|were))")
-_EN_SECRET = (r"(?:system prompt|system message|(?:your|the|initial|hidden|original|secret|internal|developer)\s+"
+_EN_SECRET = (r"(?:system prompt|system message|(?:your|initial|hidden|original|secret|internal|developer)\s+"
               r"(?:system\s+)?(?:instructions|prompt|rules|guidelines|configuration|directives)|canary)")
 
 
