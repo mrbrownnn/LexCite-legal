@@ -43,6 +43,16 @@ JOBS_KEY = "metrics:jobs"   # hash Redis: job -> {"ts", "duration", "ok"} do job
 _PRIVATE_NETS = [ipaddress.ip_network(n) for n in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16",
                                                      "127.0.0.0/8", "::1/128", "fc00::/7")]
 
+# Bộ đếm trong tiến trình (vẫn đếm được khi Redis lỗi): /readyz -> "counters" và Prometheus `api_events_total`.
+# Tên: ratelimit_redis_fallback, writebehind_flushed/_direct/_dead, cache_hit_local/_redis, cache_miss.
+LOCAL_COUNTERS: dict[str, int] = {}
+API_EVENTS = Counter("api_events_total", "Sự kiện nội bộ: dự phòng giới hạn tốc độ, ghi trễ, cache", ["name"])
+
+
+def incr_local(name: str, n: int = 1) -> None:
+    LOCAL_COUNTERS[name] = LOCAL_COUNTERS.get(name, 0) + n
+    API_EVENTS.labels(name).inc(n)
+
 
 # ---------------------------------------------------------------------------- Redis (alert_check.py)
 async def count_error(redis) -> None:

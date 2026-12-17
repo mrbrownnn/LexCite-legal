@@ -4,6 +4,8 @@ from __future__ import annotations
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
+from apps.api.metrics import LOCAL_COUNTERS
+
 router = APIRouter(tags=["health"])
 
 
@@ -21,4 +23,5 @@ async def readyz(request: Request):
     except Exception:  # noqa: BLE001
         checks["redis"] = False
     ok = all(checks.values())
-    return JSONResponse({"status": "ok" if ok else "not_ready", **checks}, status_code=200 if ok else 503)
+    return JSONResponse({"status": "ok" if ok else "not_ready", **checks, "counters": dict(LOCAL_COUNTERS)},
+                        status_code=200 if ok else 503)

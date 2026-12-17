@@ -80,6 +80,66 @@ class Settings(BaseSettings):
     MAX_UPLOAD_MB: int = 10
     MAX_QUESTION_CHARS: int = 2000
 
+    # ---------- Giới hạn tốc độ theo IP (khách chưa đăng nhập) — docs/operations.md "Giới hạn tốc độ"
+    # Proxy tin cậy (CIDR): chỉ đọc X-Forwarded-For khi kết nối đến từ đây. Mặc định: loopback + mạng nội bộ
+    # (reverse proxy / web Next.js trong cùng mạng docker).
+    TRUSTED_PROXIES: Annotated[list[str], NoDecode] = Field(default_factory=lambda: [
+        "127.0.0.1/32", "::1/128", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "fc00::/7"])
+    IP_RATE_LIMIT_ENABLED: bool = True
+    # Nhân mọi giới hạn theo IP (dev/CI chạy hàng trăm request từ một IP: đặt 20-50)
+    IP_RATE_LIMIT_SCALE: float = 1.0
+    RL_AUTH_PER_MIN: int = 20            # đăng nhập, refresh, quên/đặt lại mật khẩu, xác minh email, OAuth
+    RL_REGISTER_PER_HOUR: int = 10       # đăng ký mỗi IP
+    RL_REGISTER_DOMAIN_PER_HOUR: int = 30  # đăng ký mỗi tên miền email (trừ REGISTER_DOMAIN_EXEMPT)
+    REGISTER_DOMAIN_EXEMPT: Annotated[list[str], NoDecode] = Field(default_factory=lambda: [
+        "gmail.com", "yahoo.com", "outlook.com", "hotmail.com", "icloud.com", "live.com"])
+    RL_PUBLIC_PER_MIN: int = 120         # đọc công khai: bảng giá, link chia sẻ, corpus, trạng thái
+    RL_SALES_PER_MIN: int = 5            # form liên hệ (ngoài SALES_LEADS_PER_HOUR)
+    RL_GUEST_PER_MIN: int = 30           # mọi endpoint dùng thử
+    RL_ANON_PER_MIN: int = 60            # request không token còn lại
+    RL_AUTHED_IP_PER_MIN: int = 600      # trần thô theo IP cho request có token (chặn spam token giả)
+    SSE_MAX_CONCURRENT_PER_IP: int = 4   # số luồng trả lời (SSE) đồng thời mỗi IP
+    # Câu trả lời dùng model dự phòng (lớn) tốn thêm chừng này lượt trong bucket theo người dùng/tổ chức
+    FALLBACK_COST_WEIGHT: int = 5
+
+    # ---------- Chống bot khi đăng ký: thử thách ký HMAC (GET /auth/challenge) + trường bẫy "website"
+    REGISTER_CHALLENGE_REQUIRED: bool = True
+    REGISTER_CHALLENGE_MIN_SECONDS: float = 1.0
+    REGISTER_CHALLENGE_MAX_SECONDS: int = 3600
+    # Bí mật ký thử thách / token khách. Để trống = dẫn xuất từ khóa JWT (mọi replica dùng chung thư mục khóa)
+    APP_SECRET: str = ""
+
+    # ---------- Dùng thử không cần đăng ký và tài khoản chưa xác minh email: chỉ lưu Redis
+    GUEST_ENABLED: bool = True
+    GUEST_QUESTIONS_PER_DAY: int = 3     # mỗi IP và mỗi token khách
+    GUEST_TOKEN_TTL_SECONDS: int = 86400
+    UNVERIFIED_EPHEMERAL: bool = True    # chưa xác minh email: hội thoại/tin nhắn/usage chỉ ở Redis
+    EPHEMERAL_TTL_SECONDS: int = 86400
+    EPHEMERAL_MAX_CONVERSATIONS: int = 10
+    EPHEMERAL_MAX_MESSAGES: int = 60     # mỗi hội thoại
+    EPHEMERAL_MAX_BYTES: int = 512_000   # mỗi hội thoại (JSON)
+
+    # ---------- Ghi trễ (write-behind) usage_events / audit qua Redis stream
+    WRITE_BEHIND_ENABLED: bool = True
+    WRITE_BEHIND_STREAM: str = "wb:events"
+    WRITE_BEHIND_BATCH: int = 200
+    WRITE_BEHIND_INTERVAL_MS: int = 1000
+    WRITE_BEHIND_RECLAIM_MS: int = 30_000
+
+    # ---------- Cache đọc công khai (LRU trong tiến trình + Redis)
+    CACHE_LOCAL_MAX: int = 2048
+    CACHE_TTL_SECONDS: int = 60
+
+    @field_validator("TRUSTED_PROXIES", "REGISTER_DOMAIN_EXEMPT", mode="before")
+    @classmethod
+    def _split_list(cls, v):
+        if isinstance(v, str):
+            return [o.strip() for o in v.split(",") if o.strip()]
+        return v
+
+    def ip_limit(self, value: int) -> int:
+        return max(1, round(value * self.IP_RATE_LIMIT_SCALE))
+
     @field_validator("CORS_ORIGINS", mode="before")
     @classmethod
     def _split_origins(cls, v):
