@@ -57,7 +57,20 @@ type Callbacks = {
   onSources?: (messageKey: string, sources: Source[]) => void;
 };
 
-export function useChat(routeId: string | null, cb: Callbacks) {
+/** Đường gọi API của hội thoại: mặc định người dùng đăng nhập; khách dùng thử: prefix "/guest" + X-Guest-Token. */
+export type ChatTransport = {
+  prefix: string;
+  auth: boolean;
+  headers?: () => Record<string, string>;
+};
+
+const USER_TRANSPORT: ChatTransport = { prefix: "", auth: true };
+
+export function useChat(routeId: string | null, cb: Callbacks, transport: ChatTransport = USER_TRANSPORT) {
+  const tRef = useRef(transport);
+  useEffect(() => {
+    tRef.current = transport;
+  });
   const [convId, setConvId] = useState<string | null>(routeId);
   const [title, setTitle] = useState<string>("");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -108,8 +121,9 @@ export function useChat(routeId: string | null, cb: Callbacks) {
     let done = false;
     setLoading(true);
     setMessages([]);
+    const t = tRef.current;
     api
-      .get<Conversation>(`/conversations/${routeId}`)
+      .get<Conversation>(`${t.prefix}/conversations/${routeId}`, { auth: t.auth, headers: t.headers?.() })
       .then((c) => {
         if (cancelled) return;
         setTitle(c.title);
@@ -158,9 +172,12 @@ export function useChat(routeId: string | null, cb: Callbacks) {
       let id = convIdRef.current;
       if (!id) {
         try {
-          const c = await api.post<{ id: string; title: string; updated_at: string }>("/conversations", {
-            title: content.slice(0, 80),
-          });
+          const t = tRef.current;
+          const c = await api.post<{ id: string; title: string; updated_at: string }>(
+            `${t.prefix}/conversations`,
+            { title: content.slice(0, 80) },
+            { auth: t.auth, headers: t.headers?.() },
+          );
           id = c.id;
           convIdRef.current = c.id;
           loadedIdRef.current = c.id;
@@ -218,10 +235,12 @@ export function useChat(routeId: string | null, cb: Callbacks) {
 
       let res: Response;
       try {
-        res = await api.raw(`/conversations/${id}/messages`, {
+        const t = tRef.current;
+        res = await api.raw(`${t.prefix}/conversations/${id}/messages`, {
           method: "POST",
           body,
-          headers: { Accept: "text/event-stream" },
+          auth: t.auth,
+          headers: { Accept: "text/event-stream", ...t.headers?.() },
           signal: ctrl.signal,
         });
       } catch (e) {

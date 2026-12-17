@@ -237,6 +237,8 @@ export function AssistantMessage({
       {final && !readOnly && (
         <div className="flex flex-wrap items-center gap-0.5 text-fg-muted">
           <CopyButton text={message.content} label={t("chat.copyAnswer")} />
+          {onFeedback && (
+          <>
           <button
             className={`btn-icon ${message.feedback === 1 ? "text-brand" : ""}`}
             aria-label={t("chat.helpful")}
@@ -260,6 +262,8 @@ export function AssistantMessage({
           >
             <ThumbsDown className="h-4 w-4" />
           </button>
+          </>
+          )}
           {isLast && onRegenerate && (
             <button className="btn-icon" aria-label={t("chat.regenerate")} title={t("chat.regenerateShort")} disabled={busy} onClick={onRegenerate}>
               <RefreshCw className="h-4 w-4" />

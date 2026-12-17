@@ -28,6 +28,9 @@ export default async function LandingPage() {
             <Link href="/register" className="btn-primary px-6 py-3 text-base">
               {t("landing.startFree")}
             </Link>
+            <Link href="/try" className="btn-secondary px-6 py-3 text-base">
+              Dùng thử không cần đăng ký
+            </Link>
             <Link href="/pricing" className="btn-secondary px-6 py-3 text-base">
               {t("landing.seePricing")}
             </Link>
