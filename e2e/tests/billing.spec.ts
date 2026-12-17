@@ -55,8 +55,11 @@ test.describe("Gói Free, nâng cấp, tài liệu riêng", () => {
     const business = page.locator("section", { has: page.getByRole("heading", { name: "Business", exact: true }) });
     await expect(business).toContainText("Liên hệ");
     await business.getByRole("button", { name: "Liên hệ tư vấn" }).click();
-    await expect(page.getByText(/được tư vấn và báo giá riêng/)).toBeVisible();
+    const contact = page.getByRole("dialog", { name: "Liên hệ tư vấn gói Business" });
+    await expect(contact.getByText(/được báo giá riêng/)).toBeVisible();
     await expect(page).toHaveURL(/\/pricing$/);
+    await contact.getByRole("button", { name: "Đóng" }).click();
+    await expect(contact).toBeHidden();
     await page.getByRole("button", { name: /Nâng cấp lên Pro/ }).click();
     await expect(page).toHaveURL(/\/billing\/mock\?plan=pro/);
     await expect(page.getByRole("heading", { name: "Thanh toán thử nghiệm" })).toBeVisible();
