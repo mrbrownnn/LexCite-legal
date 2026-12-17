@@ -47,11 +47,11 @@ async def subscription(request: Request, auth: AuthContext = Depends(any_member)
 async def checkout(body: PlanIn, request: Request, auth: AuthContext = Depends(billing_admin)):
     s = request.app.state.settings
     if body.plan_id not in PURCHASABLE:
-        raise validation("Gói này không mua trực tuyến được. Vui lòng liên hệ để được tư vấn.")
+        raise validation("err.planNotPurchasable")
     if s.BILLING_PROVIDER == "mock":
         return {"url": f"{s.WEB_URL}/billing/mock?plan={body.plan_id}"}
     if not (s.STRIPE_SECRET_KEY and s.STRIPE_PRICE_PRO):
-        raise ApiError(503, "billing_unavailable", "Thanh toán chưa được cấu hình.")
+        raise ApiError(503, "billing_unavailable", "err.billingUnavailable")
     async with request.app.state.db.tx() as conn:
         customer = await conn.fetchval("SELECT stripe_customer_id FROM orgs WHERE id = $1", auth.org_id)
         email = await conn.fetchval("SELECT email FROM users WHERE id = $1", auth.user_id)
@@ -67,7 +67,7 @@ async def mock_complete(body: PlanIn, request: Request, auth: AuthContext = Depe
     if st.settings.BILLING_PROVIDER != "mock":
         raise not_found()
     if body.plan_id not in PURCHASABLE | {"free"}:
-        raise validation("Gói không hợp lệ.")
+        raise validation("err.planInvalid")
     async with st.db.tx() as conn:
         await set_subscription(conn, auth.org_id, plan_id=body.plan_id, status="active", provider="mock",
                                current_period_end=datetime.now(UTC) + timedelta(days=30), actor=auth.user_id,
@@ -84,7 +84,7 @@ async def portal(request: Request, auth: AuthContext = Depends(billing_admin)):
     async with request.app.state.db.tx() as conn:
         customer = await conn.fetchval("SELECT stripe_customer_id FROM orgs WHERE id = $1", auth.org_id)
     if not customer:
-        raise validation("Tổ chức chưa có thông tin thanh toán.")
+        raise validation("err.noBillingInfo")
     return {"url": await StripeClient(s.STRIPE_SECRET_KEY).portal(customer=customer, return_url=f"{s.WEB_URL}/billing")}
 
 
@@ -98,7 +98,7 @@ async def stripe_webhook(request: Request):
         return JSONResponse({"error": "invalid_signature", "message": f"Chữ ký webhook không hợp lệ: {exc}"},
                             status_code=400)
     if not isinstance(event, dict) or not event.get("id"):
-        return JSONResponse({"error": "validation_error", "message": "Sự kiện không hợp lệ."}, status_code=400)
+        return JSONResponse({"error": "validation_error", "message": "Invalid event."}, status_code=400)
     price_to_plan = {st.settings.STRIPE_PRICE_PRO: "pro"} if st.settings.STRIPE_PRICE_PRO else {}
     async with st.db.tx() as conn:
         result = await handle_event(conn, event, grace_days=st.settings.BILLING_GRACE_DAYS, price_to_plan=price_to_plan)

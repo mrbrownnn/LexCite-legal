@@ -22,6 +22,7 @@ class AuthContext:
     api_key_id: str | None = None
     scopes: list[str] = field(default_factory=list)
     key_rate_limit: int | None = None
+    locale: str | None = None
 
     @property
     def is_api_key(self) -> bool:
@@ -48,9 +49,9 @@ async def _from_jwt(request: Request, token: str) -> AuthContext:
     except TokenError as exc:
         raise unauthorized() from exc
     if await is_denied(st.redis, claims["sid"]):
-        raise unauthorized("Phiên đăng nhập đã bị thu hồi. Vui lòng đăng nhập lại.")
+        raise unauthorized("err.sessionRevoked")
     return AuthContext(user_id=claims["sub"], org_id=claims["org_id"], roles=list(claims.get("roles") or []),
-                       sid=claims["sid"], plan=claims.get("plan", "free"))
+                       sid=claims["sid"], plan=claims.get("plan", "free"), locale=claims.get("locale"))
 
 
 async def _from_api_key(request: Request, token: str) -> AuthContext:
@@ -61,7 +62,7 @@ async def _from_api_key(request: Request, token: str) -> AuthContext:
             "UPDATE api_keys SET last_used_at = now() WHERE key_hash = $1 AND revoked_at IS NULL "
             "RETURNING id, org_id, created_by, scopes, rate_limit_per_min", ak.hash_key(token))
     if row is None:
-        raise unauthorized("API key không hợp lệ hoặc đã bị thu hồi.")
+        raise unauthorized("err.apiKeyInvalid")
     return AuthContext(user_id=str(row["created_by"]) if row["created_by"] else None, org_id=str(row["org_id"]),
                        roles=["api_key"], api_key_id=str(row["id"]), scopes=list(row["scopes"]),
                        key_rate_limit=row["rate_limit_per_min"])
@@ -71,9 +72,9 @@ async def get_auth(request: Request) -> AuthContext:
     """Người dùng đăng nhập bằng access token (JWT). API key không dùng được cho các endpoint này."""
     token = _bearer(request)
     if not token:
-        raise unauthorized("Bạn cần đăng nhập.")
+        raise unauthorized("err.loginRequired")
     if ak.looks_like_key(token):
-        raise forbidden("API key chỉ dùng cho API công khai (/api/v1/ask).")
+        raise forbidden("err.apiKeyPublicOnly")
     ctx = await _from_jwt(request, token)
     request.state.auth = ctx
     return ctx
@@ -83,7 +84,7 @@ async def get_principal(request: Request) -> AuthContext:
     """JWT hoặc API key (API công khai)."""
     token = _bearer(request)
     if not token:
-        raise unauthorized("Thiếu API key.")
+        raise unauthorized("err.apiKeyMissing")
     ctx = await (_from_api_key(request, token) if ak.looks_like_key(token) else _from_jwt(request, token))
     request.state.auth = ctx
     return ctx
@@ -117,7 +118,7 @@ async def require_admin(request: Request, auth: AuthContext = Depends(get_auth))
         row = await conn.fetchrow("SELECT is_admin, totp_enabled FROM users WHERE id = $1 AND disabled_at IS NULL",
                                   auth.user_id)
     if row is None or not row["is_admin"]:
-        raise forbidden("Chỉ quản trị viên mới truy cập được.")
+        raise forbidden("err.adminOnly")
     if st.settings.ADMIN_REQUIRE_2FA and not row["totp_enabled"]:
-        raise ApiError(403, "forbidden", "Trang quản trị yêu cầu bật xác thực hai lớp (2FA).", reason="2fa_required")
+        raise ApiError(403, "forbidden", "err.admin2faRequired", reason="2fa_required")
     return auth

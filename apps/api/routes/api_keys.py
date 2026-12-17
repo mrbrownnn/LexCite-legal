@@ -20,7 +20,7 @@ owner_or_admin = require_role("owner", "admin")
 
 async def key_admin(auth: AuthContext = Depends(owner_or_admin)) -> AuthContext:
     if not await entitlements.can(auth.org_id, "api_keys"):
-        raise plan_required("api_keys", "API key có trong gói Business.")
+        raise plan_required("api_keys", "err.planApiKeys")
     return auth
 
 
@@ -55,7 +55,7 @@ async def revoke_key(key_id: UUID, request: Request, auth: AuthContext = Depends
         n = await conn.fetchval("UPDATE api_keys SET revoked_at = now() WHERE id = $1 AND org_id = $2 "
                                 "AND revoked_at IS NULL RETURNING id", key_id, auth.org_id)
         if n is None:
-            raise not_found("Không tìm thấy API key.")
+            raise not_found("err.apiKeyNotFound")
         await audit(conn, "api_key_revoke", user_id=auth.user_id, org_id=auth.org_id, ip=client_ip(request),
                     key_id=str(key_id))
     return Response(status_code=204)

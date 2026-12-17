@@ -59,21 +59,21 @@ async def upload_document(request: Request, file: UploadFile = File(...), auth: 
     st = request.app.state
     max_docs = await entitlements.limit(auth.org_id, "private_docs")
     if max_docs is not None and max_docs <= 0:
-        raise plan_required("private_docs", "Tải tài liệu riêng có trong gói Pro trở lên.")
+        raise plan_required("private_docs", "err.planPrivateDocs")
     filename = PurePath(file.filename or "tai-lieu.txt").name[:200]
     if PurePath(filename).suffix.lower() not in ALLOWED:
-        raise validation("Chỉ hỗ trợ tệp .txt, .md, .html, .pdf, .docx.")
+        raise validation("err.fileTypeUnsupported")
     max_bytes = st.settings.MAX_UPLOAD_MB * 1024 * 1024
     data = await file.read(max_bytes + 1)
     if len(data) > max_bytes:
-        raise ApiError(413, "payload_too_large", f"Tệp vượt quá {st.settings.MAX_UPLOAD_MB} MB.")
+        raise ApiError(413, "payload_too_large", "err.fileTooLarge", params={"mb": st.settings.MAX_UPLOAD_MB})
     try:
         text = await asyncio.to_thread(extract_text, filename, data)
     except Exception as exc:
-        raise validation("Không đọc được nội dung tệp.") from exc
+        raise validation("err.fileUnreadable") from exc
     text = text.replace("\x00", "")[:MAX_TEXT_CHARS]
     if len(text.strip()) < 20:
-        raise validation("Tệp không có nội dung văn bản (tệp scan cần OCR trước).")
+        raise validation("err.fileNoText")
     title = PurePath(filename).stem[:200] or "Tài liệu"
     doc_id = "u-" + secrets.token_hex(6)
     chunks = await asyncio.to_thread(st.rag.count_chunks, text, doc_id, title)
@@ -82,7 +82,7 @@ async def upload_document(request: Request, file: UploadFile = File(...), auth: 
         await conn.execute("SELECT pg_advisory_xact_lock(hashtext($1))", f"docs:{auth.org_id}")
         n = await conn.fetchval("SELECT count(*) FROM legal_documents WHERE org_id = $1", auth.org_id)
         if max_docs is not None and n >= max_docs:
-            raise plan_required("private_docs", f"Gói hiện tại cho phép tối đa {max_docs} tài liệu riêng.")
+            raise plan_required("private_docs", "err.planPrivateDocsLimit", max=max_docs)
         await conn.execute(
             "INSERT INTO legal_documents (doc_id, org_id, title, doc_type, status, raw_text, source_url) "
             "VALUES ($1, $2, $3, 'Khác', 'Còn hiệu lực', $4, '')", doc_id, auth.org_id, title, text)
@@ -99,7 +99,7 @@ async def delete_document(doc_id: str, request: Request, auth: AuthContext = Dep
         n = await conn.fetchval("DELETE FROM legal_documents WHERE doc_id = $1 AND org_id = $2 RETURNING doc_id",
                                 doc_id, auth.org_id)
         if n is None:
-            raise not_found("Không tìm thấy tài liệu.")
+            raise not_found("err.documentNotFound")
         await audit(conn, "data_deletion", user_id=auth.user_id, org_id=auth.org_id, ip=client_ip(request),
                     kind="document", doc_id=doc_id)
     st.rag.invalidate(auth.org_id)

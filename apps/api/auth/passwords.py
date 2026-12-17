@@ -31,10 +31,10 @@ def needs_rehash(hashed: str) -> bool:
 
 def check_strength(pw: str, email: str = "") -> None:
     if len(pw) < MIN_LEN:
-        raise ApiError(422, "weak_password", f"Mật khẩu cần ít nhất {MIN_LEN} ký tự.")
+        raise ApiError(422, "weak_password", "err.passwordTooShort", params={"min": MIN_LEN})
     if len(pw) > MAX_LEN:
-        raise ApiError(422, "weak_password", "Mật khẩu quá dài.")
+        raise ApiError(422, "weak_password", "err.passwordTooLong")
     if email and pw.lower() == email.lower():
-        raise ApiError(422, "weak_password", "Mật khẩu không được trùng email.")
+        raise ApiError(422, "weak_password", "err.passwordSameAsEmail")
     if len(set(pw)) < 4:
-        raise ApiError(422, "weak_password", "Mật khẩu quá đơn giản.")
+        raise ApiError(422, "weak_password", "err.passwordTooSimple")

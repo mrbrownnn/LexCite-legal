@@ -83,10 +83,10 @@ class JWTService:
     def __init__(self, keys: KeyStore, issuer: str, audience: str, ttl_seconds: int):
         self.keys, self.issuer, self.audience, self.ttl = keys, issuer, audience, ttl_seconds
 
-    def issue(self, *, user_id: str, org_id: str, plan: str, roles: list[str], sid: str) -> str:
+    def issue(self, *, user_id: str, org_id: str, plan: str, roles: list[str], sid: str, locale: str = "vi") -> str:
         now = int(time.time())
         claims = {
-            "sub": str(user_id), "org_id": str(org_id), "plan": plan, "roles": roles, "sid": str(sid),
+            "sub": str(user_id), "org_id": str(org_id), "plan": plan, "roles": roles, "sid": str(sid), "locale": locale,
             "jti": secrets.token_urlsafe(12), "iss": self.issuer, "aud": self.audience,
             "iat": now, "exp": now + self.ttl,
         }

@@ -18,6 +18,7 @@ from apps.api.billing.entitlements import EntitlementService, set_service
 from apps.api.db import Database
 from apps.api.email import make_email_sender
 from apps.api.errors import ApiError
+from apps.api.i18n import BUNDLE_KEY, LOCALES, VERSION_KEY, catalog, missing_in_db, request_locale, tr
 from apps.api.metrics import ErrorCounterMiddleware, count_error
 from apps.api.middleware.body_limit import BodySizeLimitMiddleware
 from apps.api.middleware.quota import Quota
@@ -33,6 +34,7 @@ from apps.api.routes import (
     chat,
     documents,
     health,
+    i18n,
     org,
     public_api,
     sales,
@@ -46,8 +48,8 @@ log = logging.getLogger("api")
 
 STATUS_CODES = {400: "bad_request", 401: "unauthorized", 403: "forbidden", 404: "not_found", 405: "method_not_allowed",
                 409: "conflict", 413: "payload_too_large", 429: "rate_limited"}
-STATUS_MESSAGES = {404: "Không tìm thấy.", 405: "Phương thức không được hỗ trợ.", 401: "Bạn cần đăng nhập.",
-                   403: "Bạn không có quyền thực hiện thao tác này."}
+STATUS_MESSAGES = {404: "err.notFound", 405: "err.methodNotAllowed", 401: "err.loginRequired",
+                   403: "err.forbidden"}
 
 
 def _init_sentry(settings: Settings) -> None:
@@ -59,6 +61,22 @@ def _init_sentry(settings: Settings) -> None:
         log.warning("SENTRY_DSN đã đặt nhưng chưa cài sentry-sdk")
         return
     sentry_sdk.init(dsn=settings.SENTRY_DSN, environment=settings.ENV, traces_sample_rate=0.05, send_default_pii=False)
+
+
+async def _load_translations(st) -> None:
+    """Nạp bản dịch từ DB và báo key thiếu (seed mới chưa được migrate nạp vào DB)."""
+    try:
+        missing = await missing_in_db(st.db)
+        for loc, keys in missing.items():
+            if keys:
+                log.warning("ui_messages thiếu %d key cho %s (chạy python -m apps.api.migrate): %s", len(keys), loc,
+                            ", ".join(keys[:20]))
+        await catalog.load(st.db)
+        catalog.version = await st.redis.get(VERSION_KEY)
+        # Seed có thể vừa được migrate nạp lại: bỏ bundle cũ trong Redis.
+        await st.redis.delete(*[BUNDLE_KEY.format(locale=loc) for loc in LOCALES])
+    except Exception as exc:  # noqa: BLE001 - bảng chưa có (chưa migrate): dùng bản dịch trong seed
+        log.warning("không nạp được bản dịch từ DB, dùng seed: %s", exc)
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -77,6 +95,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         st.ratelimiter = RateLimiter(st.redis)
         st.quota = Quota(st.redis, st.db)
         st.background = set()
+        await _load_translations(st)
         await st.rag.start()
         reload_task = asyncio.create_task(st.rag.listen_reload(st.redis))
         log.info("API sẵn sàng (ENV=%s)", settings.ENV)
@@ -104,19 +123,21 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # ---------------------------------------------------------------- lỗi theo hợp đồng
     @app.exception_handler(ApiError)
     async def api_error(request: Request, exc: ApiError):
-        return JSONResponse(exc.body(), status_code=exc.status, headers=exc.headers or None)
+        return JSONResponse(exc.body(request_locale(request)), status_code=exc.status, headers=exc.headers or None)
 
     @app.exception_handler(RequestValidationError)
     async def validation_error(request: Request, exc: RequestValidationError):
         details = [{"loc": list(e.get("loc", [])), "msg": e.get("msg", "")} for e in exc.errors()]
-        return JSONResponse({"error": "validation_error", "message": "Dữ liệu gửi lên không hợp lệ.", "details": details},
+        return JSONResponse({"error": "validation_error", "message": tr("err.validation", request_locale(request)),
+                             "details": details},
                             status_code=422)
 
     @app.exception_handler(StarletteHTTPException)
     async def http_error(request: Request, exc: StarletteHTTPException):
         code = STATUS_CODES.get(exc.status_code, "error")
         msg = exc.detail if isinstance(exc.detail, str) and exc.status_code not in STATUS_MESSAGES else \
-            STATUS_MESSAGES.get(exc.status_code, str(exc.detail))
+            tr(STATUS_MESSAGES[exc.status_code], request_locale(request)) if exc.status_code in STATUS_MESSAGES \
+            else str(exc.detail)
         return JSONResponse({"error": code, "message": msg}, status_code=exc.status_code,
                             headers=getattr(exc, "headers", None))
 
@@ -124,13 +145,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def unhandled(request: Request, exc: Exception):
         log.exception("lỗi không xử lý: %s %s", request.method, request.url.path)
         await count_error(getattr(request.app.state, "redis", None))
-        return JSONResponse({"error": "internal_error", "message": "Đã có lỗi xảy ra. Vui lòng thử lại sau."},
+        return JSONResponse({"error": "internal_error", "message": tr("err.internal", request_locale(request))},
                             status_code=500)
 
     # ---------------------------------------------------------------- routes
     prefix = "/api/v1"
     for r in (auth, account, sessions, chat, documents, watches, billing, org, api_keys, admin, public_api, share,
-              sales):
+              sales, i18n):
         app.include_router(r.router, prefix=prefix)
     app.include_router(health.router)
 
@@ -150,6 +171,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.middleware("http")
     async def security_headers(request: Request, call_next):
+        if hasattr(request.app.state, "redis"):
+            await catalog.refresh_if_stale(request.app.state)
         resp = await call_next(request)
         resp.headers.setdefault("X-Content-Type-Options", "nosniff")
         resp.headers.setdefault("Referrer-Policy", "no-referrer")

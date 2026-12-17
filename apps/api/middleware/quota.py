@@ -56,8 +56,7 @@ class Quota:
             await self.redis.decr(key)
             reset = next_reset()
             raise ApiError(429, "quota_exceeded",
-                           f"Bạn đã dùng hết {limit} câu hỏi hôm nay. Hạn mức được làm mới lúc 0 giờ, "
-                           "hoặc nâng cấp gói để hỏi thêm.",
+                           "err.quotaExceeded", params={"limit": limit},
                            headers={"Retry-After": str(int((reset - datetime.now(VN_TZ)).total_seconds()))},
                            limit=limit, reset_at=reset.astimezone(UTC).isoformat())
         return n

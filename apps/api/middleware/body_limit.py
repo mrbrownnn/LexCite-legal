@@ -9,7 +9,7 @@ class BodySizeLimitMiddleware:
         self.app, self.max_bytes = app, max_bytes
 
     async def _reject(self, send):
-        body = json.dumps({"error": "payload_too_large", "message": "Dữ liệu gửi lên quá lớn."},
+        body = json.dumps({"error": "payload_too_large", "message": "Payload too large / Dữ liệu gửi lên quá lớn."},
                           ensure_ascii=False).encode()
         await send({"type": "http.response.start", "status": 413,
                     "headers": [(b"content-type", b"application/json"), (b"content-length", str(len(body)).encode())]})

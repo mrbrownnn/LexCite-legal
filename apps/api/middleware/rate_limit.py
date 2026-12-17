@@ -67,7 +67,7 @@ class RateLimiter:
         denied = [r for r in results if not r.allowed]
         if denied:
             retry = max(1, math.ceil(max(r.retry_after for r in denied)))
-            raise ApiError(429, "rate_limited", f"Bạn gửi câu hỏi quá nhanh. Vui lòng thử lại sau {retry} giây.",
+            raise ApiError(429, "rate_limited", "err.rateLimited", params={"seconds": retry},
                            headers={**headers, "Retry-After": str(retry)}, retry_after=retry)
         return shown
 

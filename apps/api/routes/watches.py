@@ -8,7 +8,7 @@ from apps.api.deps import AuthContext, get_auth, require_feature
 from apps.api.errors import not_found
 
 router = APIRouter(prefix="/watches", tags=["watches"])
-watch_feature = require_feature("watch_provisions", "Theo dõi văn bản có trong gói Pro trở lên.")
+watch_feature = require_feature("watch_provisions", "err.planWatches")
 
 
 class WatchIn(BaseModel):
@@ -48,7 +48,7 @@ async def add_watch(body: WatchIn, request: Request,
     st = request.app.state
     info = provision_info(st.rag.pipeline.corpus, body.provision_id)
     if info is None:
-        raise not_found("Không tìm thấy điều khoản.")
+        raise not_found("err.provisionNotFound")
     async with st.db.tenant_tx(auth.org_id) as conn:
         await conn.execute("INSERT INTO provision_watches (user_id, org_id, provision_id) VALUES ($1, $2, $3) "
                            "ON CONFLICT DO NOTHING", auth.user_id, auth.org_id, body.provision_id)

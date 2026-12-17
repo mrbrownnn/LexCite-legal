@@ -28,7 +28,7 @@ async def revoke_one(session_id: UUID, request: Request, auth: AuthContext = Dep
     async with st.db.tx() as conn:
         owner = await conn.fetchval("SELECT user_id FROM sessions WHERE id = $1", session_id)
         if owner is None or str(owner) != auth.user_id:
-            raise not_found("Không tìm thấy phiên đăng nhập.")
+            raise not_found("err.sessionNotFound")
         await revoke_sessions(conn, st.redis, [str(session_id)], reason="user_revoked",
                               access_ttl=st.settings.ACCESS_TOKEN_TTL_SECONDS)
     return Response(status_code=204)
