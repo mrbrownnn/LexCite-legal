@@ -5,6 +5,8 @@ Với mỗi câu:
   2. Trích nguyên văn trong ngoặc kép phải khớp chuỗi trong nguồn được trích.
   3. Mức độ nguồn hỗ trợ câu, chấm bằng reranker (cross-encoder) >= ngưỡng.
   4. Câu có nội dung pháp lý mà không có [n] -> không đạt.
+  5. (chống giả mạo trích dẫn) Câu có [n] nhắc tới "Điều N" / "Article N" mà N không có trong bất kỳ nguồn nào
+     -> không đạt (unknown_article), kể cả khi [n] hợp lệ.
 
 Câu trả lời tiếng Anh (lang="en"): tách câu, nhận dạng câu pháp lý / câu miễn kiểm chứng có thêm quy tắc tiếng Anh.
 Trích nguyên văn vẫn phải là tiếng Việt và khớp nguồn như cũ; cụm trong ngoặc kép không có chữ tiếng Việt
@@ -46,6 +48,8 @@ RE_EXEMPT = re.compile(
     r"|if you (?:can )?(?:tell|share|let) me",
     re.IGNORECASE,
 )
+# "Điều 35", "điều 35a", "Article 35", "Art. 35" (bỏ qua "Điều 35" trong ngoặc kép trích nguyên văn).
+RE_ARTICLE_MENTION = re.compile(r"\b(?:Điều|Article|Art\.)\s+(\d{1,4}[a-zđ]?)\b", re.IGNORECASE)
 _RE_VI_CHAR = re.compile(r"[ăâđêôơưàáảãạằắẳẵặầấẩẫậèéẻẽẹềếểễệìíỉĩịòóỏõọồốổỗộờớởỡợùúủũụừứửữựỳýỷỹỵ]",
                          re.IGNORECASE)
 
@@ -187,6 +191,11 @@ class VerificationResult:
         return {n for s in self.sentences if s.ok for n in s.citations}
 
 
+def article_numbers(texts: list[str]) -> set[str]:
+    """Các số Điều xuất hiện trong nguồn (trích dẫn + nội dung, gồm cả Điều được dẫn chiếu)."""
+    return {m.group(1).lower() for t in texts for m in RE_ARTICLE_MENTION.finditer(t or "")}
+
+
 def _strip_markup(s: str) -> str:
     s = RE_CITE.sub("", s)
     # "- ", "• ", "1. ", "a) ", "- a) ", "(b) " ở đầu dòng
@@ -200,7 +209,9 @@ def verify(
     *,
     support_threshold: float = 0.2,
     lang: str = "vi",
+    known_articles: set[str] | None = None,
 ) -> VerificationResult:
+    """known_articles: số Điều có trong nguồn (article_numbers); None = không kiểm tra Điều bịa."""
     en = lang == "en"
     folded_sources = [fold_for_match(s) for s in sources]
     results: list[SentenceCheck] = []
@@ -218,6 +229,12 @@ def verify(
             chk.ok = False
             chk.reasons.append(f"invalid_ref:{bad}")
         valid = [n for n in cites if 1 <= n <= len(sources)]
+        if known_articles is not None:
+            unquoted = RE_QUOTE.sub(" ", sent)
+            unknown = sorted({m.group(1).lower() for m in RE_ARTICLE_MENTION.finditer(unquoted)} - known_articles)
+            if unknown:
+                chk.ok = False
+                chk.reasons.append(f"unknown_article:{unknown}")
         for q in quotes_in(sent):
             if en and not _RE_VI_CHAR.search(q):
                 continue  # cụm tiếng Anh trong ngoặc kép, không phải trích nguyên văn nguồn tiếng Việt

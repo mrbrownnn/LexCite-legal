@@ -17,7 +17,7 @@ from core.conversation.suggest import SUGGEST_MARKERS
 from core.i18n_messages import msg
 from core.llm import QueryUnderstanding, StreamResult, UsageRecord
 
-RE_SOURCE = re.compile(r'<nguon so="(\d+)" trich_dan="([^"]*)"[^>]*>\n(.*?)\n</nguon>', re.DOTALL)
+RE_SOURCE = re.compile(r'<nguon so="(\d+)" trich_dan="([^"]*)"[^>]*>\n(.*?)\n</nguon(?: ma="[0-9a-f]+")?>', re.DOTALL)
 RE_SOURCE_EN = re.compile(r'<nguon so="(\d+)" trich_dan="[^"]*" trich_dan_en="([^"]*)"')
 RE_LANG = re.compile(r"^Ngôn ngữ trả lời: (vi|en)\b", re.MULTILINE)
 

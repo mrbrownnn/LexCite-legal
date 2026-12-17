@@ -106,11 +106,25 @@ LLM_UNAVAILABLE_MESSAGE = msg("llm_unavailable", "vi")
 DISCLAIMER = msg("disclaimer", "vi")
 
 
-def format_sources(items: list[tuple[str, ...]]) -> str:
-    """items: (citation, validity_label, article_text) hoặc thêm citation_en (chế độ tiếng Anh)."""
+def format_sources(items: list[tuple[str, ...]], boundary: str = "") -> str:
+    """items: (citation, validity_label, article_text) hoặc thêm citation_en (chế độ tiếng Anh).
+
+    boundary (mã ngẫu nhiên theo câu hỏi): bật spotlighting (core.security.spotlight) - thoát thẻ trong văn bản và
+    thuộc tính, datamark dòng giống câu lệnh, gắn canh_bao cho nguồn nghi vấn, đóng thẻ bằng </nguon ma="...">.
+    """
     blocks = []
     for i, item in enumerate(items, 1):
         citation, validity, text = item[:3]
-        en = f' trich_dan_en="{item[3]}"' if len(item) > 3 and item[3] else ""
-        blocks.append(f'<nguon so="{i}" trich_dan="{citation}"{en} hieu_luc="{validity}">\n{text}\n</nguon>')
+        en_value = item[3] if len(item) > 3 else ""
+        if not boundary:
+            en = f' trich_dan_en="{en_value}"' if en_value else ""
+            blocks.append(f'<nguon so="{i}" trich_dan="{citation}"{en} hieu_luc="{validity}">\n{text}\n</nguon>')
+            continue
+        from core.security.spotlight import escape_attr, spotlight
+
+        sp = spotlight(text)
+        en = f' trich_dan_en="{escape_attr(en_value)}"' if en_value else ""
+        warn = ' canh_bao="nghi_chen_lenh"' if sp.flagged else ""
+        blocks.append(f'<nguon so="{i}" trich_dan="{escape_attr(citation)}"{en} hieu_luc="{escape_attr(validity)}"'
+                      f'{warn} ma="{boundary}">\n{sp.text}\n</nguon ma="{boundary}">')
     return "\n".join(blocks)
