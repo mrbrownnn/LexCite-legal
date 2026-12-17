@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import date
+from typing import Literal
 
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field
@@ -10,6 +11,7 @@ from pydantic import BaseModel, Field
 from apps.api.billing import entitlements
 from apps.api.deps import AuthContext, get_principal
 from apps.api.errors import ApiError, forbidden, plan_required
+from apps.api.i18n import request_locale
 from apps.api.routes.chat import (
     NO_CHARGE_STATUSES,
     check_question,
@@ -26,14 +28,15 @@ router = APIRouter(tags=["public-api"])
 class AskIn(BaseModel):
     question: str = Field(max_length=20000)
     as_of_date: date | None = None
+    lang: Literal["vi", "en"] | None = None   # mặc định: Accept-Language, rồi tiếng Việt
 
 
 @router.post("/ask")
 async def ask(body: AskIn, request: Request, auth: AuthContext = Depends(get_principal)):
     if auth.is_api_key and "chat" not in auth.scopes:
-        raise forbidden("API key không có quyền 'chat'.")
+        raise forbidden("err.apiKeyNoChatScope")
     if not await entitlements.can(auth.org_id, "api_keys"):
-        raise plan_required("api_keys", "API công khai có trong gói Business.")
+        raise plan_required("api_keys", "err.planPublicApi")
     question = check_question(request, body.question)
     ents = await enforce_limits(request, auth)
     state = ConversationState(session_id=str(uuid.uuid4()))
@@ -41,12 +44,12 @@ async def ask(body: AskIn, request: Request, auth: AuthContext = Depends(get_pri
         state.as_of_date = body.as_of_date.isoformat()
     final = None
     try:
-        async for ev in run_pipeline(request, auth, ents, question, state):
+        async for ev in run_pipeline(request, auth, ents, question, state, body.lang or request_locale(request)):
             if ev.get("type") == "final":
                 final = ev
     except Exception as exc:
         await request.app.state.quota.refund(auth.org_id)
-        raise ApiError(500, "internal_error", "Đã có lỗi khi tạo câu trả lời. Vui lòng thử lại.") from exc
+        raise ApiError(500, "internal_error", "err.answerFailed") from exc
     await record_usage(request.app.state, auth, final)
     if final.get("status") in NO_CHARGE_STATUSES:
         await request.app.state.quota.refund(auth.org_id)
