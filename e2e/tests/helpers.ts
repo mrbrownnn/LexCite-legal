@@ -130,25 +130,50 @@ export function newUser(prefix = "e2e", name = "Người dùng E2E"): TestUser {
   return { name, email: uniqueEmail(prefix), password: PASSWORD };
 }
 
+/**
+ * Đánh dấu email đã xác minh thẳng trong DB. Tài khoản chưa xác minh chỉ lưu hội thoại trong Redis và không
+ * chia sẻ / góp ý / xuất file được, nên các test chức năng dùng tài khoản đã xác minh.
+ */
+export function markVerified(email: string): void {
+  psql(`UPDATE users SET email_verified_at = now() WHERE email = ${sqlStr(email.toLowerCase())}`);
+}
+
 /** Đăng ký qua giao diện; kết thúc khi đã vào /chat. */
-export async function registerUI(page: Page, user: TestUser, next?: string): Promise<void> {
+export async function registerUI(
+  page: Page,
+  user: TestUser,
+  next?: string,
+  opts: { verify?: boolean } = {},
+): Promise<void> {
   await page.goto(next ? `/register?next=${encodeURIComponent(next)}` : "/register");
   await page.getByLabel("Tên của bạn").fill(user.name);
   await page.getByLabel("Email").fill(user.email);
   await page.getByLabel("Mật khẩu", { exact: true }).fill(user.password);
   await page.getByRole("checkbox").check();
+  const done = page.waitForResponse((r) => r.url().endsWith("/api/v1/auth/register") && r.request().method() === "POST");
   await page.getByRole("button", { name: "Đăng ký", exact: true }).click();
+  const res = await done;
+  if (res.status() === 201 && opts.verify !== false) markVerified(user.email);
 }
 
 /**
  * Đăng ký nhanh bằng API trong ngữ cảnh trình duyệt (cookie refresh lưu vào context),
- * rồi mở `/chat` để giao diện tự khôi phục phiên.
+ * rồi mở `/chat` để giao diện tự khôi phục phiên. Thử thách chống bot lấy từ GET /auth/challenge.
  */
-export async function registerFast(page: Page, user: TestUser, landing = "/chat"): Promise<void> {
+export async function registerFast(
+  page: Page,
+  user: TestUser,
+  landing = "/chat",
+  opts: { verify?: boolean } = {},
+): Promise<void> {
+  const ch = await page.request.get("/api/v1/auth/challenge");
+  expect(ch.status(), await ch.text()).toBe(200);
+  const { challenge } = (await ch.json()) as { challenge: string };
   const res = await page.request.post("/api/v1/auth/register", {
-    data: { email: user.email, password: user.password, name: user.name },
+    data: { email: user.email, password: user.password, name: user.name, challenge },
   });
   expect(res.status(), await res.text()).toBe(201);
+  if (opts.verify !== false) markVerified(user.email);
   await page.goto(landing);
 }
 
