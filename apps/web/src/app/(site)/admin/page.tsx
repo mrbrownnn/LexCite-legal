@@ -1,8 +1,8 @@
-import type { Metadata } from "next";
+import { metaTitle } from "@/lib/i18n/server";
 import { RequireAuth } from "@/components/auth/RequireAuth";
 import { AdminDashboard } from "./AdminDashboard";
 
-export const metadata: Metadata = { title: "Quản trị", robots: { index: false } };
+export const generateMetadata = metaTitle("nav.admin", { robots: { index: false } });
 
 export default function AdminPage() {
   return (

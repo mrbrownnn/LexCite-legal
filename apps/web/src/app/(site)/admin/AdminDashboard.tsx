@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { Search, ShieldAlert } from "lucide-react";
+import { Languages, Search, ShieldAlert } from "lucide-react";
 import { api, ApiError, errorMessage } from "@/lib/api";
 import type { AdminCost, AdminFeedback, AdminLead, AdminStats, AdminUser, EvalCandidate } from "@/lib/types";
 import { useAuth } from "@/components/auth/AuthProvider";
@@ -11,7 +11,8 @@ import { BarChart } from "@/components/admin/BarChart";
 import { SetPlanDialog, type PlanTarget } from "@/components/admin/SetPlanDialog";
 import { Alert } from "@/components/ui/Alert";
 import { Spinner } from "@/components/ui/Spinner";
-import { formatDate, formatUsd, PLAN_NAMES } from "@/lib/format";
+import { planName } from "@/lib/format";
+import { useI18n } from "@/lib/i18n/I18nProvider";
 
 function Stat({ label, value }: { label: string; value: string | number }) {
   return (
@@ -55,30 +56,31 @@ export function AdminDashboard() {
   const [actionInfo, setActionInfo] = useState<string | null>(null);
   const [sent, setSent] = useState<Record<string, boolean>>({});
   const [actionErr, setActionErr] = useState<string | null>(null);
+  const { t, fmt } = useI18n();
 
   if (!isAdmin) {
     return (
       <div className="mx-auto max-w-xl px-4 py-16">
-        <Alert tone="error">Bạn không có quyền truy cập trang quản trị.</Alert>
+        <Alert tone="error">{t("admin.noAccess")}</Alert>
       </div>
     );
   }
 
   const e = stats.error;
   const needs2fa =
-    e instanceof ApiError && e.status === 403 && (e.data.reason === "2fa_required" || /2FA|hai lớp|2 bước/i.test(e.message));
+    e instanceof ApiError && e.status === 403 && e.data.reason === "2fa_required";
   if (needs2fa || (e instanceof ApiError && e.status === 403)) {
     return (
       <div className="mx-auto max-w-xl px-4 py-16">
         <div className="card p-6 text-center">
           <ShieldAlert className="mx-auto h-8 w-8 text-amber-600" aria-hidden />
-          <h1 className="mt-3 text-lg font-semibold">{needs2fa ? "Cần bật xác thực 2 bước" : "Không có quyền truy cập"}</h1>
+          <h1 className="mt-3 text-lg font-semibold">{needs2fa ? t("admin.need2fa") : t("admin.forbidden")}</h1>
           <p className="mt-2 text-sm text-fg-muted">
-            {needs2fa ? "Trang quản trị chỉ mở cho tài khoản đã bật xác thực 2 bước (2FA)." : e.message}
+            {needs2fa ? t("admin.need2faBody") : e.message}
           </p>
           {needs2fa && (
             <Link href="/account" className="btn-primary mt-4">
-              Bật 2FA trong trang Tài khoản
+              {t("admin.enable2fa")}
             </Link>
           )}
         </div>
@@ -91,14 +93,19 @@ export function AdminDashboard() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-6 px-4 py-8">
-      <h1 className="text-2xl font-semibold">Quản trị</h1>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-2xl font-semibold">{t("nav.admin")}</h1>
+        <Link href="/admin/i18n" className="btn-secondary px-3 py-1.5 text-sm">
+          <Languages className="h-4 w-4" aria-hidden /> {t("adminI18n.title")}
+        </Link>
+      </div>
       {actionErr && <Alert tone="error">{actionErr}</Alert>}
       {actionInfo && <Alert tone="success">{actionInfo}</Alert>}
       <SetPlanDialog
         target={planTarget}
         onClose={() => setPlanTarget(null)}
         onDone={(r) => {
-          setActionInfo(`Đã đặt gói ${PLAN_NAMES[r.plan_id] ?? r.plan_id} cho ${planTarget?.orgName || r.org_id}.`);
+          setActionInfo(t("admin.planSet", { plan: planName(t, r.plan_id), org: planTarget?.orgName || r.org_id }));
           setPlanTarget(null);
           leads.reload();
           costs.reload();
@@ -110,41 +117,41 @@ export function AdminDashboard() {
       {s && (
         <>
           <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
-            <Stat label="Người dùng" value={s.users.toLocaleString("vi-VN")} />
-            <Stat label="Tổ chức" value={s.orgs.toLocaleString("vi-VN")} />
-            <Stat label="Tổ chức trả phí" value={s.paying_orgs.toLocaleString("vi-VN")} />
-            <Stat label="Câu hỏi hôm nay" value={s.questions_today.toLocaleString("vi-VN")} />
-            <Stat label="Chi phí hôm nay" value={formatUsd(s.cost_today_usd)} />
+            <Stat label={t("admin.users")} value={fmt.number(s.users)} />
+            <Stat label={t("admin.orgs")} value={fmt.number(s.orgs)} />
+            <Stat label={t("admin.payingOrgs")} value={fmt.number(s.paying_orgs)} />
+            <Stat label={t("admin.questionsToday")} value={fmt.number(s.questions_today)} />
+            <Stat label={t("admin.costToday")} value={fmt.usd(s.cost_today_usd)} />
           </div>
           <div className="grid gap-4 md:grid-cols-2">
             <div className="card p-5">
-              <BarChart label="Câu hỏi (30 ngày)" data={days.map((d) => ({ x: d.day, y: d.questions }))} format={(n) => n.toLocaleString("vi-VN")} />
+              <BarChart label={t("admin.questions30")} data={days.map((d) => ({ x: d.day, y: d.questions }))} format={(n) => fmt.number(n)} />
             </div>
             <div className="card p-5">
-              <BarChart label="Chi phí LLM (30 ngày)" data={days.map((d) => ({ x: d.day, y: d.cost_usd }))} format={(n) => formatUsd(n)} />
+              <BarChart label={t("admin.llmCost30")} data={days.map((d) => ({ x: d.day, y: d.cost_usd }))} format={(n) => fmt.usd(n)} />
             </div>
           </div>
         </>
       )}
 
-      <Panel title="Yêu cầu tư vấn gói Business">
+      <Panel title={t("admin.leads")}>
         <ErrorOrSpin error={leads.error} loading={leads.loading} />
-        {leads.data?.length === 0 && <p className="text-sm text-fg-muted">Chưa có yêu cầu nào.</p>}
+        {leads.data?.length === 0 && <p className="text-sm text-fg-muted">{t("admin.noLeads")}</p>}
         <ul className="divide-y divide-line">
           {leads.data?.map((l) => (
             <li key={l.id} className="flex flex-wrap items-start justify-between gap-3 py-3 text-sm">
               <div className="min-w-0 flex-1">
                 <p className="font-medium">
-                  {l.company} · {l.team_size} thành viên
+                  {l.company} · {t("admin.teamSize", { n: l.team_size })}
                 </p>
                 <p className="text-fg-muted">
-                  {l.name} · {l.email} · {formatDate(l.created_at, true)}
+                  {l.name} · {l.email} · {fmt.date(l.created_at, true)}
                 </p>
                 {l.message && <p className="mt-1 whitespace-pre-wrap">{l.message}</p>}
               </div>
               {l.org_id ? (
                 <div className="flex shrink-0 items-center gap-2">
-                  <span className="badge bg-surface-3 text-fg-muted">{PLAN_NAMES[l.org_plan ?? "free"] ?? l.org_plan}</span>
+                  <span className="badge bg-surface-3 text-fg-muted">{planName(t, l.org_plan ?? "free")}</span>
                   <button
                     className="btn-secondary px-3 py-1 text-xs"
                     onClick={() => {
@@ -152,11 +159,11 @@ export function AdminDashboard() {
                       setPlanTarget({ orgId: l.org_id!, orgName: l.org_name || l.company, plan: l.org_plan });
                     }}
                   >
-                    Đặt gói
+                    {t("admin.setPlan")}
                   </button>
                 </div>
               ) : (
-                <span className="shrink-0 text-xs text-fg-muted">Khách chưa đăng nhập</span>
+                <span className="shrink-0 text-xs text-fg-muted">{t("admin.guest")}</span>
               )}
             </li>
           ))}
@@ -164,7 +171,7 @@ export function AdminDashboard() {
       </Panel>
 
       <Panel
-        title="Người dùng"
+        title={t("admin.users")}
         right={
           <form
             className="flex items-center gap-2"
@@ -175,10 +182,10 @@ export function AdminDashboard() {
             }}
           >
             <label htmlFor="admin-q" className="sr-only">
-              Tìm người dùng
+              {t("admin.searchUsers")}
             </label>
-            <input id="admin-q" className="input w-56 py-1.5" placeholder="Email hoặc tên…" value={q} onChange={(ev) => setQ(ev.target.value)} />
-            <button className="btn-secondary px-2.5 py-1.5" aria-label="Tìm">
+            <input id="admin-q" className="input w-56 py-1.5" placeholder={t("admin.searchPlaceholder")} value={q} onChange={(ev) => setQ(ev.target.value)} />
+            <button className="btn-secondary px-2.5 py-1.5" aria-label={t("admin.search")}>
               <Search className="h-4 w-4" />
             </button>
           </form>
@@ -190,12 +197,12 @@ export function AdminDashboard() {
             <table className="w-full min-w-[640px] text-sm">
               <thead>
                 <tr className="border-b border-line text-left text-fg-muted">
-                  <th className="py-2 font-medium">Email</th>
-                  <th className="py-2 font-medium">Tên</th>
-                  <th className="py-2 font-medium">Gói</th>
-                  <th className="py-2 text-right font-medium">Câu hỏi 30 ngày</th>
-                  <th className="py-2 text-right font-medium">Chi phí 30 ngày</th>
-                  <th className="py-2 text-right font-medium">Tạo lúc</th>
+                  <th className="py-2 font-medium">{t("auth.email")}</th>
+                  <th className="py-2 font-medium">{t("org.name")}</th>
+                  <th className="py-2 font-medium">{t("common.plan")}</th>
+                  <th className="py-2 text-right font-medium">{t("admin.questions30d")}</th>
+                  <th className="py-2 text-right font-medium">{t("admin.cost30d")}</th>
+                  <th className="py-2 text-right font-medium">{t("admin.createdAt")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -203,16 +210,16 @@ export function AdminDashboard() {
                   <tr key={u.id} className="border-b border-line">
                     <td className="py-2 pr-2">{u.email}</td>
                     <td className="py-2 pr-2">{u.name}</td>
-                    <td className="py-2 pr-2">{PLAN_NAMES[u.plan] ?? u.plan}</td>
+                    <td className="py-2 pr-2">{planName(t, u.plan)}</td>
                     <td className="py-2 text-right">{u.questions_30d}</td>
-                    <td className="py-2 text-right">{formatUsd(u.cost_30d_usd)}</td>
-                    <td className="py-2 text-right">{formatDate(u.created_at)}</td>
+                    <td className="py-2 text-right">{fmt.usd(u.cost_30d_usd)}</td>
+                    <td className="py-2 text-right">{fmt.date(u.created_at)}</td>
                   </tr>
                 ))}
                 {users.data.length === 0 && (
                   <tr>
                     <td colSpan={6} className="py-3 text-fg-muted">
-                      Không có kết quả.
+                      {t("admin.noResults")}
                     </td>
                   </tr>
                 )}
@@ -222,21 +229,21 @@ export function AdminDashboard() {
         )}
       </Panel>
 
-      <Panel title="Chi phí theo tổ chức (30 ngày)">
+      <Panel title={t("admin.costByOrg")}>
         <ErrorOrSpin error={costs.error} loading={costs.loading} />
         {costs.data && (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[640px] text-sm">
               <thead>
                 <tr className="border-b border-line text-left text-fg-muted">
-                  <th className="py-2 font-medium">Tổ chức</th>
-                  <th className="py-2 font-medium">Gói</th>
-                  <th className="py-2 text-right font-medium">Câu hỏi</th>
-                  <th className="py-2 text-right font-medium">Chi phí</th>
-                  <th className="py-2 text-right font-medium">Doanh thu</th>
-                  <th className="py-2 text-right font-medium">Lời / lỗ</th>
+                  <th className="py-2 font-medium">{t("admin.org")}</th>
+                  <th className="py-2 font-medium">{t("common.plan")}</th>
+                  <th className="py-2 text-right font-medium">{t("admin.questions")}</th>
+                  <th className="py-2 text-right font-medium">{t("admin.cost")}</th>
+                  <th className="py-2 text-right font-medium">{t("admin.revenue")}</th>
+                  <th className="py-2 text-right font-medium">{t("admin.profit")}</th>
                   <th className="py-2">
-                    <span className="sr-only">Thao tác</span>
+                    <span className="sr-only">{t("admin.actions")}</span>
                   </th>
                 </tr>
               </thead>
@@ -248,13 +255,13 @@ export function AdminDashboard() {
                     return (
                       <tr key={c.org_id} className="border-b border-line">
                         <td className="py-2 pr-2">{c.org_name}</td>
-                        <td className="py-2 pr-2">{PLAN_NAMES[c.plan] ?? c.plan}</td>
+                        <td className="py-2 pr-2">{planName(t, c.plan)}</td>
                         <td className="py-2 text-right">{c.questions}</td>
-                        <td className="py-2 text-right">{formatUsd(c.cost_usd)}</td>
-                        <td className="py-2 text-right">{formatUsd(c.revenue_usd)}</td>
+                        <td className="py-2 text-right">{fmt.usd(c.cost_usd)}</td>
+                        <td className="py-2 text-right">{fmt.usd(c.revenue_usd)}</td>
                         <td className={`py-2 text-right font-medium ${pl < 0 ? "text-red-600 dark:text-red-400" : "text-emerald-700 dark:text-emerald-400"}`}>
                           {pl < 0 ? "−" : "+"}
-                          {formatUsd(Math.abs(pl))}
+                          {fmt.usd(Math.abs(pl))}
                         </td>
                         <td className="py-2 pl-2 text-right">
                           <button
@@ -264,7 +271,7 @@ export function AdminDashboard() {
                               setPlanTarget({ orgId: c.org_id, orgName: c.org_name, plan: c.plan });
                             }}
                           >
-                            Đặt gói
+                            {t("admin.setPlan")}
                           </button>
                         </td>
                       </tr>
@@ -276,17 +283,17 @@ export function AdminDashboard() {
         )}
       </Panel>
 
-      <Panel title="Phản hồi chưa tốt">
+      <Panel title={t("admin.badFeedback")}>
         <ErrorOrSpin error={feedback.error} loading={feedback.loading} />
-        {feedback.data?.length === 0 && <p className="text-sm text-fg-muted">Chưa có phản hồi tiêu cực nào.</p>}
+        {feedback.data?.length === 0 && <p className="text-sm text-fg-muted">{t("admin.noBadFeedback")}</p>}
         <ul className="space-y-3">
           {feedback.data?.map((f) => (
             <li key={f.message_id} className="rounded-lg border border-line p-3 text-sm">
-              <p className="font-medium">Hỏi: {f.question}</p>
-              <p className="mt-1 line-clamp-3 whitespace-pre-wrap text-fg-muted">Đáp: {f.answer}</p>
-              {f.note && <p className="mt-1">Góp ý: “{f.note}”</p>}
+              <p className="font-medium">{t("admin.q", { text: f.question })}</p>
+              <p className="mt-1 line-clamp-3 whitespace-pre-wrap text-fg-muted">{t("admin.a", { text: f.answer })}</p>
+              {f.note && <p className="mt-1">{t("admin.note", { text: f.note })}</p>}
               <div className="mt-2 flex items-center justify-between gap-2">
-                <span className="text-xs text-fg-muted">{formatDate(f.created_at, true)}</span>
+                <span className="text-xs text-fg-muted">{fmt.date(f.created_at, true)}</span>
                 <button
                   className="btn-secondary px-3 py-1 text-xs"
                   disabled={sent[f.message_id]}
@@ -301,7 +308,7 @@ export function AdminDashboard() {
                     }
                   }}
                 >
-                  {sent[f.message_id] ? "Đã đưa vào bộ đánh giá" : "Đưa vào bộ đánh giá"}
+                  {sent[f.message_id] ? t("admin.addedToEval") : t("admin.addToEval")}
                 </button>
               </div>
             </li>
@@ -309,9 +316,9 @@ export function AdminDashboard() {
         </ul>
       </Panel>
 
-      <Panel title="Ứng viên bộ đánh giá">
+      <Panel title={t("admin.evalCandidates")}>
         <ErrorOrSpin error={evals.error} loading={evals.loading} />
-        {evals.data?.length === 0 && <p className="text-sm text-fg-muted">Chưa có ứng viên.</p>}
+        {evals.data?.length === 0 && <p className="text-sm text-fg-muted">{t("admin.noCandidates")}</p>}
         <ul className="divide-y divide-line">
           {evals.data?.map((c) => (
             <li key={c.id} className="py-3 text-sm">
@@ -319,7 +326,7 @@ export function AdminDashboard() {
                 <p className="font-medium">{c.question}</p>
                 <span className="badge shrink-0 bg-surface-3 text-fg-muted">{c.status}</span>
               </div>
-              {c.note && <p className="mt-1 text-fg-muted">Ghi chú: {c.note}</p>}
+              {c.note && <p className="mt-1 text-fg-muted">{t("admin.memo", { text: c.note })}</p>}
             </li>
           ))}
         </ul>
