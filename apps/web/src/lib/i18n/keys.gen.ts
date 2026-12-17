@@ -85,6 +85,43 @@ export const MESSAGE_KEYS = [
   "admin.setPlan.title",
   "admin.teamSize",
   "admin.users",
+  "adminAi.colP50",
+  "adminAi.colP95",
+  "adminAi.cost",
+  "adminAi.costByDay",
+  "adminAi.costByModel",
+  "adminAi.count",
+  "adminAi.days",
+  "adminAi.fallbackRate",
+  "adminAi.feedback",
+  "adminAi.latency",
+  "adminAi.lowest",
+  "adminAi.model",
+  "adminAi.noTraces",
+  "adminAi.p95",
+  "adminAi.problems",
+  "adminAi.questions",
+  "adminAi.sampledNote",
+  "adminAi.stage",
+  "adminAi.stageLatency",
+  "adminAi.status",
+  "adminAi.statusMix",
+  "adminAi.subtitle",
+  "adminAi.thumbsDown",
+  "adminAi.time",
+  "adminAi.title",
+  "adminAi.topScore",
+  "adminAi.trace.answer",
+  "adminAi.trace.contentGone",
+  "adminAi.trace.question",
+  "adminAi.trace.retrieved",
+  "adminAi.trace.sampleReason",
+  "adminAi.trace.title",
+  "adminAi.trace.traceId",
+  "adminAi.trace.verification",
+  "adminAi.ttft",
+  "adminAi.verifyFail",
+  "adminAi.view",
   "adminI18n.back",
   "adminI18n.counts",
   "adminI18n.edit",
@@ -343,6 +380,7 @@ export const MESSAGE_KEYS = [
   "err.totpInvalid",
   "err.totpInvalidOrUsed",
   "err.totpRequired",
+  "err.traceNotFound",
   "err.unauthorized",
   "err.validation",
   "err.verifyLinkInvalid",
@@ -760,6 +798,43 @@ export type MessageParams = {
   "admin.setPlan.title": null;
   "admin.teamSize": { n: string | number };
   "admin.users": null;
+  "adminAi.colP50": null;
+  "adminAi.colP95": null;
+  "adminAi.cost": null;
+  "adminAi.costByDay": null;
+  "adminAi.costByModel": null;
+  "adminAi.count": null;
+  "adminAi.days": { n: string | number };
+  "adminAi.fallbackRate": null;
+  "adminAi.feedback": null;
+  "adminAi.latency": null;
+  "adminAi.lowest": null;
+  "adminAi.model": null;
+  "adminAi.noTraces": null;
+  "adminAi.p95": null;
+  "adminAi.problems": null;
+  "adminAi.questions": null;
+  "adminAi.sampledNote": null;
+  "adminAi.stage": null;
+  "adminAi.stageLatency": null;
+  "adminAi.status": null;
+  "adminAi.statusMix": null;
+  "adminAi.subtitle": null;
+  "adminAi.thumbsDown": null;
+  "adminAi.time": null;
+  "adminAi.title": null;
+  "adminAi.topScore": null;
+  "adminAi.trace.answer": null;
+  "adminAi.trace.contentGone": null;
+  "adminAi.trace.question": null;
+  "adminAi.trace.retrieved": null;
+  "adminAi.trace.sampleReason": null;
+  "adminAi.trace.title": null;
+  "adminAi.trace.traceId": null;
+  "adminAi.trace.verification": null;
+  "adminAi.ttft": null;
+  "adminAi.verifyFail": null;
+  "adminAi.view": null;
   "adminI18n.back": null;
   "adminI18n.counts": { missing: string | number; total: string | number };
   "adminI18n.edit": { key: string | number; locale: string | number };
@@ -1018,6 +1093,7 @@ export type MessageParams = {
   "err.totpInvalid": null;
   "err.totpInvalidOrUsed": null;
   "err.totpRequired": null;
+  "err.traceNotFound": null;
   "err.unauthorized": null;
   "err.validation": null;
   "err.verifyLinkInvalid": null;

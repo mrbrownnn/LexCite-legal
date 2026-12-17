@@ -104,7 +104,7 @@ async def get_trace(trace_id: UUID, request: Request):
     async with request.app.state.db.system_tx() as conn:
         r = await conn.fetchrow("SELECT * FROM rag_traces WHERE id = $1", trace_id)
         if r is None:
-            raise not_found("Không tìm thấy trace.")
+            raise not_found("err.traceNotFound")
         msg = None
         if r["message_id"]:
             msg = await conn.fetchrow(

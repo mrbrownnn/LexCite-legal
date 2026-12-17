@@ -335,6 +335,154 @@
     "en": "Users",
     "vi": "Người dùng"
   },
+  "adminAi.colP50": {
+    "en": "p50",
+    "vi": "p50"
+  },
+  "adminAi.colP95": {
+    "en": "p95",
+    "vi": "p95"
+  },
+  "adminAi.cost": {
+    "en": "LLM cost",
+    "vi": "Chi phí LLM"
+  },
+  "adminAi.costByDay": {
+    "en": "LLM cost per day",
+    "vi": "Chi phí LLM theo ngày"
+  },
+  "adminAi.costByModel": {
+    "en": "Cost by model",
+    "vi": "Chi phí theo model"
+  },
+  "adminAi.count": {
+    "en": "Count",
+    "vi": "Số lượng"
+  },
+  "adminAi.days": {
+    "en": "{n} days",
+    "vi": "{n} ngày"
+  },
+  "adminAi.fallbackRate": {
+    "en": "Fallback model rate",
+    "vi": "Sinh lại bằng model dự phòng"
+  },
+  "adminAi.feedback": {
+    "en": "Feedback",
+    "vi": "Phản hồi"
+  },
+  "adminAi.latency": {
+    "en": "Latency",
+    "vi": "Độ trễ"
+  },
+  "adminAi.lowest": {
+    "en": "Lowest-scoring recent answers",
+    "vi": "Câu trả lời điểm rerank thấp gần đây"
+  },
+  "adminAi.model": {
+    "en": "Model",
+    "vi": "Model"
+  },
+  "adminAi.noTraces": {
+    "en": "No traces in this period.",
+    "vi": "Chưa có trace nào trong khoảng thời gian này."
+  },
+  "adminAi.p95": {
+    "en": "p95 latency",
+    "vi": "Độ trễ p95"
+  },
+  "adminAi.problems": {
+    "en": "Recent problems",
+    "vi": "Sự cố gần đây"
+  },
+  "adminAi.questions": {
+    "en": "Questions",
+    "vi": "Câu hỏi"
+  },
+  "adminAi.sampledNote": {
+    "en": "Stage latency, verification and fallback come from sampled rag_traces (weighted); cost and status cover every question.",
+    "vi": "Độ trễ theo bước, kiểm chứng và fallback tính trên rag_traces được lấy mẫu (có trọng số); chi phí và trạng thái tính trên mọi câu hỏi."
+  },
+  "adminAi.stage": {
+    "en": "Stage",
+    "vi": "Bước"
+  },
+  "adminAi.stageLatency": {
+    "en": "Latency per stage (ms)",
+    "vi": "Độ trễ theo bước (ms)"
+  },
+  "adminAi.status": {
+    "en": "Status",
+    "vi": "Trạng thái"
+  },
+  "adminAi.statusMix": {
+    "en": "Status mix",
+    "vi": "Phân bố trạng thái"
+  },
+  "adminAi.subtitle": {
+    "en": "Cost, per-stage RAG latency, answer status and citation verification.",
+    "vi": "Chi phí, độ trễ từng bước RAG, trạng thái câu trả lời và kiểm chứng trích dẫn."
+  },
+  "adminAi.thumbsDown": {
+    "en": "Thumbs-down",
+    "vi": "Phản hồi không hài lòng"
+  },
+  "adminAi.time": {
+    "en": "Time",
+    "vi": "Thời điểm"
+  },
+  "adminAi.title": {
+    "en": "AI quality",
+    "vi": "Chất lượng AI"
+  },
+  "adminAi.topScore": {
+    "en": "Rerank score",
+    "vi": "Điểm rerank"
+  },
+  "adminAi.trace.answer": {
+    "en": "Answer",
+    "vi": "Câu trả lời"
+  },
+  "adminAi.trace.contentGone": {
+    "en": "Content unavailable (deleted by retention policy or sent via the public API).",
+    "vi": "Nội dung không còn (đã xóa theo thời hạn lưu trữ hoặc từ API công khai)."
+  },
+  "adminAi.trace.question": {
+    "en": "Question",
+    "vi": "Câu hỏi"
+  },
+  "adminAi.trace.retrieved": {
+    "en": "Retrieved chunks",
+    "vi": "Đoạn đã truy xuất"
+  },
+  "adminAi.trace.sampleReason": {
+    "en": "Sample reason",
+    "vi": "Lý do lấy mẫu"
+  },
+  "adminAi.trace.title": {
+    "en": "Trace detail",
+    "vi": "Chi tiết trace"
+  },
+  "adminAi.trace.traceId": {
+    "en": "Trace ID",
+    "vi": "Mã trace"
+  },
+  "adminAi.trace.verification": {
+    "en": "Citation verification",
+    "vi": "Kiểm chứng trích dẫn"
+  },
+  "adminAi.ttft": {
+    "en": "Time to first token (p50)",
+    "vi": "Token đầu tiên (p50)"
+  },
+  "adminAi.verifyFail": {
+    "en": "Verification failures",
+    "vi": "Kiểm chứng không đạt"
+  },
+  "adminAi.view": {
+    "en": "View",
+    "vi": "Xem"
+  },
   "adminI18n.back": {
     "en": "Back to admin",
     "vi": "Quay lại trang quản trị"
@@ -1366,6 +1514,10 @@
   "err.totpRequired": {
     "en": "Enter the 6-digit code from your authenticator app.",
     "vi": "Nhập mã xác thực 6 số từ ứng dụng Authenticator."
+  },
+  "err.traceNotFound": {
+    "en": "Trace not found.",
+    "vi": "Không tìm thấy trace."
   },
   "err.unauthorized": {
     "en": "Your session is invalid or has expired. Please sign in again.",

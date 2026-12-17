@@ -223,3 +223,53 @@ export type AdminTranslationList = {
   counts: { total: number; missing: number };
   items: AdminTranslation[];
 };
+
+export type AiTraceBrief = {
+  id: string;
+  created_at: string;
+  status: string;
+  source: string;
+  lang: string | null;
+  model: string | null;
+  cost_usd: number | null;
+  latency_ms: number | null;
+  ttft_ms: number | null;
+  top_score: number | null;
+  cached: boolean;
+  fallback: string | null;
+  provider_failover: boolean;
+  sample_reason: string;
+  feedback: number | null;
+  trace_id: string | null;
+};
+export type AiOverview = {
+  days: number;
+  questions: number;
+  cost_usd: number;
+  cost_by_day: { day: string; model: string; cost_usd: number; questions: number }[];
+  status_mix: { status: string; count: number; ratio: number }[];
+  stage_latency_ms: { stage: string; count: number; p50: number; p95: number }[];
+  latency_ms: { p50: number | null; p95: number | null; ttft_p50: number | null };
+  traces: number;
+  verification_failure_rate: number | null;
+  fallback_rate: number | null;
+  thumbs_down: number;
+  lowest_scoring: AiTraceBrief[];
+  recent_problems: AiTraceBrief[];
+};
+export type AiTraceDetail = AiTraceBrief & {
+  org_id: string;
+  message_id: string | null;
+  conversation_id: string | null;
+  sample_weight: number;
+  input_tokens: number;
+  output_tokens: number;
+  stage_ms: Record<string, number>;
+  retrieved: { chunk_id: string; score: number; source: string }[];
+  verification: { fail_ratio: number; failed: number; cited: number } | null;
+  question_sha256: string | null;
+  question_len: number | null;
+  question: string | null;
+  answer: string | null;
+  feedback_note: string | null;
+};
