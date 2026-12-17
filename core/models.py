@@ -142,6 +142,7 @@ class Chunk:
     legal_field: str = ""
     rank: int = 9
     ocr: bool = False
+    injection_score: float = 0.0      # điểm nghi chèn lệnh (core.security), chấm khi nạp tài liệu riêng
 
     @property
     def embed_text(self) -> str:

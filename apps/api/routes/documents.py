@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import io
+import logging
 import secrets
 from pathlib import PurePath
 
@@ -13,6 +14,7 @@ from apps.api.billing import entitlements
 from apps.api.deps import AuthContext, client_ip, get_auth
 from apps.api.errors import ApiError, not_found, plan_required, validation
 
+log = logging.getLogger(__name__)
 router = APIRouter(prefix="/documents", tags=["documents"])
 
 ALLOWED = {".txt", ".md", ".html", ".htm", ".pdf", ".docx"}
@@ -43,7 +45,7 @@ def extract_text(filename: str, data: bytes) -> str:
 async def list_documents(request: Request, auth: AuthContext = Depends(get_auth)):
     st = request.app.state
     async with st.db.tenant_tx(auth.org_id) as conn:
-        rows = await conn.fetch("SELECT doc_id, title, updated_at FROM legal_documents WHERE org_id = $1 "
+        rows = await conn.fetch("SELECT doc_id, title, updated_at, injection_score FROM legal_documents WHERE org_id = $1 "
                                 "ORDER BY updated_at DESC", auth.org_id)
     index = await st.rag.private_index(st.db, auth.org_id) if rows else None
     counts: dict[str, int] = {}
@@ -51,7 +53,8 @@ async def list_documents(request: Request, auth: AuthContext = Depends(get_auth)
         for c in index.corpus.chunks.values():
             counts[c.doc_id] = counts.get(c.doc_id, 0) + 1
     return [{"doc_id": r["doc_id"], "title": r["title"], "chunks": counts.get(r["doc_id"], 0),
-             "created_at": r["updated_at"]} for r in rows]
+             "injection_score": round(float(r["injection_score"] or 0), 3), "created_at": r["updated_at"]}
+            for r in rows]
 
 
 @router.post("", status_code=201)
@@ -76,7 +79,7 @@ async def upload_document(request: Request, file: UploadFile = File(...), auth: 
         raise validation("err.fileNoText")
     title = PurePath(filename).stem[:200] or "Tài liệu"
     doc_id = "u-" + secrets.token_hex(6)
-    chunks = await asyncio.to_thread(st.rag.count_chunks, text, doc_id, title)
+    chunks, flagged, injection_score = await asyncio.to_thread(st.rag.scan_document, text, doc_id, title)
     async with st.db.tenant_tx(auth.org_id) as conn:
         # Khóa theo tổ chức để đếm hạn mức không bị vượt khi tải song song.
         await conn.execute("SELECT pg_advisory_xact_lock(hashtext($1))", f"docs:{auth.org_id}")
@@ -84,12 +87,17 @@ async def upload_document(request: Request, file: UploadFile = File(...), auth: 
         if max_docs is not None and n >= max_docs:
             raise plan_required("private_docs", "err.planPrivateDocsLimit", max=max_docs)
         await conn.execute(
-            "INSERT INTO legal_documents (doc_id, org_id, title, doc_type, status, raw_text, source_url) "
-            "VALUES ($1, $2, $3, 'Khác', 'Còn hiệu lực', $4, '')", doc_id, auth.org_id, title, text)
+            "INSERT INTO legal_documents (doc_id, org_id, title, doc_type, status, raw_text, source_url, "
+            "injection_score) VALUES ($1, $2, $3, 'Khác', 'Còn hiệu lực', $4, '', $5)",
+            doc_id, auth.org_id, title, text, injection_score)
         await audit(conn, "document_upload", user_id=auth.user_id, org_id=auth.org_id, ip=client_ip(request),
-                    doc_id=doc_id, bytes=len(data))
+                    doc_id=doc_id, bytes=len(data), flagged_chunks=flagged)
+    if flagged:
+        log.warning("uploaded document %s has %d chunk(s) flagged for prompt injection (max %.2f)",
+                    doc_id, flagged, injection_score)
     st.rag.invalidate(auth.org_id)
-    return {"doc_id": doc_id, "title": title, "chunks": chunks}
+    return {"doc_id": doc_id, "title": title, "chunks": chunks, "flagged_chunks": flagged,
+            "injection_score": round(injection_score, 3)}
 
 
 @router.delete("/{doc_id}", status_code=204)

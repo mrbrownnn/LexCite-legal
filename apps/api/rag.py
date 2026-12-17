@@ -20,6 +20,7 @@ from core.pipeline import PrivateIndex, RAGConfig, RAGPipeline
 from core.retrieval.dense import HashingEmbedder, TEIEmbedder
 from core.retrieval.rerank import LexicalReranker, TEIReranker
 from core.retrieval.search import HybridRetriever
+from core.security import THRESHOLD_FLAG, detect
 
 log = logging.getLogger(__name__)
 
@@ -90,6 +91,10 @@ def private_corpus(rows: list, embedder) -> Corpus:
                     chunk_id=cid, provision_id=cid, doc_id=doc.doc_id, dieu_id=cid, text=block,
                     breadcrumb=f"{doc.title} › Đoạn {i}", citation=f"Đoạn {i} tài liệu {doc.title}",
                     source_doc_id=doc.doc_id, kind="unstructured", rank=9))
+    # Tài liệu tải lên là kênh prompt injection gián tiếp: chấm từng chunk. Chunk nghi vấn vẫn được tìm và trích
+    # dẫn, nhưng được datamark + gắn canh_bao khi đưa vào model (core.generation.prompts.format_sources).
+    for c in corpus.chunks.values():
+        c.injection_score = detect(c.text).score
     return corpus
 
 
@@ -222,5 +227,10 @@ class RagService:
         self._private.pop(str(org_id), None)
 
     def count_chunks(self, raw_text: str, doc_id: str, title: str) -> int:
+        return self.scan_document(raw_text, doc_id, title)[0]
+
+    def scan_document(self, raw_text: str, doc_id: str, title: str) -> tuple[int, int, float]:
+        """(số chunk, số chunk nghi chèn lệnh, điểm cao nhất) của một tài liệu sắp tải lên."""
         corpus = private_corpus([{"doc_id": doc_id, "title": title, "raw_text": raw_text}], self.embedder)
-        return len(corpus.chunks)
+        scores = [c.injection_score for c in corpus.chunks.values()]
+        return len(scores), sum(s >= THRESHOLD_FLAG for s in scores), max(scores, default=0.0)
