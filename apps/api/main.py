@@ -28,6 +28,7 @@ from apps.api.rag import RagService
 from apps.api.routes import (
     account,
     admin,
+    admin_ai,
     api_keys,
     auth,
     billing,
@@ -154,8 +155,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     # ---------------------------------------------------------------- routes
     prefix = "/api/v1"
-    for r in (auth, account, sessions, chat, documents, watches, billing, org, api_keys, admin, public_api, share,
-              sales, i18n):
+    for r in (auth, account, sessions, chat, documents, watches, billing, org, api_keys, admin, admin_ai, public_api,
+              share, sales, i18n):
         app.include_router(r.router, prefix=prefix)
     app.include_router(health.router)
     app.add_api_route("/metrics", metrics_endpoint, methods=["GET"], include_in_schema=False)
