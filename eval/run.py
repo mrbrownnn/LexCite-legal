@@ -3,6 +3,10 @@
     python -m eval.run                       # tìm kiếm + từ chối, offline (không tốn tiền)
     python -m eval.run --generate            # thêm sinh câu trả lời, trích dẫn, giám khảo LLM (gọi API)
     python -m eval.run --gate                # thoát mã 1 nếu chỉ số chính tụt dưới ngưỡng (dùng trong CI)
+    python -m eval.run --lang en --golden eval/datasets/golden_en.jsonl ...   # câu hỏi tiếng Anh
+
+Câu hỏi tiếng Anh (lang=en) đi qua bước hiểu câu hỏi offline (bảng thuật ngữ EN_VI -> truy vấn tiếng Việt) như
+pipeline thật khi không có LLM. Với --gate, bộ golden_en / unanswerable_en cũng được chạy và phải đạt cùng ngưỡng.
 
 Embedding và reranker: mặc định dùng bản giả lập offline (hashing / lexical) để chạy được mọi nơi.
 Đặt --embedder tei --reranker tei (cần TEI_EMBED_URL, TEI_RERANK_URL) để đo với model thật qua TEI, hoặc
@@ -23,6 +27,7 @@ from datetime import date
 from pathlib import Path
 
 from core.conversation.memory import ConversationState
+from core.conversation.rewrite import heuristic_understanding
 from core.corpus import Corpus
 from core.pipeline import RAGConfig, RAGPipeline
 from core.retrieval.dense import HashingEmbedder, TEIEmbedder
@@ -51,11 +56,20 @@ def as_of_of(item: dict, default: date) -> date:
     return date.fromisoformat(item["as_of"]) if item.get("as_of") else default
 
 
-def eval_retrieval(pipe: RAGPipeline, golden: list[dict], today: date, k: int = 10) -> dict:
+def plan(question: str, lang: str, today: date) -> tuple[list[str], str]:
+    """(truy vấn, chuỗi tra đích danh). vi: giữ nguyên câu hỏi như trước. en: hiểu câu hỏi offline như pipeline."""
+    if lang != "en":
+        return [question], question
+    u = heuristic_understanding(question, today)
+    return RAGPipeline.queries_for(u, question), " ".join([question, *u.article_refs])
+
+
+def eval_retrieval(pipe: RAGPipeline, golden: list[dict], today: date, k: int = 10, lang: str = "vi") -> dict:
     recalls, rrs, stale, by_type, misses = [], [], 0, {}, []
     for item in golden:
         as_of = as_of_of(item, today)
-        hits, _ = asyncio.run(pipe.retrieve([item["question"]], as_of, question_for_lookup=item["question"]))
+        queries, lookup = plan(item["question"], lang, as_of)
+        hits, _ = asyncio.run(pipe.retrieve(queries, as_of, question_for_lookup=lookup))
         r = recall_at_k(hits, item["relevant"], k)
         recalls.append(r)
         rrs.append(reciprocal_rank(hits, item["relevant"]))
@@ -67,9 +81,10 @@ def eval_retrieval(pipe: RAGPipeline, golden: list[dict], today: date, k: int = 
             **{f"recall_{t}": mean(v) for t, v in by_type.items()}}
 
 
-def eval_refusal(pipe: RAGPipeline, golden: list[dict], unans: list[dict], today: date) -> dict:
+def eval_refusal(pipe: RAGPipeline, golden: list[dict], unans: list[dict], today: date, lang: str = "vi") -> dict:
     def top(q: str, as_of: date) -> float:
-        _hits, trace = asyncio.run(pipe.retrieve([q], as_of, question_for_lookup=q))
+        queries, lookup = plan(q, lang, as_of)
+        _hits, trace = asyncio.run(pipe.retrieve(queries, as_of, question_for_lookup=lookup))
         return 1.0 if trace.direct else trace.top_score
 
     pos = [top(g["question"], as_of_of(g, today)) for g in golden]
@@ -143,7 +158,7 @@ def make_backends(kind_embed: str, kind_rerank: str, cache_dir: Path):
     return embedder, reranker
 
 
-async def eval_generation(pipe: RAGPipeline, golden: list[dict], today: date, judge: bool) -> dict:
+async def eval_generation(pipe: RAGPipeline, golden: list[dict], today: date, judge: bool, lang: str = "vi") -> dict:
     rubric = (ROOT / "judge_rubric.md").read_text(encoding="utf-8")
     precs, recs, kw, faith, corr, costs, lats, fallbacks, unverified = [], [], [], [], [], [], [], 0, 0
     rows = []
@@ -152,7 +167,7 @@ async def eval_generation(pipe: RAGPipeline, golden: list[dict], today: date, ju
         if item.get("as_of"):
             state.as_of_date = item["as_of"]
         final = None
-        async for ev in pipe.answer(item["question"], state, today=today):
+        async for ev in pipe.answer(item["question"], state, today=today, lang=lang):
             if ev["type"] == "final":
                 final = ev
         assert final is not None
@@ -229,6 +244,9 @@ def main() -> int:
     ap.add_argument("--golden", default=DS / "golden.jsonl", type=Path)
     ap.add_argument("--unanswerable", default=DS / "unanswerable.jsonl", type=Path)
     ap.add_argument("--dialogues", default=DS / "dialogues.jsonl", type=Path)
+    ap.add_argument("--lang", choices=["vi", "en"], default="vi", help="ngôn ngữ câu hỏi/trả lời của bộ --golden")
+    ap.add_argument("--golden-en", default=DS / "golden_en.jsonl", type=Path, help="bộ tiếng Anh chạy thêm khi --gate")
+    ap.add_argument("--unanswerable-en", default=DS / "unanswerable_en.jsonl", type=Path)
     ap.add_argument("--out", default=ROOT / "results" / "latest.md", type=Path,
                     help="file báo cáo markdown (kèm file .json cùng tên)")
     args = ap.parse_args()
@@ -257,14 +275,14 @@ def main() -> int:
     results = {}
     for name, flags in ABLATIONS:
         pipe = RAGPipeline(corpus, retriever, llm, reranker, replace(base_cfg, **flags))
-        r = eval_retrieval(pipe, golden, today)
+        r = eval_retrieval(pipe, golden, today, lang=args.lang)
         results[name] = r
         lines.append(f"| {name} | {fmt(r['recall@10'])} | {fmt(r['mrr'])} | {fmt(r.get('recall_multi_hop'))} | {r['stale']} |")
     if results[ABLATIONS[-1][0]]["misses"]:
         lines += ["", f"Câu trượt ở cấu hình đầy đủ: {', '.join(results[ABLATIONS[-1][0]]['misses'])}"]
 
     full = RAGPipeline(corpus, retriever, llm, reranker, base_cfg)
-    ref = eval_refusal(full, golden, unans, today)
+    ref = eval_refusal(full, golden, unans, today, lang=args.lang)
     lines += ["", "## Từ chối khi thiếu căn cứ", "",
               f"- Từ chối đúng (nhóm không có căn cứ): {fmt(ref['correct_refusal'])}",
               f"- Từ chối nhầm (nhóm có căn cứ): {fmt(ref['false_refusal'])}",
@@ -281,18 +299,40 @@ def main() -> int:
 
     gen = None
     if args.generate:
-        gen = asyncio.run(eval_generation(full, golden, today, args.judge))
+        gen = asyncio.run(eval_generation(full, golden, today, args.judge, args.lang))
         dia = asyncio.run(eval_dialogues(full, dialogues, today)) if dialogues else {}
         lines += ["", "## Câu trả lời", "", "| Chỉ số | Giá trị |", "|---|---|"]
         for k, v in {**gen, **dia}.items():
             lines.append(f"| {k} | {fmt(v)} |")
+
+    # Bộ câu hỏi tiếng Anh (lang=en), cùng corpus và cấu hình đầy đủ: chạy khi --gate (và bộ chính là tiếng Việt).
+    en_res = None
+    golden_en = load_jsonl(args.golden_en) if args.gate and args.lang == "vi" else []
+    if golden_en:
+        unans_en = load_jsonl(args.unanswerable_en)
+        r_en = eval_retrieval(full, golden_en, today, lang="en")
+        ref_en = eval_refusal(full, golden_en, unans_en, today, lang="en")
+        en_res = {"retrieval": r_en, "refusal": ref_en}
+        r_vi = results[ABLATIONS[-1][0]]
+        lines += ["", "## Câu hỏi tiếng Anh (lang=en)", "",
+                  (f"{len(golden_en)} câu có đáp án, {len(unans_en)} không có căn cứ; hiểu câu hỏi offline "
+                  "(bảng thuật ngữ EN_VI), cấu hình đầy đủ."), "",
+                  "| Ngôn ngữ | Recall@10 | MRR | Recall nhiều bước | Chunk hết hiệu lực | Từ chối đúng | Từ chối nhầm |",
+                  "|---|---|---|---|---|---|---|",
+                  (f"| vi | {fmt(r_vi['recall@10'])} | {fmt(r_vi['mrr'])} | {fmt(r_vi.get('recall_multi_hop'))} | "
+                  f"{r_vi['stale']} | {fmt(ref['correct_refusal'])} | {fmt(ref['false_refusal'])} |"),
+                  (f"| en | {fmt(r_en['recall@10'])} | {fmt(r_en['mrr'])} | {fmt(r_en.get('recall_multi_hop'))} | "
+                  f"{r_en['stale']} | {fmt(ref_en['correct_refusal'])} | {fmt(ref_en['false_refusal'])} |")]
+        if r_en["misses"]:
+            lines.append(f"\nCâu tiếng Anh trượt: {', '.join(r_en['misses'])}")
 
     lines += ["", f"_Thời gian chạy: {time.perf_counter() - t0:.1f}s_"]
     report = "\n".join(lines)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(report + "\n", encoding="utf-8")
     args.out.with_suffix(".json").write_text(json.dumps(
-        {"retrieval": results, "refusal": ref, "latency": lat, "generation": gen}, ensure_ascii=False, indent=1), encoding="utf-8")
+        {"lang": args.lang, "retrieval": results, "refusal": ref, "latency": lat, "generation": gen, "english": en_res},
+        ensure_ascii=False, indent=1), encoding="utf-8")
     print(report)
 
     if args.gate:
@@ -305,6 +345,14 @@ def main() -> int:
             failures.append(f"stale {final['stale']} > {th['stale']}")
         if ref["correct_refusal"] < th["correct_refusal"]:
             failures.append(f"correct_refusal {ref['correct_refusal']:.3f} < {th['correct_refusal']}")
+        if en_res is not None:  # tiếng Anh phải đạt cùng ngưỡng
+            r_en, ref_en = en_res["retrieval"], en_res["refusal"]
+            if r_en["recall@10"] < th["recall@10"]:
+                failures.append(f"en recall@10 {r_en['recall@10']:.3f} < {th['recall@10']}")
+            if r_en["stale"] > th["stale"]:
+                failures.append(f"en stale {r_en['stale']} > {th['stale']}")
+            if ref_en["correct_refusal"] < th["correct_refusal"]:
+                failures.append(f"en correct_refusal {ref_en['correct_refusal']:.3f} < {th['correct_refusal']}")
         if failures:
             print("\nGATE FAILED: " + "; ".join(failures), file=sys.stderr)
             return 1
