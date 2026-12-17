@@ -4,10 +4,11 @@ import Link from "next/link";
 import { useState } from "react";
 import { Search, ShieldAlert } from "lucide-react";
 import { api, ApiError, errorMessage } from "@/lib/api";
-import type { AdminCost, AdminFeedback, AdminStats, AdminUser, EvalCandidate } from "@/lib/types";
+import type { AdminCost, AdminFeedback, AdminLead, AdminStats, AdminUser, EvalCandidate } from "@/lib/types";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { useApiData } from "@/components/account/useApiData";
 import { BarChart } from "@/components/admin/BarChart";
+import { SetPlanDialog, type PlanTarget } from "@/components/admin/SetPlanDialog";
 import { Alert } from "@/components/ui/Alert";
 import { Spinner } from "@/components/ui/Spinner";
 import { formatDate, formatUsd, PLAN_NAMES } from "@/lib/format";
@@ -49,6 +50,9 @@ export function AdminDashboard() {
   const costs = useApiData<AdminCost[]>(isAdmin ? "/admin/costs" : null, { days: 30 });
   const feedback = useApiData<AdminFeedback[]>(isAdmin ? "/admin/feedback" : null);
   const evals = useApiData<EvalCandidate[]>(isAdmin ? "/admin/eval-candidates" : null);
+  const leads = useApiData<AdminLead[]>(isAdmin ? "/admin/leads" : null);
+  const [planTarget, setPlanTarget] = useState<PlanTarget | null>(null);
+  const [actionInfo, setActionInfo] = useState<string | null>(null);
   const [sent, setSent] = useState<Record<string, boolean>>({});
   const [actionErr, setActionErr] = useState<string | null>(null);
 
@@ -89,6 +93,19 @@ export function AdminDashboard() {
     <div className="mx-auto max-w-6xl space-y-6 px-4 py-8">
       <h1 className="text-2xl font-semibold">Quản trị</h1>
       {actionErr && <Alert tone="error">{actionErr}</Alert>}
+      {actionInfo && <Alert tone="success">{actionInfo}</Alert>}
+      <SetPlanDialog
+        target={planTarget}
+        onClose={() => setPlanTarget(null)}
+        onDone={(r) => {
+          setActionInfo(`Đã đặt gói ${PLAN_NAMES[r.plan_id] ?? r.plan_id} cho ${planTarget?.orgName || r.org_id}.`);
+          setPlanTarget(null);
+          leads.reload();
+          costs.reload();
+          users.reload();
+          stats.reload();
+        }}
+      />
       <ErrorOrSpin error={stats.error} loading={stats.loading} />
       {s && (
         <>
@@ -109,6 +126,42 @@ export function AdminDashboard() {
           </div>
         </>
       )}
+
+      <Panel title="Yêu cầu tư vấn gói Business">
+        <ErrorOrSpin error={leads.error} loading={leads.loading} />
+        {leads.data?.length === 0 && <p className="text-sm text-fg-muted">Chưa có yêu cầu nào.</p>}
+        <ul className="divide-y divide-line">
+          {leads.data?.map((l) => (
+            <li key={l.id} className="flex flex-wrap items-start justify-between gap-3 py-3 text-sm">
+              <div className="min-w-0 flex-1">
+                <p className="font-medium">
+                  {l.company} · {l.team_size} thành viên
+                </p>
+                <p className="text-fg-muted">
+                  {l.name} · {l.email} · {formatDate(l.created_at, true)}
+                </p>
+                {l.message && <p className="mt-1 whitespace-pre-wrap">{l.message}</p>}
+              </div>
+              {l.org_id ? (
+                <div className="flex shrink-0 items-center gap-2">
+                  <span className="badge bg-surface-3 text-fg-muted">{PLAN_NAMES[l.org_plan ?? "free"] ?? l.org_plan}</span>
+                  <button
+                    className="btn-secondary px-3 py-1 text-xs"
+                    onClick={() => {
+                      setActionInfo(null);
+                      setPlanTarget({ orgId: l.org_id!, orgName: l.org_name || l.company, plan: l.org_plan });
+                    }}
+                  >
+                    Đặt gói
+                  </button>
+                </div>
+              ) : (
+                <span className="shrink-0 text-xs text-fg-muted">Khách chưa đăng nhập</span>
+              )}
+            </li>
+          ))}
+        </ul>
+      </Panel>
 
       <Panel
         title="Người dùng"
@@ -182,6 +235,9 @@ export function AdminDashboard() {
                   <th className="py-2 text-right font-medium">Chi phí</th>
                   <th className="py-2 text-right font-medium">Doanh thu</th>
                   <th className="py-2 text-right font-medium">Lời / lỗ</th>
+                  <th className="py-2">
+                    <span className="sr-only">Thao tác</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -199,6 +255,17 @@ export function AdminDashboard() {
                         <td className={`py-2 text-right font-medium ${pl < 0 ? "text-red-600 dark:text-red-400" : "text-emerald-700 dark:text-emerald-400"}`}>
                           {pl < 0 ? "−" : "+"}
                           {formatUsd(Math.abs(pl))}
+                        </td>
+                        <td className="py-2 pl-2 text-right">
+                          <button
+                            className="btn-secondary px-2.5 py-1 text-xs"
+                            onClick={() => {
+                              setActionInfo(null);
+                              setPlanTarget({ orgId: c.org_id, orgName: c.org_name, plan: c.plan });
+                            }}
+                          >
+                            Đặt gói
+                          </button>
                         </td>
                       </tr>
                     );

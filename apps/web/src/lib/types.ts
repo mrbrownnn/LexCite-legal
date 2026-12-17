@@ -173,4 +173,24 @@ export type AdminFeedback = {
   note: string | null;
   created_at: string;
 };
+export type AdminLead = {
+  id: string;
+  name: string;
+  email: string;
+  company: string;
+  team_size: number;
+  message: string;
+  org_id: string | null;
+  org_name: string | null;
+  org_plan: PlanId | null;
+  created_at: string;
+};
+export type AdminOrgPlan = {
+  org_id: string;
+  plan_id: PlanId;
+  status: string;
+  current_period_end: string | null;
+  grace_until: string | null;
+  provider: string;
+};
 export type EvalCandidate = { id: string; question: string; answer: string; note: string | null; status: string };
