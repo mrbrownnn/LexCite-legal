@@ -14,6 +14,7 @@ Frontend gọi qua rewrite của Next.js (`/api/*` -> API) nên cùng origin; co
   `quota_exceeded` (429, kèm `limit`, `reset_at`), `not_found`, `validation_error` (422), `email_not_verified`,
   `invalid_token` (400, link xác minh/đặt lại/lời mời sai hoặc hết hạn), `payload_too_large` (413), `internal_error` (500).
 - Mọi phản hồi của endpoint có giới hạn tốc độ có header `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset`.
+- Mọi phản hồi có header `X-Trace-Id` (OpenTelemetry trace id, 32 hex). Gửi kèm khi báo lỗi để tra log / trace / `rag_traces`.
 - Thời gian ISO 8601 UTC. Id là UUID.
 
 ### Ngôn ngữ (vi | en)
@@ -60,6 +61,7 @@ type FinalEvent = {
   cost_usd: number; latency_ms: number; cached?: boolean;
   lang?: Locale;             // ngôn ngữ câu trả lời (trích dẫn luật vẫn giữ nguyên văn tiếng Việt)
   detected_lang?: Locale;    // ngôn ngữ người dùng đã viết câu hỏi -> gợi ý đổi giao diện nếu khác
+  trace_id?: string;         // trùng X-Trace-Id của yêu cầu; dùng để tra /admin/ai và log
 };
 
 type Message = { id: string; role: "user" | "assistant"; content: string; payload: FinalEvent | null;
@@ -127,7 +129,7 @@ type Message = { id: string; role: "user" | "assistant"; content: string; payloa
 4. `token` `{text}` — nhiều lần, nối lại thành câu trả lời
 5. `replace` `{text}` — (hiếm) câu trả lời được sinh lại bằng model lớn hơn, thay toàn bộ phần đã hiện
 6. `final` `FinalEvent`
-7. `error` `{error, message}` — nếu có lỗi giữa chừng
+7. `error` `{error, message, trace_id}` — nếu có lỗi giữa chừng
 
 Lỗi trước khi stream (429/403/401) trả JSON thường với status tương ứng.
 
@@ -183,6 +185,19 @@ body `{question, as_of_date?, lang?: "vi" | "en"}` -> `FinalEvent` (JSON, không
 | GET | /admin/leads | yêu cầu tư vấn Business, mới nhất trước: `[{id, name, email, company, team_size, message, org_id, org_name, org_plan, created_at}]` (`org_*` null nếu người gửi chưa đăng nhập) |
 | POST | /admin/orgs/{org_id}/plan | `{plan_id, expires_at?}` -> `{org_id, plan_id, status, current_period_end, grace_until, provider: "manual"}`. Đặt gói thủ công (Business theo hợp đồng), áp dụng ngay; ghi `audit_log` (`admin_set_plan`, `plan_change`). `expires_at` phải ở tương lai; quá hạn -> về Free. 422 gói không tồn tại, 404 không có tổ chức |
 
+### Chất lượng AI
+
+Chi phí và trạng thái đọc từ `usage_events` (mọi câu hỏi). Độ trễ từng bước, kiểm chứng và fallback đọc từ
+`rag_traces` — lấy mẫu 100% khi lỗi / `no_basis` / `refused` / `llm_unavailable` / `blocked` / `partially_verified` / 👎,
+còn lại `RAG_TRACE_SAMPLE_RATE` (10%); tỷ lệ tính có trọng số `sample_weight`. Không lưu nguyên văn câu hỏi trong
+`rag_traces` (chỉ hash + độ dài); chi tiết trace lấy nội dung từ `messages` nếu hội thoại còn.
+
+| Method | Path | Trả về |
+|---|---|---|
+| GET | /admin/ai/overview?days=7&lowest=20 | `{days, questions, cost_usd, cost_by_day: [{day, model, cost_usd, questions}], status_mix: [{status, count, ratio}], stage_latency_ms: [{stage, count, p50, p95}], latency_ms: {p50, p95, ttft_p50}, traces, verification_failure_rate, fallback_rate, thumbs_down, lowest_scoring: TraceBrief[], recent_problems: TraceBrief[]}` |
+| GET | /admin/ai/traces?status=&limit=50 | `TraceBrief[]` mới nhất trước: `{id, created_at, status, source, lang, model, cost_usd, latency_ms, ttft_ms, top_score, cached, fallback, provider_failover, sample_reason, feedback, trace_id}` |
+| GET | /admin/ai/traces/{id} | `TraceBrief` + `{org_id, message_id, conversation_id, sample_weight, input_tokens, output_tokens, stage_ms, retrieved: [{chunk_id, score, source}], verification: {fail_ratio, failed, cited}, question_sha256, question_len, question, answer, feedback_note}`. 404 `err.traceNotFound` |
+
 ### Bản dịch giao diện
 
 | Method | Path | Trả về |
@@ -199,3 +214,5 @@ body `{question, as_of_date?, lang?: "vi" | "en"}` -> `FinalEvent` (JSON, không
 ## Vận hành
 
 `GET /healthz` (sống), `GET /readyz` (DB + Redis + corpus đã nạp).
+`GET /metrics` (Prometheus, ngoài `/api/v1`): cần `Authorization: Bearer $METRICS_TOKEN`; không đặt token thì chỉ mở cho
+địa chỉ nội bộ (không qua proxy). Ngoài quyền -> 404. Danh sách metric: `docs/operations.md` mục 6.

@@ -92,6 +92,64 @@ Quay lui (rollback) phiên bản: chạy lại workflow production với `image_
 
 ## 6. Giám sát và cảnh báo
 
+### 6.1 Khối AI: trace, metric, log, rag_traces
+
+- **Trace (OpenTelemetry)** — `core/telemetry.py`. Span gốc `HTTP <method> <route>` (ObservabilityMiddleware) → `rag.answer`
+  → các bước `rag.understand`, `rag.cache`, `rag.retrieve` (`rag.lookup`, `rag.hybrid` › `rag.bm25` / `rag.dense` /
+  `rag.fusion`, `rag.graph_expand`, `rag.rerank`), `rag.sufficiency`, `rag.generate`, `rag.verify_citations`, `rag.fallback`.
+  Span LLM mang thuộc tính GenAI (`gen_ai.request.model`, `gen_ai.response.model`, `gen_ai.usage.input_tokens`,
+  `gen_ai.usage.output_tokens`, `gen_ai.usage.cache_read.input_tokens`, `gen_ai.server.time_to_first_token`) cùng
+  `llm.cost_usd`, `llm.effort`, `llm.outcome` (ok/refused/error), `llm.refusal`, `llm.provider_failover`.
+  **Không có nội dung**: câu hỏi chỉ ghi `rag.question.sha256` + `rag.question.length`; `TRACE_CONTENT=true` (chỉ dev) mới
+  ghi nguyên văn, và collector trong `ops/` vẫn xóa thuộc tính này. Xuất OTLP/HTTP khi đặt `OTEL_EXPORTER_OTLP_ENDPOINT`;
+  không đặt thì span chỉ dùng để sinh trace id. Trace id có trong header `X-Trace-Id`, sự kiện SSE `final`/`error`
+  (`trace_id`), log JSON và `rag_traces.trace_id`.
+- **Metric (Prometheus)** — `GET /metrics` (Bearer `METRICS_TOKEN`, hoặc chỉ mạng nội bộ khi không đặt). API chạy một
+  tiến trình uvicorn; nếu tăng `--workers` phải bật chế độ multiprocess của prometheus_client.
+
+  | Metric | Nhãn | Ý nghĩa |
+  |---|---|---|
+  | `http_requests_total`, `http_request_duration_seconds` | method, route (template), status | lưu lượng, lỗi, độ trễ |
+  | `rag_stage_duration_seconds` | stage | độ trễ từng bước RAG |
+  | `rag_answers_total` | status, lang | tỷ lệ ok / no_basis / refused / llm_unavailable / blocked / error |
+  | `rag_citation_verification_total` | outcome (verified, partial, regenerated_*, unchecked) | kiểm chứng trích dẫn |
+  | `rag_citation_unsupported_sentences_total` | | số câu không được nguồn hỗ trợ |
+  | `rag_model_fallback_total` | outcome (accepted, rejected, error) | sinh lại bằng model dự phòng |
+  | `rag_semantic_cache_requests_total` | result (hit, miss) | tỷ lệ trúng semantic cache |
+  | `rag_rerank_top_score` (histogram 0..1) | | theo dõi trôi ngưỡng `MIN_RERANK_SCORE` |
+  | `llm_tokens_total` | model, purpose, type (input, output, cache_read, cache_write) | token |
+  | `llm_cost_usd_total` | model, purpose | chi phí; so với gauge `llm_daily_cost_cap_usd` |
+  | `llm_requests_total`, `llm_request_duration_seconds` | model, purpose, outcome | lệnh gọi LLM |
+  | `llm_time_to_first_token_seconds` | model | TTFT |
+  | `llm_provider_failover_total` | purpose | chuyển sang nhà cung cấp dự phòng |
+  | `rate_limit_rejections_total` | route | 429 `rate_limited` |
+  | `quota_exhausted_total` | | 429 `quota_exceeded` |
+  | `job_duration_seconds`, `job_runs_total`, `job_last_success_timestamp_seconds`, `job_last_duration_seconds` | job | tác vụ nền (`chat_answer`) và job cron (`jobs_daily`, ghi qua Redis `metrics:jobs`) |
+  | `background_tasks_in_progress`, `http_requests_in_progress`, `rag_traces_saved_total` | | |
+
+- **Log JSON** — `apps/api/logging_setup.py` (stdlib, không thư viện ngoài). `LOG_FORMAT=json` (mặc định ở staging/prod):
+  mỗi dòng `{ts, level, logger, msg, trace_id, span_id, route, method, status, duration_ms, org}`; `org` là hash 12 ký tự
+  của org_id, không ghi org_id/user_id thô; thông điệp và traceback qua `apps/api/pii.mask_pii`. Log truy cập do
+  middleware ghi (logger `api.access`), log truy cập của uvicorn tắt ở chế độ json.
+- **rag_traces** (migration `005_rag_traces.sql`, RLS theo tổ chức) — một dòng cho mỗi câu trả lời được lấy mẫu: thời gian
+  từng bước, chunk đã truy xuất + điểm, model, chi phí, token, trạng thái, tóm tắt kiểm chứng, fallback, trace id, phản hồi
+  người dùng. Lấy mẫu 100% khi lỗi / `no_basis` / `refused` / `llm_unavailable` / `blocked` / `partially_verified`, còn lại
+  `RAG_TRACE_SAMPLE_RATE` (10%). Câu không được lấy mẫu giữ tạm 24 giờ trong Redis; người dùng bấm 👎 thì được ghi
+  (`sample_reason = feedback`). Job hằng ngày xóa dòng cũ hơn `RAG_TRACE_RETENTION_DAYS` (30). Trang `/admin/ai` và
+  `GET /api/v1/admin/ai/overview`, `/admin/ai/traces/{id}` đọc bảng này.
+- **Ngăn xếp quan sát** — `make obs-up` (= `OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4318 docker compose --profile
+  observability up -d`): otel-collector (`ops/observability/otel-collector.yaml`) → Jaeger (`127.0.0.1:16686`),
+  Prometheus (`127.0.0.1:9090`, giữ 30 ngày, luật cảnh báo `ops/observability/alerts.yml`), Grafana (`127.0.0.1:3001`,
+  mật khẩu `GRAFANA_ADMIN_PASSWORD`, datasource + dashboard "Legal RAG — AI block" được provision sẵn). Các cổng chỉ mở trên
+  localhost: truy cập qua SSH tunnel. Prometheus gọi `api:8000/metrics` trong mạng compose (nội bộ, không cần token).
+- **Luật cảnh báo Prometheus**: `ApiHighErrorRate` (5xx > 5%), `AnswerLatencyP95High` (p95 trả lời > 15 s), `RagStageSlow`,
+  `RateLimitSurge`, `LlmCostNearDailyCap` (chi phí 24h > 80% `llm_daily_cost_cap_usd`), `CitationVerificationFailureSpike`
+  (> 30%), `ModelFallbackSpike` (> 20%), `LlmProviderFailover`, `LlmRefusalOrErrorSpike`, `NoBasisRateHigh` (> 40%),
+  `DailyJobStale`. Chưa có Alertmanager: xem cảnh báo trong Prometheus/Grafana, hoặc nối Alertmanager → Telegram khi cần;
+  `scripts/alert_check.py` (bên dưới) vẫn là kênh báo động chính.
+
+### 6.2 Lỗi, uptime, cron cảnh báo
+
 - **Sentry** (`SENTRY_DSN`) cho api và web: lỗi chưa bắt, hiệu năng (sample 10%). Lọc PII trước khi gửi (api đã che
   email/SĐT/CCCD trong log bằng `apps/api/pii.py`; bật `send_default_pii=False`).
 - **Uptime**: dịch vụ ngoài (UptimeRobot, Better Stack...) gọi `GET /api/healthz` (sống) và `/api/readyz` (DB + Redis)
@@ -108,7 +166,8 @@ Quay lui (rollback) phiên bản: chạy lại workflow production với `image_
 
   Có `TELEGRAM_BOT_TOKEN` + `TELEGRAM_CHAT_ID` thì gửi vào nhóm trực (tạo bot bằng @BotFather, thêm bot vào nhóm, lấy
   chat id qua `getUpdates`). Muốn nhận email thay Telegram: chuyển stdout của cron qua `MAILTO`.
-- Theo dõi thêm hằng tuần: tỷ lệ `no_basis` (từ chối vì thiếu căn cứ), tỷ lệ phản hồi 👎, kết quả `eval` trên golden set.
+- Theo dõi thêm hằng tuần: tỷ lệ `no_basis` (từ chối vì thiếu căn cứ), tỷ lệ phản hồi 👎, kết quả `eval` trên golden set —
+  trang `/admin/ai` gom sẵn các số này cùng danh sách câu trả lời điểm rerank thấp để đưa vào eval.
 
 ## 7. Sự cố nhà cung cấp LLM
 
@@ -140,7 +199,7 @@ Quay lui (rollback) phiên bản: chạy lại workflow production với `image_
 
 | Rủi ro | Biện pháp trong hệ thống | Kiểm tra |
 |---|---|---|
-| API1 Broken Object Level Authorization | Mọi truy vấn dữ liệu người dùng lọc theo `org_id` từ token; **RLS FORCE** trên `conversations`, `messages`, `usage_events`, `api_keys`, `provision_watches`, `legal_*` làm lớp chặn thứ hai (`app.org_id` đặt mỗi transaction). Id là UUID ngẫu nhiên. | test truy cập chéo tổ chức trong `tests/api` |
+| API1 Broken Object Level Authorization | Mọi truy vấn dữ liệu người dùng lọc theo `org_id` từ token; **RLS FORCE** trên `conversations`, `messages`, `usage_events`, `api_keys`, `provision_watches`, `rag_traces`, `legal_*` làm lớp chặn thứ hai (`app.org_id` đặt mỗi transaction). Id là UUID ngẫu nhiên. | test truy cập chéo tổ chức trong `tests/api` |
 | API2 Broken Authentication | JWT EdDSA 15 phút, chỉ chấp nhận `alg=EdDSA`, kiểm tra `iss/aud/exp`; refresh token xoay vòng, dùng lại token cũ → thu hồi cả phiên; mật khẩu Argon2; TOTP 2FA (bắt buộc cho admin); rate limit đăng nhập. | |
 | API3 Broken Object Property Level Authorization | Schema Pydantic riêng cho input/output, không trả `password_hash`, `totp_secret`; không cho client gán `role`, `is_admin`, `plan`. | |
 | API4 Unrestricted Resource Consumption | Rate limit theo phút + hạn mức ngày theo gói (Redis), `MAX_QUESTION_CHARS`, `MAX_UPLOAD_MB` (middleware giới hạn body), trần chi phí LLM ngày, timeout gọi LLM/TEI. | |
