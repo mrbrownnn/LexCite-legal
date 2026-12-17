@@ -11,6 +11,7 @@ from core.retrieval.bm25 import BM25Index
 from core.retrieval.dense import DenseIndex, Embedder
 from core.retrieval.fusion import rrf
 from core.retrieval.synonyms import SPELLING_VARIANTS, expand_query
+from core.telemetry import stage
 from core.text.normalize import word_tokenize
 
 _LEADING_ZERO = re.compile(r"^0+(?=\d)")
@@ -62,13 +63,16 @@ class HybridRetriever:
         lists: list[tuple[list[ScoredChunk], float]] = []
         for q in queries:
             if use_bm25:
-                lists.append((self.bm25.search(expand_query(q) if self.expand else q, k_each, filters),
-                              self.bm25_weight))
+                with stage("bm25", k=k_each):
+                    lists.append((self.bm25.search(expand_query(q) if self.expand else q, k_each, filters),
+                                  self.bm25_weight))
             if use_dense and self.dense is not None:
-                lists.append((self.dense.search(q, k_each, filters), 1.0))
+                with stage("dense", k=k_each):
+                    lists.append((self.dense.search(q, k_each, filters), 1.0))
         lists = [(l, w) for l, w in lists if l]
         if not lists:
             return []
         if len(lists) == 1:
             return lists[0][0][:limit]
-        return rrf([l for l, _ in lists], limit=limit, weights=[w for _, w in lists])
+        with stage("fusion", lists=len(lists)):
+            return rrf([l for l, _ in lists], limit=limit, weights=[w for _, w in lists])

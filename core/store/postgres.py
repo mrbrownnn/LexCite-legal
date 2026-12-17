@@ -368,22 +368,30 @@ class PgRetriever:
 
     async def search(self, queries: list[str], filters: SearchFilters, *, k_each: int = 30,
                      use_bm25: bool = True, use_dense: bool = True, limit: int = 50) -> list[ScoredChunk]:
+        from core.telemetry import stage
+
         dense_on = use_dense and self.embedder is not None
-        vecs = (await asyncio.to_thread(self.embedder.embed, list(queries))) if dense_on and queries else None
+        vecs = None
+        if dense_on and queries:
+            with stage("embed", queries=len(queries)):
+                vecs = await asyncio.to_thread(self.embedder.embed, list(queries))
         lists: list[list[ScoredChunk]] = []
         async with self.pool.acquire() as con, con.transaction():
             await self._setup(con)
             for i, q in enumerate(queries):
                 if use_bm25:
-                    lists.append(await self._bm25(con, q, filters, k_each))
+                    with stage("bm25", k=k_each):
+                        lists.append(await self._bm25(con, q, filters, k_each))
                 if vecs is not None:
-                    lists.append(await self._dense(con, vecs[i], filters, k_each))
+                    with stage("dense", k=k_each):
+                        lists.append(await self._dense(con, vecs[i], filters, k_each))
         lists = [lst for lst in lists if lst]
         if not lists:
             return []
         if len(lists) == 1:
             return lists[0][:limit]
-        return rrf(lists, limit=limit)
+        with stage("fusion", lists=len(lists)):
+            return rrf(lists, limit=limit)
 
 
 # ---------------------------------------------------------------- graph

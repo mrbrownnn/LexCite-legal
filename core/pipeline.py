@@ -11,6 +11,7 @@ trích nguyên văn vẫn giữ tiếng Việt nên bước kiểm chứng khôn
 """
 from __future__ import annotations
 
+import asyncio
 import inspect
 import logging
 import re
@@ -19,6 +20,7 @@ from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
 from datetime import date
 
+from core import telemetry
 from core.cache import SemanticCache
 from core.conversation.memory import ConversationState
 from core.conversation.rewrite import understand
@@ -41,6 +43,7 @@ from core.retrieval.lookup import find_direct_refs
 from core.retrieval.rerank import Reranker, rerank, short_text, strip_time
 from core.retrieval.search import HybridRetriever, SearchFilters
 from core.retrieval.synonyms import translate_query
+from core.telemetry import stage
 from core.text.lang import detect_lang
 
 log = logging.getLogger(__name__)
@@ -127,37 +130,47 @@ class RAGPipeline:
     async def retrieve(self, queries: list[str], as_of: date, *, legal_field: str = "", question_for_lookup: str = "",
                        boost_provisions: list[str] | None = None, private: PrivateIndex | None = None,
                        ) -> tuple[list[ScoredChunk], RetrievalTrace]:
+        with telemetry.collect_timings() as timings:
+            ranked, trace = await self._retrieve(queries, as_of, legal_field=legal_field,
+                                                 question_for_lookup=question_for_lookup,
+                                                 boost_provisions=boost_provisions, private=private)
+        trace.timings_ms.update({k: round(v, 2) for k, v in timings.items()})
+        return ranked, trace
+
+    async def _retrieve(self, queries: list[str], as_of: date, *, legal_field: str, question_for_lookup: str,
+                        boost_provisions: list[str] | None, private: PrivateIndex | None,
+                        ) -> tuple[list[ScoredChunk], RetrievalTrace]:
         cfg, trace = self.cfg, RetrievalTrace()
-        t0 = time.perf_counter()
         direct: list[ScoredChunk] = []
-        if cfg.use_lookup and question_for_lookup:
-            for ref in find_direct_refs(question_for_lookup, self.corpus):
-                for c in self.corpus.chunks_for_provision(ref.provision_id, as_of):
-                    direct.append(ScoredChunk(c, 1.0, source="lookup"))
-                trace.direct.append(ref.provision_id)
-        trace.timings_ms["lookup"] = (time.perf_counter() - t0) * 1000
+        with stage("lookup") as sp:
+            if cfg.use_lookup and question_for_lookup:
+                for ref in find_direct_refs(question_for_lookup, self.corpus):
+                    for c in self.corpus.chunks_for_provision(ref.provision_id, as_of):
+                        direct.append(ScoredChunk(c, 1.0, source="lookup"))
+                    trace.direct.append(ref.provision_id)
+            sp.set_attribute("rag.lookup.direct_refs", len(trace.direct))
 
-        t0 = time.perf_counter()
-        filters = SearchFilters(as_of=as_of, legal_field=legal_field)
-        cands = await self._search(self.retriever, queries, filters)
-        if not cands and legal_field:  # lĩnh vực đoán sai -> bỏ lọc lĩnh vực
-            cands = await self._search(self.retriever, queries, SearchFilters(as_of=as_of))
-        if private is not None:  # tài liệu riêng của tổ chức (không bao giờ lẫn sang tổ chức khác)
-            cands += await self._search(private.retriever, queries, SearchFilters(as_of=as_of))
-        # Ưu tiên điều khoản đã trích ở lượt trước (câu hỏi nối tiếp).
-        if boost_provisions:
-            for pid in boost_provisions:
-                for c in self.corpus.chunks_for_provision(pid, as_of):
-                    cands.append(ScoredChunk(c, 0.0, source="context"))
-        trace.timings_ms["hybrid"] = (time.perf_counter() - t0) * 1000
-        trace.candidates = len(cands)
+        with stage("hybrid", queries=len(queries), private_index=private is not None) as sp:
+            filters = SearchFilters(as_of=as_of, legal_field=legal_field)
+            cands = await self._search(self.retriever, queries, filters)
+            if not cands and legal_field:  # lĩnh vực đoán sai -> bỏ lọc lĩnh vực
+                cands = await self._search(self.retriever, queries, SearchFilters(as_of=as_of))
+            if private is not None:  # tài liệu riêng của tổ chức (không bao giờ lẫn sang tổ chức khác)
+                cands += await self._search(private.retriever, queries, SearchFilters(as_of=as_of))
+            # Ưu tiên điều khoản đã trích ở lượt trước (câu hỏi nối tiếp).
+            if boost_provisions:
+                for pid in boost_provisions:
+                    for c in self.corpus.chunks_for_provision(pid, as_of):
+                        cands.append(ScoredChunk(c, 0.0, source="context"))
+            trace.candidates = len(cands)
+            sp.set_attribute("rag.candidates", len(cands))
 
-        t0 = time.perf_counter()
-        if cfg.use_graph and cands:
-            cands = expand_one_hop(self.corpus, cands[: cfg.top_k * 2], as_of, max_extra=cfg.graph_max_extra) + \
-                cands[cfg.top_k * 2:]
-        trace.after_graph = len(cands)
-        trace.timings_ms["graph"] = (time.perf_counter() - t0) * 1000
+        with stage("graph_expand") as sp:
+            if cfg.use_graph and cands:
+                cands = expand_one_hop(self.corpus, cands[: cfg.top_k * 2], as_of,
+                                       max_extra=cfg.graph_max_extra) + cands[cfg.top_k * 2:]
+            trace.after_graph = len(cands)
+            sp.set_attribute("rag.candidates_after_graph", len(cands))
 
         # gộp trùng
         seen, uniq = set(), []
@@ -166,22 +179,23 @@ class RAGPipeline:
                 seen.add(sc.chunk.chunk_id)
                 uniq.append(sc)
 
-        t0 = time.perf_counter()
-        rerank_query = queries[0] if queries else question_for_lookup
-        if cfg.rerank_strip_time:
-            rerank_query = strip_time(rerank_query)
-        if cfg.use_rerank and self.reranker is not None and uniq:
-            ranked = rerank(self.reranker, rerank_query, uniq[: cfg.rerank_candidates + len(direct)], top_k=cfg.top_k,
-                            text_fn=short_text if cfg.rerank_short_text else None)
-            # Kết quả tra đích danh luôn giữ, đặt lên đầu.
-            direct_ids = {d.chunk.chunk_id for d in direct}
-            ranked = [ScoredChunk(d.chunk, 1.0, "lookup") for d in direct] + \
-                [r for r in ranked if r.chunk.chunk_id not in direct_ids]
-            ranked = ranked[: max(cfg.top_k, len(direct))]
-        else:
-            ranked = uniq[: cfg.top_k]
-        trace.timings_ms["rerank"] = (time.perf_counter() - t0) * 1000
-        trace.top_score = ranked[0].score if ranked else 0.0
+        with stage("rerank") as sp:
+            rerank_query = queries[0] if queries else question_for_lookup
+            if cfg.rerank_strip_time:
+                rerank_query = strip_time(rerank_query)
+            if cfg.use_rerank and self.reranker is not None and uniq:
+                ranked = rerank(self.reranker, rerank_query, uniq[: cfg.rerank_candidates + len(direct)],
+                                top_k=cfg.top_k, text_fn=short_text if cfg.rerank_short_text else None)
+                # Kết quả tra đích danh luôn giữ, đặt lên đầu.
+                direct_ids = {d.chunk.chunk_id for d in direct}
+                ranked = [ScoredChunk(d.chunk, 1.0, "lookup") for d in direct] + \
+                    [r for r in ranked if r.chunk.chunk_id not in direct_ids]
+                ranked = ranked[: max(cfg.top_k, len(direct))]
+            else:
+                ranked = uniq[: cfg.top_k]
+            trace.top_score = ranked[0].score if ranked else 0.0
+            sp.set_attributes({"rag.rerank.input": min(len(uniq), cfg.rerank_candidates + len(direct)),
+                               "rag.rerank.output": len(ranked), "rag.rerank.top_score": float(trace.top_score)})
         return order_by_hierarchy(ranked) if ranked and ranked[0].source != "lookup" else ranked, trace
 
     def build_sources(self, hits: list[ScoredChunk], as_of: date, private: PrivateIndex | None = None,
@@ -226,17 +240,79 @@ class RAGPipeline:
     async def answer(self, question: str, state: ConversationState, *, today: date | None = None,
                      private: PrivateIndex | None = None, allow_fallback: bool = True,
                      lang: Lang = "vi") -> AsyncIterator[dict]:
-        today = today or date.today()
+        """Chạy toàn luồng trong span gốc `rag.answer`. Sự kiện final có thêm `trace_id` (công khai) và `obs`
+        (nội bộ: thời gian từng bước, chunk đã lấy + điểm, model...) để ghi rag_traces."""
         lang = norm_lang(lang)
+        root = telemetry.get_tracer().start_span(
+            "rag.answer", attributes={"rag.lang": lang, "rag.private_index": private is not None,
+                                      **telemetry.content_attrs("rag.question", question)})
+        obs: dict = {"stage_ms": {}, "retrieved": [], "model": None, "fallback": None, "provider_failover": False,
+                     "cached": False, "ttft_ms": None, "top_score": None}
+        trace_id = telemetry.trace_id_hex(root)
+        status = "error"
+        try:
+            async for ev in self._answer(question, state, today=today, private=private,
+                                         allow_fallback=allow_fallback, lang=lang,
+                                         pctx=telemetry.context_with(root), obs=obs):
+                if ev.get("type") == "final":
+                    status = ev.get("status", "ok")
+                    obs["stage_ms"] = {k: round(v, 2) for k, v in obs["stage_ms"].items()}
+                    ev = {**ev, "trace_id": trace_id, "obs": {**obs, "trace_id": trace_id}}
+                    self._observe_final(root, ev, obs, lang)
+                yield ev
+        except BaseException as exc:
+            if not isinstance(exc, (GeneratorExit, asyncio.CancelledError)):
+                try:  # để API ghi rag_traces cho câu hỏi lỗi
+                    exc.rag_obs = {**obs, "trace_id": trace_id}  # type: ignore[attr-defined]
+                except AttributeError:
+                    pass
+                root.record_exception(exc)
+                root.set_status(telemetry.trace.Status(telemetry.trace.StatusCode.ERROR, type(exc).__name__))
+                telemetry.RAG_ANSWERS.labels("error", lang).inc()
+            raise
+        finally:
+            root.set_attribute("rag.status", status)
+            root.end()
+
+    @staticmethod
+    def _observe_final(root, ev: dict, obs: dict, lang: str) -> None:
+        status = ev.get("status", "ok")
+        telemetry.RAG_ANSWERS.labels(status, lang).inc()
+        telemetry.observe_stages(obs["stage_ms"])
+        if obs.get("top_score") is not None:
+            telemetry.RAG_TOP_SCORE.observe(max(0.0, min(1.0, float(obs["top_score"]))))
+        ver = ev.get("verification")
+        attrs = {"rag.status": status, "rag.cached": bool(obs.get("cached")),
+                 "rag.sources": len(ev.get("sources") or []), "llm.cost_usd": float(ev.get("cost_usd") or 0)}
+        if ver is not None:
+            attrs["rag.verification.fail_ratio"] = float(ver.get("fail_ratio") or 0)
+        if obs.get("model"):
+            attrs["gen_ai.response.model"] = obs["model"]
+        root.set_attributes(attrs)
+        if status in ("error", "llm_unavailable"):
+            root.set_status(telemetry.trace.Status(telemetry.trace.StatusCode.ERROR, status))
+
+    async def _answer(self, question: str, state: ConversationState, *, today: date | None, pctx,
+                      private: PrivateIndex | None, allow_fallback: bool, lang: Lang, obs: dict,
+                      ) -> AsyncIterator[dict]:
+        today = today or date.today()
         state.lang = lang
         usage: list[UsageRecord] = []
         t_start = time.perf_counter()
+        st_ms: dict[str, float] = obs["stage_ms"]
 
         # 1. Hiểu câu hỏi
         fields = sorted({d.legal_field for d in self.corpus.docs.values() if d.legal_field})
-        u, rec = await understand(self.llm, state, question, fields, today, lang)
-        if rec:
-            usage.append(rec)
+        with stage("understand", parent=pctx, sink=st_ms) as sp:
+            t0 = time.perf_counter()
+            u, rec = await understand(self.llm, state, question, fields, today, lang)
+            sp.set_attributes({"rag.intent": u.intent, "rag.detected_lang": u.detected_lang})
+            if rec:
+                usage.append(rec)
+                telemetry.record_llm(rec, time.perf_counter() - t0, span=sp, effort=getattr(self.llm, "effort", None),
+                                     provider=telemetry.provider_of(self.llm))
+                if telemetry.failover_used(self.llm):
+                    telemetry.LLM_PROVIDER_FAILOVER.labels("understand").inc()
         state.merge_facts(u.user_facts)
         if u.as_of_date:
             state.as_of_date = u.as_of_date
@@ -256,8 +332,14 @@ class RAGPipeline:
         # Semantic cache
         # Không dùng cache khi có tài liệu riêng: câu trả lời có thể chứa nội dung riêng của tổ chức.
         cache_key = as_of.isoformat() if lang == "vi" else f"{as_of.isoformat()}|{lang}"  # câu trả lời theo ngôn ngữ
-        if (self.cache is not None and private is None and not state.user_facts
-                and (hit := self.cache.get(u.standalone_question, cache_key)) is not None):
+        hit = None
+        if self.cache is not None and private is None and not state.user_facts:
+            with stage("cache", parent=pctx, sink=st_ms) as sp:
+                hit = self.cache.get(u.standalone_question, cache_key)
+                sp.set_attribute("rag.cache.hit", hit is not None)
+            telemetry.RAG_CACHE.labels("hit" if hit is not None else "miss").inc()
+        if hit is not None:
+            obs["cached"] = True
             state.add_assistant(hit["answer"], hit.get("citations", []))
             # Giữ đúng thứ tự sự kiện như khi không cache (sources -> token -> final) để client mở bảng nguồn.
             yield {"type": "sources", "sources": hit.get("sources", [])}
@@ -269,13 +351,22 @@ class RAGPipeline:
         # 2-5. Tìm kiếm
         queries = self.queries_for(u, question)
         boost = state.active_provisions if u.intent == "follow_up" else None
-        hits, trace = await self.retrieve(queries, as_of, legal_field=u.legal_field,
-                                          question_for_lookup=" ".join([question, *u.article_refs]),
-                                          boost_provisions=boost, private=private)
+        with stage("retrieve", parent=pctx, sink=st_ms, queries=len(queries)):
+            hits, trace = await self.retrieve(queries, as_of, legal_field=u.legal_field,
+                                              question_for_lookup=" ".join([question, *u.article_refs]),
+                                              boost_provisions=boost, private=private)
+        st_ms.update({k: v for k, v in trace.timings_ms.items() if k not in st_ms})
+        obs["retrieved"] = [{"chunk_id": h.chunk.chunk_id, "score": round(float(h.score), 4), "source": h.source}
+                            for h in hits]
+        if self.cfg.use_rerank and self.reranker is not None and hits and not trace.direct:
+            obs["top_score"] = round(float(trace.top_score), 4)
 
         # 6. Đủ căn cứ?
-        if not hits or (not trace.direct and self.cfg.use_rerank and self.reranker is not None
-                        and trace.top_score < self.cfg.min_rerank_score):
+        with stage("sufficiency", parent=pctx, sink=st_ms, threshold=self.cfg.min_rerank_score) as sp:
+            insufficient = not hits or (not trace.direct and self.cfg.use_rerank and self.reranker is not None
+                                        and trace.top_score < self.cfg.min_rerank_score)
+            sp.set_attributes({"rag.top_score": float(trace.top_score), "rag.sufficient": not insufficient})
+        if insufficient:
             text = msg("no_basis", lang)
             state.add_assistant(text, [])
             yield {"type": "final", "answer": text, "sources": [], "suggestions": [], "status": "no_basis",
@@ -294,8 +385,17 @@ class RAGPipeline:
         emitted = 0
         hold = MARKER_HOLD
         stop_emitting = False
+        # Span tạo/kết thúc thủ công: khối này có `yield`, không được dùng context manager gắn context.
+        gen_span = telemetry.get_tracer().start_span(
+            "rag.generate", context=pctx,
+            attributes={"rag.stage": "generate", "gen_ai.operation.name": "chat",
+                        "gen_ai.request.model": self.llm.small_model, "rag.sources": len(sources)})
+        t_gen = time.perf_counter()
+        first_token = None
         try:
             async for piece in self.llm.stream_answer(system, user_msg, result):
+                if first_token is None:
+                    first_token = time.perf_counter() - t_gen
                 if stop_emitting:
                     continue
                 buffer += piece
@@ -311,6 +411,8 @@ class RAGPipeline:
         except LLMError as exc:  # từ chối / nhà cung cấp sự cố: kết thúc êm, không 500 giữa luồng
             refused = isinstance(exc, LLMRefused)
             log.warning("answer generation failed (%s): %s", type(exc).__name__, exc)
+            self._end_generate(gen_span, t_gen, first_token, result.usage or getattr(exc, "usage", None), obs, st_ms,
+                               outcome="refused" if refused else "error", exc=exc)
             if result.usage or getattr(exc, "usage", None):
                 usage.append(result.usage or exc.usage)
             text = msg("refused" if refused else "llm_unavailable", lang)
@@ -323,6 +425,12 @@ class RAGPipeline:
                    "lang": lang, "detected_lang": u.detected_lang,
                    "trace": trace.__dict__, **_usage_summary(usage, t_start)}
             return
+        except BaseException as exc:
+            cancelled = isinstance(exc, (GeneratorExit, asyncio.CancelledError))
+            self._end_generate(gen_span, t_gen, first_token, result.usage, obs, st_ms,
+                               outcome="cancelled" if cancelled else "error", exc=exc)
+            raise
+        self._end_generate(gen_span, t_gen, first_token, result.usage, obs, st_ms, outcome="ok")
         if not stop_emitting and len(buffer) > emitted:
             yield {"type": "token", "text": buffer[emitted:]}
         if result.usage:
@@ -331,21 +439,40 @@ class RAGPipeline:
 
         # 8. Kiểm chứng trích dẫn
         src_texts = [s.article_text for s in sources]
-        ver = verify(answer_text, src_texts, self.reranker, support_threshold=self.cfg.support_threshold, lang=lang)
+        with stage("verify_citations", parent=pctx, sink=st_ms) as sp:
+            ver = verify(answer_text, src_texts, self.reranker, support_threshold=self.cfg.support_threshold,
+                         lang=lang)
+            sp.set_attributes(_ver_attrs(ver))
         status = "ok"
         if allow_fallback and ver.fail_ratio > self.cfg.max_fail_ratio:
-            try:
-                regen, rec = await self.llm.complete(system, user_msg, model=self.llm.fallback_model,
-                                                     purpose="answer_fallback", max_tokens=8000)
-                usage.append(rec)
-                answer2, sugg2 = split_answer_and_suggestions(regen)
-                ver2 = verify(answer2, src_texts, self.reranker, support_threshold=self.cfg.support_threshold,
-                              lang=lang)
-                if answer2.strip() and ver2.checked and ver2.fail_ratio <= ver.fail_ratio:
-                    answer_text, suggestions, ver, status = answer2, sugg2 or suggestions, ver2, "regenerated"
-                    yield {"type": "replace", "text": answer_text}
-            except Exception as exc:  # noqa: BLE001
-                log.warning("fallback generation failed: %s", exc)
+            regenerated = False
+            with stage("fallback", parent=pctx, sink=st_ms, model=self.llm.fallback_model) as sp:
+                t0 = time.perf_counter()
+                try:
+                    regen, rec = await self.llm.complete(system, user_msg, model=self.llm.fallback_model,
+                                                         purpose="answer_fallback", max_tokens=8000)
+                    usage.append(rec)
+                    telemetry.record_llm(rec, time.perf_counter() - t0, span=sp,
+                                         provider=telemetry.provider_of(self.llm),
+                                         request_model=self.llm.fallback_model)
+                    answer2, sugg2 = split_answer_and_suggestions(regen)
+                    ver2 = verify(answer2, src_texts, self.reranker, support_threshold=self.cfg.support_threshold,
+                                  lang=lang)
+                    if answer2.strip() and ver2.checked and ver2.fail_ratio <= ver.fail_ratio:
+                        answer_text, suggestions, ver, status = answer2, sugg2 or suggestions, ver2, "regenerated"
+                        regenerated = True
+                    obs["fallback"] = "accepted" if regenerated else "rejected"
+                except Exception as exc:  # noqa: BLE001
+                    log.warning("fallback generation failed: %s", exc)
+                    obs["fallback"] = "error"
+                    sp.record_exception(exc)
+                sp.set_attribute("rag.fallback.outcome", obs["fallback"])
+            telemetry.RAG_FALLBACK.labels(obs["fallback"]).inc()
+            if regenerated:
+                yield {"type": "replace", "text": answer_text}
+        telemetry.RAG_VERIFICATION.labels(_ver_outcome(ver, status)).inc()
+        if ver.failed:
+            telemetry.RAG_UNSUPPORTED_SENTENCES.inc(len(ver.failed))
         if ver.failed:
             answer_text = mark_unverified(answer_text, ver, msg("unverified_marker", lang))
             status = status if status != "ok" else "partially_verified"
@@ -376,8 +503,38 @@ class RAGPipeline:
                                                        purpose="summary", max_tokens=600)
                 state.summary, state.pending_summary = summary.strip(), []
                 usage.append(rec)
+                telemetry.record_llm(rec)
             except Exception as exc:  # noqa: BLE001
                 log.warning("summary failed: %s", exc)
+
+    def _end_generate(self, span, t_gen: float, first_token: float | None, rec, obs: dict, st_ms: dict,
+                      *, outcome: str, exc: BaseException | None = None) -> None:
+        elapsed = time.perf_counter() - t_gen
+        st_ms["generate"] = st_ms.get("generate", 0.0) + elapsed * 1000
+        failover = telemetry.failover_used(self.llm)
+        obs["provider_failover"] = obs["provider_failover"] or failover
+        if failover:
+            telemetry.LLM_PROVIDER_FAILOVER.labels("answer").inc()
+        attrs = {"llm.outcome": outcome, "llm.provider_failover": failover}
+        if first_token is not None:
+            obs["ttft_ms"] = round(first_token * 1000, 1)
+            attrs["gen_ai.server.time_to_first_token"] = first_token
+        if rec is not None:
+            obs["model"] = rec.model
+            telemetry.record_llm(rec, elapsed, outcome=outcome, span=span, effort=getattr(self.llm, "effort", None),
+                                 provider=telemetry.provider_of(self.llm), request_model=self.llm.small_model)
+            if first_token is not None:
+                telemetry.LLM_TTFT.labels(rec.model).observe(first_token)
+        else:
+            telemetry.LLM_REQUESTS.labels(self.llm.small_model, "answer", outcome).inc()
+        if isinstance(exc, LLMRefused):
+            attrs["llm.refusal"] = True
+            attrs["llm.refusal.category"] = exc.category or ""
+        elif exc is not None and outcome == "error":
+            span.record_exception(exc)
+            span.set_status(telemetry.trace.Status(telemetry.trace.StatusCode.ERROR, type(exc).__name__))
+        span.set_attributes(attrs)
+        span.end()
 
     def _answer_input(self, u: QueryUnderstanding, state: ConversationState, sources: list[Source], as_of: date,
                       lang: str = "vi", question: str = "") -> str:
@@ -426,6 +583,20 @@ def _merge_citations(cits: list[str]) -> str:
         return f"Điều {m0['dieu']} {m0['doc']} ({'; '.join(parts)})"
     khoans = sorted({m["khoan"] for m in parsed}, key=lambda k: (len(k), k))
     return f"Khoản {', '.join(khoans)} Điều {m0['dieu']} {m0['doc']}"
+
+
+def _ver_attrs(v: VerificationResult) -> dict:
+    return {"rag.verification.checked": len(v.checked),
+            "rag.verification.failed": len(v.failed), "rag.verification.fail_ratio": round(v.fail_ratio, 3)}
+
+
+def _ver_outcome(v: VerificationResult, status: str) -> str:
+    """verified: mọi câu có căn cứ; partial: một số câu không; unchecked: không có câu nào để kiểm."""
+    if not v.checked:
+        return "unchecked"
+    if status == "regenerated":
+        return "regenerated_partial" if v.failed else "regenerated_verified"
+    return "partial" if v.failed else "verified"
 
 
 def _ver_summary(v: VerificationResult) -> dict:
