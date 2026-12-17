@@ -19,11 +19,11 @@ from apps.api.db import Database
 from apps.api.email import make_email_sender
 from apps.api.errors import ApiError
 from apps.api.i18n import BUNDLE_KEY, LOCALES, VERSION_KEY, catalog, missing_in_db, request_locale, tr
-from apps.api.metrics import ErrorCounterMiddleware, count_error
+from apps.api.logging_setup import configure_logging
+from apps.api.metrics import ObservabilityMiddleware, count_error, metrics_endpoint, record_api_error
 from apps.api.middleware.body_limit import BodySizeLimitMiddleware
 from apps.api.middleware.quota import Quota
 from apps.api.middleware.rate_limit import RateLimiter, RateLimitHeaderMiddleware
-from apps.api.pii import install_pii_filter
 from apps.api.rag import RagService
 from apps.api.routes import (
     account,
@@ -43,6 +43,7 @@ from apps.api.routes import (
     watches,
 )
 from apps.api.settings import Settings, get_settings
+from core import telemetry
 
 log = logging.getLogger("api")
 
@@ -81,7 +82,8 @@ async def _load_translations(st) -> None:
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
-    install_pii_filter()
+    configure_logging(settings.log_format, settings.LOG_LEVEL)
+    telemetry.configure(endpoint=settings.OTEL_EXPORTER_OTLP_ENDPOINT or None, trace_content=settings.TRACE_CONTENT)
     _init_sentry(settings)
 
     @asynccontextmanager
@@ -108,6 +110,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             await st.redis.aclose()
             await st.rag.close()
             await st.db.close()
+            telemetry.shutdown()
 
     docs = None if settings.is_prod else "/api/docs"
     app = FastAPI(title="Hỏi Luật API", version="1.0", lifespan=lifespan, docs_url=docs, redoc_url=None,
@@ -123,6 +126,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # ---------------------------------------------------------------- lỗi theo hợp đồng
     @app.exception_handler(ApiError)
     async def api_error(request: Request, exc: ApiError):
+        record_api_error(request, exc)
         return JSONResponse(exc.body(request_locale(request)), status_code=exc.status, headers=exc.headers or None)
 
     @app.exception_handler(RequestValidationError)
@@ -154,6 +158,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
               sales, i18n):
         app.include_router(r.router, prefix=prefix)
     app.include_router(health.router)
+    app.add_api_route("/metrics", metrics_endpoint, methods=["GET"], include_in_schema=False)
 
     @app.get("/.well-known/jwks.json", include_in_schema=False)
     async def jwks():
@@ -161,13 +166,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     # ---------------------------------------------------------------- middleware (thứ tự: ngoài cùng thêm sau cùng)
     app.add_middleware(RateLimitHeaderMiddleware)
-    app.add_middleware(ErrorCounterMiddleware)
     app.add_middleware(BodySizeLimitMiddleware, max_bytes=(settings.MAX_UPLOAD_MB + 1) * 1024 * 1024)
     app.add_middleware(CORSMiddleware, allow_origins=settings.CORS_ORIGINS, allow_credentials=True,
                        allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
                        allow_headers=["Authorization", "Content-Type"],
                        expose_headers=["Retry-After", "X-RateLimit-Limit", "X-RateLimit-Remaining",
-                                       "X-RateLimit-Reset", "Content-Disposition"])
+                                       "X-RateLimit-Reset", "Content-Disposition", "X-Trace-Id"])
 
     @app.middleware("http")
     async def security_headers(request: Request, call_next):
@@ -178,6 +182,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         resp.headers.setdefault("Referrer-Policy", "no-referrer")
         resp.headers.setdefault("X-Frame-Options", "DENY")
         return resp
+
+    # Ngoài cùng: span HTTP gốc + X-Trace-Id + metric/log truy cập + đếm 5xx cho alert_check.py.
+    app.add_middleware(ObservabilityMiddleware)
 
     return app
 

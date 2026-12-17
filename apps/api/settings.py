@@ -68,6 +68,15 @@ class Settings(BaseSettings):
 
     ADMIN_REQUIRE_2FA: bool = True
     SENTRY_DSN: str = ""
+
+    # Quan sát (docs/operations.md mục 6). OTLP chỉ bật khi có endpoint; TRACE_CONTENT chỉ dùng ở dev.
+    OTEL_EXPORTER_OTLP_ENDPOINT: str = ""
+    TRACE_CONTENT: bool = False
+    METRICS_TOKEN: str = ""             # để trống: /metrics chỉ mở cho địa chỉ nội bộ
+    LOG_FORMAT: Literal["json", "text", ""] = ""
+    LOG_LEVEL: str = "INFO"
+    RAG_TRACE_SAMPLE_RATE: float = Field(default=0.1, ge=0.0, le=1.0)
+    RAG_TRACE_RETENTION_DAYS: int = 30
     MAX_UPLOAD_MB: int = 10
     MAX_QUESTION_CHARS: int = 2000
 
@@ -83,6 +92,10 @@ class Settings(BaseSettings):
         if self.LLM_PROVIDER:
             return self.LLM_PROVIDER
         return "anthropic" if (self.ANTHROPIC_API_KEY or os.getenv("ANTHROPIC_API_KEY")) else "offline"
+
+    @property
+    def log_format(self) -> str:
+        return self.LOG_FORMAT or ("text" if self.ENV in ("dev", "test") else "json")
 
     @property
     def is_prod(self) -> bool:

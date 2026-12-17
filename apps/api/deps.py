@@ -10,6 +10,7 @@ from apps.api.auth.jwt import TokenError
 from apps.api.auth.sessions import is_denied
 from apps.api.billing import entitlements
 from apps.api.errors import ApiError, forbidden, plan_required, unauthorized
+from apps.api.logging_setup import bind_org
 
 
 @dataclass
@@ -77,6 +78,7 @@ async def get_auth(request: Request) -> AuthContext:
         raise forbidden("err.apiKeyPublicOnly")
     ctx = await _from_jwt(request, token)
     request.state.auth = ctx
+    bind_org(ctx.org_id)
     return ctx
 
 
@@ -87,6 +89,7 @@ async def get_principal(request: Request) -> AuthContext:
         raise unauthorized("err.apiKeyMissing")
     ctx = await (_from_api_key(request, token) if ak.looks_like_key(token) else _from_jwt(request, token))
     request.state.auth = ctx
+    bind_org(ctx.org_id)
     return ctx
 
 
