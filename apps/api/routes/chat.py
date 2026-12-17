@@ -192,7 +192,8 @@ async def list_conversations(request: Request, auth: AuthContext = Depends(get_a
 @router.post("/conversations", status_code=201)
 async def create_conversation(body: ConvIn, request: Request, auth: AuthContext = Depends(get_auth)):
     if owner := await ephemeral_owner(request, auth):
-        return eph_chat.conv_summary(await request.app.state.ephemeral.create(owner, body.title))
+        return eph_chat.conv_summary(await request.app.state.ephemeral.create(
+            owner, body.title, tr(DEFAULT_TITLE_KEY, request_locale(request))))
     async with request.app.state.db.tenant_tx(auth.org_id) as conn:
         r = await conn.fetchrow("INSERT INTO conversations (org_id, user_id, title) VALUES ($1, $2, $3) "
                                 "RETURNING id, title, updated_at", auth.org_id, auth.user_id,
@@ -447,5 +448,7 @@ async def ask_ephemeral(request: Request, auth: AuthContext, owner: str, conv_id
     async def refund() -> None:
         await st.quota.refund(auth.org_id)
 
+    async with st.db.tx() as conn:
+        lang = body.lang or await user_locale(conn, auth.user_id)
     return await eph_chat.ask(request, st.ephemeral, owner, conv_id, body, check_question=check_question,
-                              enforce=enforce, on_final=on_final, refund=refund, allow_fallback=False)
+                              enforce=enforce, on_final=on_final, refund=refund, lang=lang, allow_fallback=False)

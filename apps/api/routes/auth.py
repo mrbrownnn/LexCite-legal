@@ -161,7 +161,7 @@ async def _login_failed(redis, email: str, ip: str | None) -> None:
 
 
 # ---------------------------------------------------------------------- chống bot khi đăng ký
-CHALLENGE_FAILED = "Không xác minh được yêu cầu đăng ký. Vui lòng tải lại trang rồi thử lại."
+CHALLENGE_FAILED = "err.registerChallengeFailed"
 
 
 @router.get("/challenge")
@@ -202,8 +202,7 @@ async def _check_domain_limit(request: Request, email: str) -> None:
     if domain in {d.lower() for d in s.REGISTER_DOMAIN_EXEMPT}:
         return
     await st.ratelimiter.enforce(request, [(f"regdomain:{domain}", s.ip_limit(s.RL_REGISTER_DOMAIN_PER_HOUR), 3600)],
-                                 message="Có quá nhiều tài khoản đăng ký từ tên miền email này. "
-                                         "Vui lòng thử lại sau {retry} giây.")
+                                 message="err.registerDomainLimited")
 
 
 async def _claim_after_auth(request: Request, guest_token: str | None, user_row) -> None:

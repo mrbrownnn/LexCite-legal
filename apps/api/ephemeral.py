@@ -25,9 +25,6 @@ from apps.api.writebehind import apply_events
 
 log = logging.getLogger(__name__)
 
-DEFAULT_TITLE = "Cuộc trò chuyện mới"
-
-
 def now_iso() -> str:
     return datetime.now(UTC).isoformat()
 
@@ -76,14 +73,14 @@ class EphemeralStore:
         raw = await self.redis.get(self.k_conv(owner, str(cid)))
         return json.loads(raw) if raw else None
 
-    async def create(self, owner: str, title: str | None) -> dict:
+    async def create(self, owner: str, title: str | None, default_title: str) -> dict:
         if await self.redis.zcard(self.k_index(owner)) >= self.s.EPHEMERAL_MAX_CONVERSATIONS:
-            raise ApiError(409, "conversation_limit",
-                           "Bạn đã tạo đủ số cuộc trò chuyện tạm thời. Xác minh email (hoặc đăng ký) để lưu thêm.",
+            raise ApiError(409, "conversation_limit", "err.ephemeralConversationLimit",
+                           params={"max": self.s.EPHEMERAL_MAX_CONVERSATIONS},
                            limit=self.s.EPHEMERAL_MAX_CONVERSATIONS)
         ts = now_iso()
-        conv = {"id": str(uuid.uuid4()), "title": (title or "").strip()[:200] or DEFAULT_TITLE, "state": None,
-                "created_at": ts, "updated_at": ts, "messages": []}
+        conv = {"id": str(uuid.uuid4()), "title": (title or "").strip()[:200] or default_title, "state": None,
+                "lang": None, "created_at": ts, "updated_at": ts, "messages": []}
         await self.save(owner, conv)
         return conv
 
@@ -105,9 +102,7 @@ class EphemeralStore:
         active = [m for m in conv["messages"] if not m.get("superseded")]
         size = len(json.dumps(conv, ensure_ascii=False, default=str).encode())
         if len(active) + 2 > self.s.EPHEMERAL_MAX_MESSAGES or size > self.s.EPHEMERAL_MAX_BYTES:
-            raise ApiError(409, "conversation_full",
-                           "Cuộc trò chuyện tạm thời đã đủ dài. Hãy mở cuộc trò chuyện mới, hoặc xác minh email "
-                           "(đăng ký) để lưu lâu dài.")
+            raise ApiError(409, "conversation_full", "err.ephemeralConversationFull")
 
     async def delete(self, owner: str, cid: str) -> bool:
         pipe = self.redis.pipeline()
@@ -159,14 +154,15 @@ async def migrate_to_db(st, owner: str, user_id, org_id) -> list[str]:
         async with st.db.tenant_tx(org_id) as conn:
             for c in convs:
                 await conn.execute(
-                    "INSERT INTO conversations (id, org_id, user_id, title, state, created_at, updated_at) "
-                    "VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT (id) DO NOTHING",
-                    c["id"], org_id, user_id, c["title"], c.get("state"), _dt(c["created_at"]), _dt(c["updated_at"]))
+                    "INSERT INTO conversations (id, org_id, user_id, title, state, lang, created_at, updated_at) "
+                    "VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT (id) DO NOTHING",
+                    c["id"], org_id, user_id, c["title"], c.get("state"), c.get("lang") or "vi",
+                    _dt(c["created_at"]), _dt(c["updated_at"]))
                 if c["messages"]:
                     await conn.executemany(
-                        "INSERT INTO messages (id, conversation_id, org_id, role, content, payload, superseded, "
-                        "created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT (id) DO NOTHING",
-                        [(m["id"], c["id"], org_id, m["role"], m["content"], m.get("payload"),
+                        "INSERT INTO messages (id, conversation_id, org_id, role, content, payload, lang, superseded, "
+                        "created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) ON CONFLICT (id) DO NOTHING",
+                        [(m["id"], c["id"], org_id, m["role"], m["content"], m.get("payload"), m.get("lang"),
                           bool(m.get("superseded")), _dt(m["created_at"])) for m in c["messages"]])
             events = []
             for e in usage:
@@ -260,9 +256,7 @@ class GuestQuota:
         limit = self.s.GUEST_QUESTIONS_PER_DAY
         if max(res[0], res[2]) > limit:
             await self.refund(ipb, gid)
-            raise ApiError(429, "quota_exceeded",
-                           f"Bạn đã dùng hết {limit} câu hỏi dùng thử hôm nay. Đăng ký miễn phí để hỏi tiếp — "
-                           "cuộc trò chuyện này sẽ được giữ lại.",
+            raise ApiError(429, "quota_exceeded", "err.guestQuotaExceeded", params={"limit": limit},
                            limit=limit, reset_at=next_reset().astimezone(UTC).isoformat(), signup=True)
 
     async def refund(self, ipb: str, gid: str) -> None:
@@ -276,10 +270,10 @@ async def claim_guest(st, token: str, user_id, org_id) -> list[str]:
     """Gắn dữ liệu của khách vào tài khoản: đã xác minh -> Postgres; chưa -> Redis của tài khoản."""
     gid = parse_guest_token(st, token, allow_expired=True)
     if gid is None:
-        raise ApiError(400, "invalid_guest_token", "Phiên dùng thử không hợp lệ hoặc đã hết hạn.")
+        raise ApiError(400, "invalid_guest_token", "err.guestTokenInvalid")
     claimed_by = await st.redis.get(f"guest:claimed:{gid}")
     if claimed_by and claimed_by != str(user_id):
-        raise ApiError(409, "guest_claimed", "Phiên dùng thử này đã được gắn với tài khoản khác.")
+        raise ApiError(409, "guest_claimed", "err.guestClaimedOther")
     await st.redis.set(f"guest:claimed:{gid}", str(user_id), ex=int(st.settings.GUEST_TOKEN_TTL_SECONDS) + 3600)
     src = f"g:{gid}"
     if st.settings.UNVERIFIED_EPHEMERAL and not await is_verified(st, user_id):

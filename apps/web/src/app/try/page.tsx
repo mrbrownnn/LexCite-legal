@@ -1,7 +1,7 @@
-import type { Metadata } from "next";
 import { GuestChat } from "@/components/chat/GuestChat";
+import { metaTitle } from "@/lib/i18n/server";
 
-export const metadata: Metadata = { title: "Dùng thử không cần đăng ký" };
+export const generateMetadata = metaTitle("guest.metaTitle");
 
 export default function TryPage() {
   return <GuestChat />;

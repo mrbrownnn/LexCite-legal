@@ -8,6 +8,7 @@ import { useAuth } from "@/components/auth/AuthProvider";
 import { Alert } from "@/components/ui/Alert";
 import { Spinner } from "@/components/ui/Spinner";
 import { Logo } from "@/components/site/Logo";
+import { useT } from "@/lib/i18n/I18nProvider";
 import { api, errorMessage } from "@/lib/api";
 import {
   clearGuest,
@@ -22,15 +23,13 @@ import { AssistantMessage, UserMessage } from "./MessageView";
 import { SourcesPanel } from "./SourcesPanel";
 import { useChat, type ChatTransport } from "./useChat";
 
-const STARTERS = [
-  "Người lao động nghỉ việc phải báo trước bao nhiêu ngày?",
-  "Thời gian thử việc tối đa là bao lâu?",
-];
+const STARTERS = ["chat.starter1", "guest.starter2"] as const;
 
 const TRANSPORT: ChatTransport = { prefix: "/guest", auth: false, headers: guestHeaders };
 
 /** Banner dùng thử: số câu hỏi còn lại + kêu gọi đăng ký (giữ nguyên cuộc trò chuyện). */
 export function GuestBanner({ usage, convId }: { usage: GuestUsage | null; convId: string | null }) {
+  const t = useT();
   const next = convId ? `?next=${encodeURIComponent(`/chat/${convId}`)}` : "";
   const out = usage !== null && usage.remaining <= 0;
   return (
@@ -41,23 +40,23 @@ export function GuestBanner({ usage, convId }: { usage: GuestUsage | null; convI
           : "border-line bg-brand-soft"
       }`}
       role="status"
-      aria-label="Dùng thử"
+      aria-label={t("guest.bannerLabel")}
     >
       <span className="flex items-center gap-2">
         <Sparkles className="h-4 w-4" aria-hidden />
         {usage === null
-          ? "Bạn đang dùng thử, không cần đăng ký."
+          ? t("guest.trying")
           : out
-            ? "Bạn đã dùng hết lượt hỏi dùng thử hôm nay."
-            : `Dùng thử: còn ${usage.remaining}/${usage.questions_per_day} câu hỏi hôm nay.`}{" "}
-        <span className="text-fg-muted">Đăng ký miễn phí để hỏi tiếp — cuộc trò chuyện này được giữ lại.</span>
+            ? t("guest.out")
+            : t("guest.remaining", { remaining: usage.remaining, limit: usage.questions_per_day })}{" "}
+        <span className="text-fg-muted">{t("guest.keepHint")}</span>
       </span>
       <span className="flex items-center gap-2">
         <Link href={`/login${next}`} className="btn-ghost px-3 py-1 text-xs">
-          Đăng nhập
+          {t("guest.login")}
         </Link>
         <Link href={`/register${next}`} className="btn-primary px-3 py-1 text-xs">
-          Đăng ký miễn phí
+          {t("guest.signup")}
         </Link>
       </span>
     </div>
@@ -65,6 +64,7 @@ export function GuestBanner({ usage, convId }: { usage: GuestUsage | null; convI
 }
 
 export function GuestChat() {
+  const t = useT();
   const router = useRouter();
   const { status } = useAuth();
   const [ready, setReady] = useState(false);
@@ -153,11 +153,7 @@ export function GuestChat() {
   }, [chat.messages, activeKey]);
 
   const quotaOut = chat.notice?.kind === "quota" || (usage !== null && usage.remaining <= 0);
-  const disabledReason = !ready
-    ? "Đang chuẩn bị phiên dùng thử…"
-    : quotaOut
-      ? "Bạn đã hết lượt hỏi dùng thử hôm nay. Đăng ký miễn phí để hỏi tiếp."
-      : null;
+  const disabledReason = !ready ? t("guest.preparing") : quotaOut ? t("guest.outSignup") : null;
   const ask = (text: string, asOfDate: string | null = null) => chat.send({ content: text, asOfDate });
   const lastAssistantIdx = chat.messages.map((m) => m.role).lastIndexOf("assistant");
 
@@ -165,11 +161,11 @@ export function GuestChat() {
     <div className="flex h-dvh flex-col overflow-hidden">
       <header className="flex h-12 shrink-0 items-center gap-2 border-b border-line px-3">
         <Logo href="/" />
-        <h1 className="ml-2 min-w-0 flex-1 truncate text-sm font-medium">{chat.title || "Dùng thử hỏi đáp"}</h1>
+        <h1 className="ml-2 min-w-0 flex-1 truncate text-sm font-medium">{chat.title || t("guest.title")}</h1>
         {activeMessage && (
           <button className="btn-ghost px-2 py-1 text-sm" onClick={() => setPanelOpen((v) => !v)} aria-pressed={panelOpen}>
             <BookOpenText className="h-4 w-4" aria-hidden />
-            <span className="hidden sm:inline">Nguồn</span>
+            <span className="hidden sm:inline">{t("chat.sources")}</span>
           </button>
         )}
       </header>
@@ -182,34 +178,32 @@ export function GuestChat() {
                 <Alert tone="error">
                   {startError}{" "}
                   <button className="link" onClick={() => void start()}>
-                    Thử lại
+                    {t("guest.retry")}
                   </button>
                 </Alert>
               )}
               {chat.loadError && (
                 <Alert tone="warning">
-                  Cuộc trò chuyện dùng thử đã hết hạn.{" "}
+                  {t("guest.expired")}{" "}
                   <button className="link" onClick={restart}>
-                    Bắt đầu lại
+                    {t("guest.restart")}
                   </button>
                 </Alert>
               )}
-              {(chat.loading || (!ready && !startError)) && <Spinner label="Đang tải…" />}
+              {(chat.loading || (!ready && !startError)) && <Spinner label={t("chat.loading")} />}
               {ready && !chat.loading && !chat.loadError && chat.messages.length === 0 && (
                 <div className="pt-[8vh] text-center">
-                  <h2 className="text-2xl font-semibold">Hỏi thử một câu về pháp luật</h2>
-                  <p className="mx-auto mt-2 max-w-lg text-sm text-fg-muted">
-                    Không cần đăng ký. Câu trả lời dẫn nguồn tới Điều, Khoản, Điểm. Cuộc trò chuyện dùng thử được giữ 24 giờ.
-                  </p>
+                  <h2 className="text-2xl font-semibold">{t("guest.emptyTitle")}</h2>
+                  <p className="mx-auto mt-2 max-w-lg text-sm text-fg-muted">{t("guest.emptyBody")}</p>
                   <div className="mx-auto mt-6 grid max-w-2xl gap-2 sm:grid-cols-2">
-                    {STARTERS.map((q) => (
+                    {STARTERS.map((k) => (
                       <button
-                        key={q}
+                        key={k}
                         className="card px-4 py-3 text-left text-sm hover:border-brand hover:bg-brand-soft"
-                        onClick={() => void ask(q)}
+                        onClick={() => void ask(t(k))}
                         disabled={chat.streaming || !!disabledReason}
                       >
-                        {q}
+                        {t(k)}
                       </button>
                     ))}
                   </div>
@@ -245,7 +239,7 @@ export function GuestChat() {
                     href={`/register${chat.convId ? `?next=${encodeURIComponent(`/chat/${chat.convId}`)}` : ""}`}
                     className="link font-medium"
                   >
-                    Đăng ký miễn phí
+                    {t("guest.signup")}
                   </Link>
                 </Alert>
               )}

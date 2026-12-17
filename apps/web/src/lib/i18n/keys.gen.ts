@@ -322,6 +322,9 @@ export const MESSAGE_KEYS = [
   "err.currentPasswordWrong",
   "err.documentNotFound",
   "err.emailTaken",
+  "err.emailUnverifiedFeature",
+  "err.ephemeralConversationFull",
+  "err.ephemeralConversationLimit",
   "err.expiryInPast",
   "err.fileNoText",
   "err.fileTooLarge",
@@ -329,6 +332,12 @@ export const MESSAGE_KEYS = [
   "err.fileUnreadable",
   "err.forbidden",
   "err.googleNotConfigured",
+  "err.guestClaimed",
+  "err.guestClaimedOther",
+  "err.guestDisabled",
+  "err.guestQuotaExceeded",
+  "err.guestTokenInvalid",
+  "err.guestUnavailable",
   "err.i18nEmpty",
   "err.i18nKeyNotFound",
   "err.i18nPlaceholders",
@@ -369,6 +378,8 @@ export const MESSAGE_KEYS = [
   "err.questionTooLong",
   "err.quotaExceeded",
   "err.rateLimited",
+  "err.registerChallengeFailed",
+  "err.registerDomainLimited",
   "err.resendWait",
   "err.resetLinkInvalid",
   "err.sessionExpired",
@@ -376,6 +387,7 @@ export const MESSAGE_KEYS = [
   "err.sessionRevoked",
   "err.shareDisabled",
   "err.shareNotFound",
+  "err.tooManyStreams",
   "err.totpAlreadyEnabled",
   "err.totpInvalid",
   "err.totpInvalidOrUsed",
@@ -431,6 +443,24 @@ export const MESSAGE_KEYS = [
   "footer.privacy",
   "footer.status",
   "footer.terms",
+  "guest.bannerLabel",
+  "guest.emptyBody",
+  "guest.emptyTitle",
+  "guest.expired",
+  "guest.keepHint",
+  "guest.login",
+  "guest.metaTitle",
+  "guest.out",
+  "guest.outSignup",
+  "guest.preparing",
+  "guest.remaining",
+  "guest.restart",
+  "guest.retry",
+  "guest.signup",
+  "guest.starter2",
+  "guest.title",
+  "guest.tryCta",
+  "guest.trying",
   "invite.doneBody",
   "invite.doneTitle",
   "invite.invalid",
@@ -1035,6 +1065,9 @@ export type MessageParams = {
   "err.currentPasswordWrong": null;
   "err.documentNotFound": null;
   "err.emailTaken": null;
+  "err.emailUnverifiedFeature": null;
+  "err.ephemeralConversationFull": null;
+  "err.ephemeralConversationLimit": { max: string | number };
   "err.expiryInPast": null;
   "err.fileNoText": null;
   "err.fileTooLarge": { mb: string | number };
@@ -1042,6 +1075,12 @@ export type MessageParams = {
   "err.fileUnreadable": null;
   "err.forbidden": null;
   "err.googleNotConfigured": null;
+  "err.guestClaimed": null;
+  "err.guestClaimedOther": null;
+  "err.guestDisabled": null;
+  "err.guestQuotaExceeded": { limit: string | number };
+  "err.guestTokenInvalid": null;
+  "err.guestUnavailable": null;
   "err.i18nEmpty": null;
   "err.i18nKeyNotFound": null;
   "err.i18nPlaceholders": { expected: string | number };
@@ -1082,6 +1121,8 @@ export type MessageParams = {
   "err.questionTooLong": { max: string | number };
   "err.quotaExceeded": { limit: string | number };
   "err.rateLimited": { seconds: string | number };
+  "err.registerChallengeFailed": null;
+  "err.registerDomainLimited": { seconds: string | number };
   "err.resendWait": null;
   "err.resetLinkInvalid": null;
   "err.sessionExpired": null;
@@ -1089,6 +1130,7 @@ export type MessageParams = {
   "err.sessionRevoked": null;
   "err.shareDisabled": null;
   "err.shareNotFound": null;
+  "err.tooManyStreams": null;
   "err.totpAlreadyEnabled": null;
   "err.totpInvalid": null;
   "err.totpInvalidOrUsed": null;
@@ -1144,6 +1186,24 @@ export type MessageParams = {
   "footer.privacy": null;
   "footer.status": null;
   "footer.terms": null;
+  "guest.bannerLabel": null;
+  "guest.emptyBody": null;
+  "guest.emptyTitle": null;
+  "guest.expired": null;
+  "guest.keepHint": null;
+  "guest.login": null;
+  "guest.metaTitle": null;
+  "guest.out": null;
+  "guest.outSignup": null;
+  "guest.preparing": null;
+  "guest.remaining": { limit: string | number; remaining: string | number };
+  "guest.restart": null;
+  "guest.retry": null;
+  "guest.signup": null;
+  "guest.starter2": null;
+  "guest.title": null;
+  "guest.tryCta": null;
+  "guest.trying": null;
   "invite.doneBody": { org: string | number };
   "invite.doneTitle": null;
   "invite.invalid": null;

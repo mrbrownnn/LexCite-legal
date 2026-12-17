@@ -16,9 +16,10 @@ from pydantic import BaseModel, Field
 from apps.api.deps import AuthContext, client_ip, get_auth
 from apps.api.ephemeral import claim_guest, issue_guest_token, parse_guest_token
 from apps.api.errors import ApiError, not_found
+from apps.api.i18n import request_locale, tr
 from apps.api.net import ip_bucket
 from apps.api.routes import eph_chat
-from apps.api.routes.chat import AskIn, ConvIn, ConvPatch, check_question, usage_from_final
+from apps.api.routes.chat import DEFAULT_TITLE_KEY, AskIn, ConvIn, ConvPatch, check_question, usage_from_final
 
 router = APIRouter(prefix="/guest", tags=["guest"])
 
@@ -37,7 +38,7 @@ class Guest:
 
 def _enabled(request: Request) -> None:
     if not request.app.state.settings.GUEST_ENABLED:
-        raise not_found("Chế độ dùng thử đang tắt.")
+        raise not_found("err.guestDisabled")
 
 
 async def get_guest(request: Request) -> Guest:
@@ -45,9 +46,9 @@ async def get_guest(request: Request) -> Guest:
     st = request.app.state
     gid = parse_guest_token(st, request.headers.get("x-guest-token"))
     if gid is None:
-        raise ApiError(401, "guest_token_invalid", "Phiên dùng thử đã hết hạn. Vui lòng bắt đầu lại.")
+        raise ApiError(401, "guest_token_invalid", "err.guestTokenInvalid")
     if await st.redis.get(f"guest:claimed:{gid}"):
-        raise ApiError(401, "guest_claimed", "Phiên dùng thử đã được chuyển vào tài khoản của bạn. Hãy đăng nhập.")
+        raise ApiError(401, "guest_claimed", "err.guestClaimed")
     return Guest(gid, ip_bucket(client_ip(request)))
 
 
@@ -80,7 +81,8 @@ async def list_conversations(request: Request, g: Guest = Depends(get_guest)):
 
 @router.post("/conversations", status_code=201)
 async def create_conversation(body: ConvIn, request: Request, g: Guest = Depends(get_guest)):
-    return eph_chat.conv_summary(await request.app.state.ephemeral.create(g.owner, body.title))
+    return eph_chat.conv_summary(await request.app.state.ephemeral.create(
+        g.owner, body.title, tr(DEFAULT_TITLE_KEY, request_locale(request))))
 
 
 @router.get("/conversations/{conv_id}")
@@ -99,8 +101,7 @@ async def ask(conv_id: UUID, body: AskIn, request: Request, g: Guest = Depends(g
 
     async def enforce() -> None:
         if await st.quota.cost_today() >= st.settings.LLM_DAILY_COST_CAP_USD:
-            raise ApiError(503, "guest_unavailable", "Chế độ dùng thử tạm hết lượt hôm nay. Đăng ký miễn phí để hỏi "
-                           "tiếp.", signup=True)
+            raise ApiError(503, "guest_unavailable", "err.guestUnavailable", signup=True)
         await st.ratelimiter.enforce(request, [(f"guest:{g.gid}", GUEST_RATE_PER_MIN)])
         await st.guest_quota.consume(g.ipb, g.gid)
 
@@ -113,7 +114,8 @@ async def ask(conv_id: UUID, body: AskIn, request: Request, g: Guest = Depends(g
         await st.guest_quota.refund(g.ipb, g.gid)
 
     return await eph_chat.ask(request, st.ephemeral, g.owner, conv_id, body, check_question=check_question,
-                              enforce=enforce, on_final=on_final, refund=refund, allow_fallback=False)
+                              enforce=enforce, on_final=on_final, refund=refund,
+                              lang=body.lang or request_locale(request), allow_fallback=False)
 
 
 class ClaimIn(BaseModel):

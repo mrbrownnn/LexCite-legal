@@ -13,18 +13,19 @@ from datetime import datetime
 
 from fastapi.responses import StreamingResponse
 
-from apps.api.ephemeral import DEFAULT_TITLE, EphemeralStore, now_iso
+from apps.api.ephemeral import EphemeralStore, now_iso
 from apps.api.errors import ApiError, not_found, validation
+from apps.api.i18n import tr
 from apps.api.metrics import count_error
 from apps.api.middleware.quota import NO_CHARGE_STATUSES, VN_TZ
+from core import telemetry
 from core.conversation.memory import ConversationState
 
 log = logging.getLogger(__name__)
 
 
 def unverified_error(feature: str) -> ApiError:
-    return ApiError(403, "email_unverified", "Xác minh email để dùng tính năng này (lưu lâu dài, chia sẻ, góp ý, "
-                    "xuất file).", feature=feature)
+    return ApiError(403, "email_unverified", "err.emailUnverifiedFeature", feature=feature)
 
 
 def conv_summary(c: dict) -> dict:
@@ -33,13 +34,13 @@ def conv_summary(c: dict) -> dict:
 
 def message_out(m: dict) -> dict:
     return {"id": m["id"], "role": m["role"], "content": m["content"], "payload": m.get("payload"),
-            "feedback": None, "created_at": m["created_at"]}
+            "feedback": None, "lang": m.get("lang"), "created_at": m["created_at"]}
 
 
 async def get_or_404(store: EphemeralStore, owner: str, cid) -> dict:
     conv = await store.get(owner, str(cid))
     if conv is None:
-        raise not_found("Không tìm thấy cuộc trò chuyện.")
+        raise not_found("err.conversationNotFound")
     return conv
 
 
@@ -58,7 +59,7 @@ async def patch_title(store: EphemeralStore, owner: str, cid, title: str) -> dic
 
 async def delete_conversation(store: EphemeralStore, owner: str, cid) -> None:
     if not await store.delete(owner, str(cid)):
-        raise not_found("Không tìm thấy cuộc trò chuyện.")
+        raise not_found("err.conversationNotFound")
 
 
 def _sse(event: str, data: dict) -> str:
@@ -70,9 +71,10 @@ async def ask(request, store: EphemeralStore, owner: str, conv_id, body, *,
               enforce: Callable[[], Awaitable[None]],
               on_final: Callable[[dict, str], Awaitable[None]],
               refund: Callable[[], Awaitable[None]],
+              lang: str = "vi",
               allow_fallback: bool = False) -> StreamingResponse:
     """Hỏi trong hội thoại Redis: cùng luồng sự kiện SSE với hội thoại Postgres."""
-    from apps.api.routes.chat import client_final, rebuild_state
+    from apps.api.routes.chat import client_final, default_titles, rebuild_state
 
     st = request.app.state
     cid = str(conv_id)
@@ -82,13 +84,13 @@ async def ask(request, store: EphemeralStore, owner: str, conv_id, body, *,
     if body.regenerate:
         users = [i for i, m in enumerate(active) if m["role"] == "user"]
         if not users:
-            raise validation("Chưa có câu hỏi nào để tạo lại câu trả lời.")
+            raise validation("err.nothingToRegenerate")
         edit_idx = users[-1]
         question = active[edit_idx]["content"]
     elif body.edit_message_id:
         found = [i for i, m in enumerate(active) if m["role"] == "user" and m["id"] == str(body.edit_message_id)]
         if not found:
-            raise not_found("Không tìm thấy câu hỏi cần sửa.")
+            raise not_found("err.questionNotFound")
         edit_idx, question = found[0], body.content
     else:
         question = body.content
@@ -107,10 +109,11 @@ async def ask(request, store: EphemeralStore, owner: str, conv_id, body, *,
         state = old_state or ConversationState(session_id=cid)
     if body.as_of_date:
         state.as_of_date = body.as_of_date.isoformat()
-    user_msg = {"id": str(uuid.uuid4()), "role": "user", "content": question, "payload": None,
+    user_msg = {"id": str(uuid.uuid4()), "role": "user", "content": question, "payload": None, "lang": lang,
                 "created_at": now_iso(), "superseded": False}
     conv["messages"].append(user_msg)
-    if conv["title"] == DEFAULT_TITLE:
+    conv["lang"] = lang
+    if conv["title"] in default_titles():
         conv["title"] = question[:80] + ("…" if len(question) > 80 else "")
     await store.save(owner, conv)
 
@@ -122,7 +125,7 @@ async def ask(request, store: EphemeralStore, owner: str, conv_id, body, *,
         try:
             await queue.put(_sse("user_message", {"id": user_msg["id"]}))
             async for ev in st.rag.pipeline.answer(question, state, today=datetime.now(VN_TZ).date(), private=None,
-                                                   allow_fallback=allow_fallback):
+                                                   allow_fallback=allow_fallback, lang=lang):
                 typ = ev.get("type")
                 if typ == "final":
                     final = ev
@@ -133,7 +136,8 @@ async def ask(request, store: EphemeralStore, owner: str, conv_id, body, *,
             payload = client_final(final, assistant_id)
             latest = await store.get(owner, cid) or conv  # có thể đã đổi tên trong lúc trả lời
             latest["messages"].append({"id": assistant_id, "role": "assistant", "content": final.get("answer", ""),
-                                       "payload": payload, "created_at": now_iso(), "superseded": False})
+                                       "payload": payload, "lang": lang, "created_at": now_iso(),
+                                       "superseded": False})
             latest["state"] = json.loads(state.to_json())
             await store.save(owner, latest)
             await on_final(final, cid)
@@ -145,8 +149,8 @@ async def ask(request, store: EphemeralStore, owner: str, conv_id, body, *,
             await count_error(st.redis)
             if final is None:
                 await refund()
-            await queue.put(_sse("error", {"error": "internal_error",
-                                           "message": "Đã có lỗi khi tạo câu trả lời. Vui lòng thử lại."}))
+            await queue.put(_sse("error", {"error": "internal_error", "message": tr("err.answerFailed", lang),
+                                           "trace_id": telemetry.trace_id_hex()}))
         finally:
             await queue.put(None)
 

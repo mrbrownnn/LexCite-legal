@@ -1283,6 +1283,18 @@
     "en": "This email is already registered.",
     "vi": "Email này đã được đăng ký."
   },
+  "err.emailUnverifiedFeature": {
+    "en": "Verify your email to use this feature (saved history, sharing, feedback, export).",
+    "vi": "Xác minh email để dùng tính năng này (lưu lâu dài, chia sẻ, góp ý, xuất file)."
+  },
+  "err.ephemeralConversationFull": {
+    "en": "This temporary conversation is full. Start a new one, or verify your email (sign up) to keep history.",
+    "vi": "Cuộc trò chuyện tạm thời đã đủ dài. Hãy mở cuộc trò chuyện mới, hoặc xác minh email (đăng ký) để lưu lâu dài."
+  },
+  "err.ephemeralConversationLimit": {
+    "en": "You've reached {max} temporary conversations. Verify your email (or sign up) to save more.",
+    "vi": "Bạn đã tạo đủ {max} cuộc trò chuyện tạm thời. Xác minh email (hoặc đăng ký) để lưu thêm."
+  },
   "err.expiryInPast": {
     "en": "The expiry date must be in the future.",
     "vi": "Ngày hết hạn phải ở tương lai."
@@ -1310,6 +1322,30 @@
   "err.googleNotConfigured": {
     "en": "Google sign-in is not configured.",
     "vi": "Đăng nhập Google chưa được cấu hình."
+  },
+  "err.guestClaimed": {
+    "en": "This trial session was moved to your account. Please sign in.",
+    "vi": "Phiên dùng thử đã được chuyển vào tài khoản của bạn. Hãy đăng nhập."
+  },
+  "err.guestClaimedOther": {
+    "en": "This trial session already belongs to another account.",
+    "vi": "Phiên dùng thử này đã được gắn với tài khoản khác."
+  },
+  "err.guestDisabled": {
+    "en": "The free trial is turned off.",
+    "vi": "Chế độ dùng thử đang tắt."
+  },
+  "err.guestQuotaExceeded": {
+    "en": "You've used all {limit} trial questions for today. Sign up for free to keep asking — this conversation will be kept.",
+    "vi": "Bạn đã dùng hết {limit} câu hỏi dùng thử hôm nay. Đăng ký miễn phí để hỏi tiếp — cuộc trò chuyện này sẽ được giữ lại."
+  },
+  "err.guestTokenInvalid": {
+    "en": "Your trial session has expired. Please start again.",
+    "vi": "Phiên dùng thử đã hết hạn. Vui lòng bắt đầu lại."
+  },
+  "err.guestUnavailable": {
+    "en": "The free trial has run out for today. Sign up for free to keep asking.",
+    "vi": "Chế độ dùng thử tạm hết lượt hôm nay. Đăng ký miễn phí để hỏi tiếp."
   },
   "err.i18nEmpty": {
     "en": "The translation can't be empty.",
@@ -1471,6 +1507,14 @@
     "en": "You're asking too fast. Please try again in {seconds} seconds.",
     "vi": "Bạn gửi câu hỏi quá nhanh. Vui lòng thử lại sau {seconds} giây."
   },
+  "err.registerChallengeFailed": {
+    "en": "We couldn't verify this sign-up request. Please reload the page and try again.",
+    "vi": "Không xác minh được yêu cầu đăng ký. Vui lòng tải lại trang rồi thử lại."
+  },
+  "err.registerDomainLimited": {
+    "en": "Too many accounts were registered from this email domain. Please try again in {seconds} seconds.",
+    "vi": "Có quá nhiều tài khoản đăng ký từ tên miền email này. Vui lòng thử lại sau {seconds} giây."
+  },
   "err.resendWait": {
     "en": "Please wait a minute before sending again.",
     "vi": "Vui lòng đợi một phút trước khi gửi lại."
@@ -1498,6 +1542,10 @@
   "err.shareNotFound": {
     "en": "This share link doesn't exist.",
     "vi": "Link chia sẻ không tồn tại."
+  },
+  "err.tooManyStreams": {
+    "en": "Too many answers are streaming from your network at once. Please wait a moment.",
+    "vi": "Có quá nhiều câu trả lời đang chạy cùng lúc từ mạng của bạn. Vui lòng đợi một chút."
   },
   "err.totpAlreadyEnabled": {
     "en": "Two-factor authentication is already enabled.",
@@ -1718,6 +1766,78 @@
   "footer.terms": {
     "en": "Terms of use",
     "vi": "Điều khoản sử dụng"
+  },
+  "guest.bannerLabel": {
+    "en": "Free trial",
+    "vi": "Dùng thử"
+  },
+  "guest.emptyBody": {
+    "en": "No sign-up needed. Answers cite the exact Article, Clause and Point. Trial conversations are kept for 24 hours.",
+    "vi": "Không cần đăng ký. Câu trả lời dẫn nguồn tới Điều, Khoản, Điểm. Cuộc trò chuyện dùng thử được giữ 24 giờ."
+  },
+  "guest.emptyTitle": {
+    "en": "Ask a legal question",
+    "vi": "Hỏi thử một câu về pháp luật"
+  },
+  "guest.expired": {
+    "en": "This trial conversation has expired.",
+    "vi": "Cuộc trò chuyện dùng thử đã hết hạn."
+  },
+  "guest.keepHint": {
+    "en": "Sign up for free to keep asking — this conversation is kept.",
+    "vi": "Đăng ký miễn phí để hỏi tiếp — cuộc trò chuyện này được giữ lại."
+  },
+  "guest.login": {
+    "en": "Sign in",
+    "vi": "Đăng nhập"
+  },
+  "guest.metaTitle": {
+    "en": "Free trial",
+    "vi": "Dùng thử"
+  },
+  "guest.out": {
+    "en": "You've used all trial questions for today.",
+    "vi": "Bạn đã dùng hết lượt hỏi dùng thử hôm nay."
+  },
+  "guest.outSignup": {
+    "en": "You're out of trial questions for today. Sign up for free to keep asking.",
+    "vi": "Bạn đã hết lượt hỏi dùng thử hôm nay. Đăng ký miễn phí để hỏi tiếp."
+  },
+  "guest.preparing": {
+    "en": "Preparing your trial session…",
+    "vi": "Đang chuẩn bị phiên dùng thử…"
+  },
+  "guest.remaining": {
+    "en": "Trial: {remaining}/{limit} questions left today.",
+    "vi": "Dùng thử: còn {remaining}/{limit} câu hỏi hôm nay."
+  },
+  "guest.restart": {
+    "en": "Start again",
+    "vi": "Bắt đầu lại"
+  },
+  "guest.retry": {
+    "en": "Try again",
+    "vi": "Thử lại"
+  },
+  "guest.signup": {
+    "en": "Sign up free",
+    "vi": "Đăng ký miễn phí"
+  },
+  "guest.starter2": {
+    "en": "What is the maximum probation period?",
+    "vi": "Thời gian thử việc tối đa là bao lâu?"
+  },
+  "guest.title": {
+    "en": "Try legal Q&A",
+    "vi": "Dùng thử hỏi đáp"
+  },
+  "guest.tryCta": {
+    "en": "Try it without signing up",
+    "vi": "Dùng thử không cần đăng ký"
+  },
+  "guest.trying": {
+    "en": "You're trying it out — no sign-up needed.",
+    "vi": "Bạn đang dùng thử, không cần đăng ký."
   },
   "invite.doneBody": {
     "en": "You've joined <b>{org}</b>. From now on you get the organization's plan benefits.",
