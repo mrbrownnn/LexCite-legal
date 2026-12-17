@@ -5,6 +5,8 @@ import { BellPlus, ChevronDown, ExternalLink, ScanText } from "lucide-react";
 import type { Source } from "@/lib/types";
 import { ValidityBadge } from "./ValidityBadge";
 import { HighlightedText } from "./HighlightedText";
+import { useI18n } from "@/lib/i18n/I18nProvider";
+import { displayCitation } from "@/lib/citations";
 
 export function SourceCard({
   source,
@@ -21,6 +23,8 @@ export function SourceCard({
   cited?: boolean;
 }) {
   const [open, setOpen] = useState(defaultOpen);
+  const { t, locale } = useI18n();
+  const citation = displayCitation(source, locale);
   const [prevKey, setPrevKey] = useState(flashKey);
   // Khi được trỏ tới từ chip [n]: tự mở rộng
   if (flashKey !== prevKey) {
@@ -32,7 +36,7 @@ export function SourceCard({
     <article
       id={`source-${source.n}`}
       className={`card relative scroll-mt-4 p-3 ${cited ? "" : "opacity-80"}`}
-      aria-label={`Nguồn ${source.n}: ${source.citation}`}
+      aria-label={t("sources.cardLabel", { n: source.n, citation })}
     >
       {flashKey !== undefined && (
         <span key={flashKey} className="flash pointer-events-none absolute inset-0 rounded-xl" aria-hidden />
@@ -42,17 +46,17 @@ export function SourceCard({
           {source.n}
         </span>
         <div className="min-w-0 flex-1">
-          <h3 className="text-sm font-semibold leading-snug">{source.citation}</h3>
+          <h3 className="text-sm font-semibold leading-snug">{citation}</h3>
           <p className="mt-0.5 line-clamp-2 text-xs text-fg-muted">{source.doc_title}</p>
           <div className="mt-2 flex flex-wrap gap-1.5">
-            <ValidityBadge validity={source.validity} />
+            <ValidityBadge source={source} />
             {source.ocr && (
               <span
                 className="badge bg-orange-100 text-orange-900 dark:bg-orange-900/50 dark:text-orange-200"
-                title="Văn bản được nhận dạng từ bản scan (OCR), có thể sai chính tả. Bạn nên đối chiếu bản gốc."
+                title={t("sources.ocrHint")}
               >
                 <ScanText className="h-3 w-3" aria-hidden />
-                Bản OCR – nên đối chiếu
+                {t("sources.ocrBadge")}
               </span>
             )}
           </div>
@@ -67,18 +71,18 @@ export function SourceCard({
           onClick={() => setOpen((v) => !v)}
         >
           <ChevronDown className={`h-3.5 w-3.5 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden />
-          {open ? "Thu gọn" : "Xem toàn văn Điều"}
+          {open ? t("sources.collapse") : t("sources.expand")}
         </button>
         {source.url && (
           <a href={source.url} target="_blank" rel="noopener noreferrer" className="btn-ghost px-2 py-1 text-xs">
             <ExternalLink className="h-3.5 w-3.5" aria-hidden />
-            Mở văn bản gốc
+            {t("sources.openOriginal")}
           </a>
         )}
         {onWatch && (
           <button type="button" className="btn-ghost px-2 py-1 text-xs" onClick={() => onWatch(source)}>
             <BellPlus className="h-3.5 w-3.5" aria-hidden />
-            Theo dõi điều khoản
+            {t("sources.watch")}
           </button>
         )}
       </div>
@@ -87,7 +91,7 @@ export function SourceCard({
           id={bodyId}
           className="mt-2 max-h-80 overflow-y-auto whitespace-pre-wrap rounded-lg bg-surface-2 p-3 text-[13px] leading-relaxed"
         >
-          <HighlightedText text={source.article_text || "(Chưa có toàn văn)"} highlights={source.highlights || []} />
+          <HighlightedText text={source.article_text || t("sources.noFullText")} highlights={source.highlights || []} />
         </div>
       )}
     </article>

@@ -1,13 +1,24 @@
 import { describe, expect, it } from "vitest";
-import { validityTone } from "./validity";
+import { validityCode, validityTone } from "./validity";
 
-describe("validityTone", () => {
-  it("classifies validity strings", () => {
-    expect(validityTone("Còn hiệu lực")).toBe("valid");
-    expect(validityTone("Còn hiệu lực (đã sửa đổi bởi Luật số 12/2022/QH15)")).toBe("amended");
-    expect(validityTone("Hết hiệu lực toàn bộ")).toBe("expired");
-    expect(validityTone("Hết hiệu lực một phần".normalize("NFD"))).toBe("expired");
-    expect(validityTone("")).toBe("unknown");
-    expect(validityTone("Chưa xác định")).toBe("unknown");
+describe("validityCode", () => {
+  it("prefers the language-independent code from the API", () => {
+    expect(validityCode({ validity: "Còn hiệu lực", validity_code: "expired" })).toBe("expired");
+    expect(validityCode({ validity: "In force until 31/12/2025", validity_code: "valid_until" })).toBe("valid_until");
+  });
+
+  it("falls back to parsing legacy Vietnamese labels", () => {
+    expect(validityCode({ validity: "Còn hiệu lực" })).toBe("valid");
+    expect(validityCode({ validity: "Còn hiệu lực (đã sửa đổi bởi Luật số 12/2022/QH15)" })).toBe("amended");
+    expect(validityCode({ validity: "Hết hiệu lực toàn bộ" })).toBe("expired");
+    expect(validityCode({ validity: "Hết hiệu lực một phần".normalize("NFD") })).toBe("expired");
+    expect(validityCode({ validity: "" })).toBeNull();
+    expect(validityCode({ validity: "Chưa xác định", validity_code: "bogus" })).toBeNull();
+  });
+
+  it("maps codes to badge tones", () => {
+    expect(validityTone("valid_until")).toBe("valid");
+    expect(validityTone("amended")).toBe("amended");
+    expect(validityTone(null)).toBe("unknown");
   });
 });

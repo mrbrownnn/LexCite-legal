@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { citeNumberFromHref, extractCitedNumbers, linkifyCitations, parseCitationMarkers } from "./citations";
+import { citeNumberFromHref, displayCitation, extractCitedNumbers, linkifyCitations, parseCitationMarkers } from "./citations";
 
 describe("parseCitationMarkers", () => {
   it("splits text and markers", () => {
@@ -45,5 +45,14 @@ describe("linkifyCitations", () => {
     expect(citeNumberFromHref("#cite-12")).toBe(12);
     expect(citeNumberFromHref("https://x")).toBeNull();
     expect(citeNumberFromHref(undefined)).toBeNull();
+  });
+});
+
+describe("displayCitation", () => {
+  const s = { citation: "Khoản 1 Điều 35 Bộ luật Lao động", citation_en: "Article 35.1, Labour Code (Khoản 1 Điều 35 Bộ luật Lao động)" };
+  it("uses the English citation only for the English UI", () => {
+    expect(displayCitation(s, "en")).toBe(s.citation_en);
+    expect(displayCitation(s, "vi")).toBe(s.citation);
+    expect(displayCitation({ citation: s.citation }, "en")).toBe(s.citation);
   });
 });

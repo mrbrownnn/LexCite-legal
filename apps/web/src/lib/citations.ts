@@ -84,3 +84,8 @@ function linkifyPlain(text: string, valid?: ReadonlySet<number>): string {
     return ns.map((n) => `[${n}](${CITE_HREF_PREFIX}${n})`).join("");
   });
 }
+
+/** Trích dẫn hiển thị theo ngôn ngữ giao diện: tiếng Anh dùng `citation_en` (kèm tên gốc tiếng Việt) khi API có trả về. */
+export function displayCitation(source: { citation: string; citation_en?: string }, locale: string): string {
+  return locale === "en" && source.citation_en ? source.citation_en : source.citation;
+}

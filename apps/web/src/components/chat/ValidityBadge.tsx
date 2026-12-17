@@ -1,5 +1,9 @@
+"use client";
+
 import { CircleCheck, CircleAlert, CircleX, CircleHelp } from "lucide-react";
-import { validityTone } from "@/lib/validity";
+import type { Source } from "@/lib/types";
+import { VALIDITY_LABELS, validityCode, validityTone } from "@/lib/validity";
+import { useT } from "@/lib/i18n/I18nProvider";
 
 const STYLES = {
   valid: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200",
@@ -9,12 +13,15 @@ const STYLES = {
 };
 const ICONS = { valid: CircleCheck, amended: CircleAlert, expired: CircleX, unknown: CircleHelp };
 
-export function ValidityBadge({ validity }: { validity: string }) {
-  const tone = validityTone(validity);
+/** Nhãn lấy từ bản dịch theo mã hiệu lực; chi tiết (văn bản sửa đổi, ngày hết hạn) nằm trong tooltip. */
+export function ValidityBadge({ source }: { source: Pick<Source, "validity" | "validity_code"> }) {
+  const t = useT();
+  const code = validityCode(source);
+  const tone = validityTone(code);
   const Icon = ICONS[tone];
-  const label = tone === "valid" ? "Còn hiệu lực" : validity || "Chưa rõ hiệu lực";
+  const label = code ? t(VALIDITY_LABELS[code]) : t("validity.unknown");
   return (
-    <span className={`badge ${STYLES[tone]}`} title={validity}>
+    <span className={`badge ${STYLES[tone]}`} title={source.validity || label} data-validity={code ?? "unknown"}>
       <Icon className="h-3 w-3 shrink-0" aria-hidden />
       <span className="line-clamp-1">{label}</span>
     </span>

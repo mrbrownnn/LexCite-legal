@@ -13,6 +13,7 @@ import { Composer } from "./Composer";
 import { AssistantMessage, UserMessage } from "./MessageView";
 import { SourcesPanel } from "./SourcesPanel";
 import { QuotaBanner } from "./QuotaBanner";
+import { LanguageHint } from "./LanguageHint";
 import { useChat } from "./useChat";
 import { UpgradeDialog } from "@/components/ui/UpgradeDialog";
 import { Alert } from "@/components/ui/Alert";
@@ -20,14 +21,11 @@ import { Spinner } from "@/components/ui/Spinner";
 import { copyText, CopyButton } from "@/components/ui/CopyButton";
 import { Modal } from "@/components/ui/Modal";
 import { useToast } from "@/components/ui/Toast";
+import { displayCitation } from "@/lib/citations";
 import { Logo } from "@/components/site/Logo";
+import { useI18n } from "@/lib/i18n/I18nProvider";
 
-const STARTERS = [
-  "Người lao động nghỉ việc phải báo trước bao nhiêu ngày?",
-  "Mức phạt khi không đội mũ bảo hiểm là bao nhiêu?",
-  "Thủ tục đăng ký kết hôn cần những giấy tờ gì?",
-  "Hợp đồng thuê nhà có bắt buộc công chứng không?",
-];
+const STARTERS = ["chat.starter1", "chat.starter2", "chat.starter3", "chat.starter4"] as const;
 
 function routeIdFrom(pathname: string | null): string | null {
   const m = /^\/chat\/([^/?#]+)/.exec(pathname || "");
@@ -44,6 +42,7 @@ export function ChatApp() {
   const routeId = routeIdFrom(pathname);
   const { me, user, reloadMe } = useAuth();
   const toast = useToast();
+  const { t, fmt, locale } = useI18n();
 
   const [conversations, setConversations] = useState<ConversationSummary[] | null>(null);
   const [listError, setListError] = useState<string | null>(null);
@@ -174,9 +173,9 @@ export function ChatApp() {
     (!!me?.usage.questions_per_day && me.usage.questions_today >= me.usage.questions_per_day);
   const disabledReason =
     rateLeft > 0
-      ? `Bạn hỏi hơi nhanh. Thử lại sau ${rateLeft} giây nhé.`
+      ? t("chat.tooFast", { seconds: rateLeft })
       : quotaOut
-        ? "Bạn đã hết lượt hỏi hôm nay. Nâng cấp gói để hỏi tiếp."
+        ? t("chat.quotaOut")
         : null;
 
   const cite = useCallback((key: string, n: number) => {
@@ -206,7 +205,7 @@ export function ChatApp() {
   async function handleExport(id: string | null, format: "pdf" | "docx") {
     if (!id) return;
     try {
-      await api.download(`/messages/${id}/export`, `tra-loi-phap-luat.${format}`, { query: { format } });
+      await api.download(`/messages/${id}/export`, `${t("export.filename")}.${format}`, { query: { format } });
     } catch (e) {
       if (e instanceof ApiError && e.code === "plan_required") setUpgrade({ feature: e.feature ?? "export", message: e.message });
       else toast.show(errorMessage(e));
@@ -220,7 +219,7 @@ export function ChatApp() {
       const url = r.url?.startsWith("http") ? r.url : `${window.location.origin}${r.url || `/share/${r.token}`}`;
       const ok = await copyText(url);
       setShareUrl(url);
-      if (ok) toast.show("Đã sao chép liên kết chia sẻ.");
+      if (ok) toast.show(t("chat.shareCopied"));
     } catch (e) {
       if (e instanceof ApiError && e.code === "plan_required") setUpgrade({ feature: e.feature, message: e.message });
       else toast.show(errorMessage(e));
@@ -238,7 +237,7 @@ export function ChatApp() {
           if (!(e instanceof ApiError && e.status === 409)) throw e;
         }
       }
-      toast.show(`Đã theo dõi ${s.citation}. Mình sẽ báo khi điều khoản thay đổi.`);
+      toast.show(t("chat.watching", { citation: displayCitation(s, locale) }));
     } catch (e) {
       if (e instanceof ApiError && (e.code === "plan_required" || e.status === 403))
         setUpgrade({ feature: e.feature ?? "watch_provisions", message: e.message });
@@ -251,7 +250,7 @@ export function ChatApp() {
     try {
       await api.del(`/conversations/${chat.convId}/share`);
       setShareUrl(null);
-      toast.show("Đã tắt liên kết chia sẻ.");
+      toast.show(t("chat.shareDisabled"));
     } catch (e) {
       toast.show(errorMessage(e));
     }
@@ -289,6 +288,8 @@ export function ChatApp() {
     for (let i = chat.messages.length - 1; i >= 0; i--) if (chat.messages[i].role === "assistant") return i;
     return -1;
   })();
+  const lastAssistant = lastAssistantIdx >= 0 ? chat.messages[lastAssistantIdx] : null;
+  const detectedLang = lastAssistant?.payload?.detected_lang ?? lastAssistant?.understanding?.detected_lang;
 
   const sidebar = (
     <ChatSidebar
@@ -305,18 +306,18 @@ export function ChatApp() {
   return (
     <div className="flex h-dvh overflow-hidden">
       {/* Sidebar desktop */}
-      <aside aria-label="Thanh bên" className="hidden w-64 shrink-0 border-r border-line md:block">
+      <aside aria-label={t("chat.sidebar")} className="hidden w-64 shrink-0 border-r border-line md:block">
         {sidebar}
       </aside>
       {/* Sidebar di động */}
       {sidebarOpen && (
-        <div className="fixed inset-0 z-40 md:hidden" role="dialog" aria-modal="true" aria-label="Lịch sử trò chuyện">
+        <div className="fixed inset-0 z-40 md:hidden" role="dialog" aria-modal="true" aria-label={t("sidebar.history")}>
           <div className="absolute inset-0 bg-black/40" onClick={() => setSidebarOpen(false)} aria-hidden />
           <div className="absolute inset-y-0 left-0 w-[82%] max-w-xs shadow-xl">
             <button
               className="btn-icon absolute -right-10 top-3 bg-surface"
               onClick={() => setSidebarOpen(false)}
-              aria-label="Đóng thanh bên"
+              aria-label={t("chat.closeSidebar")}
             >
               <X className="h-4 w-4" />
             </button>
@@ -327,20 +328,20 @@ export function ChatApp() {
 
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-12 shrink-0 items-center gap-2 border-b border-line px-3">
-          <button className="btn-icon md:hidden" onClick={() => setSidebarOpen(true)} aria-label="Mở lịch sử trò chuyện">
+          <button className="btn-icon md:hidden" onClick={() => setSidebarOpen(true)} aria-label={t("chat.openHistory")}>
             <Menu className="h-5 w-5" />
           </button>
           <div className="md:hidden">
             <Logo href="/chat" />
           </div>
           <h1 className="hidden min-w-0 flex-1 truncate text-sm font-medium md:block">
-            {chat.title || "Cuộc trò chuyện mới"}
+            {chat.title || t("chat.newConversation")}
           </h1>
           <div className="ml-auto flex items-center gap-1">
             {chat.convId && chat.messages.length > 0 && (
               <button className="btn-ghost px-2 py-1 text-sm" onClick={handleShare} disabled={chat.streaming}>
                 <Share2 className="h-4 w-4" aria-hidden />
-                <span className="hidden sm:inline">Chia sẻ</span>
+                <span className="hidden sm:inline">{t("chat.share")}</span>
               </button>
             )}
             {activeMessage && (
@@ -350,7 +351,7 @@ export function ChatApp() {
                 aria-pressed={panelOpen}
               >
                 <BookOpenText className="h-4 w-4" aria-hidden />
-                <span className="hidden sm:inline">Nguồn</span>
+                <span className="hidden sm:inline">{t("chat.sources")}</span>
               </button>
             )}
           </div>
@@ -369,24 +370,23 @@ export function ChatApp() {
               }}
             >
               <div className="mx-auto w-full max-w-3xl space-y-6 px-4 py-6">
-                {chat.loading && <Spinner label="Đang tải cuộc trò chuyện…" />}
+                {chat.loading && <Spinner label={t("chat.loading")} />}
                 {chat.loadError && (
                   <Alert tone="error">
                     {chat.loadError}{" "}
                     <Link href="/chat" className="link">
-                      Bắt đầu cuộc trò chuyện mới
+                      {t("chat.startNew")}
                     </Link>
                   </Alert>
                 )}
                 {!chat.loading && !chat.loadError && chat.messages.length === 0 && (
                   <div className="pt-[8vh] text-center">
-                    <h2 className="text-2xl font-semibold">Bạn cần tìm hiểu quy định nào?</h2>
+                    <h2 className="text-2xl font-semibold">{t("chat.emptyTitle")}</h2>
                     <p className="mx-auto mt-2 max-w-lg text-sm text-fg-muted">
-                      Mình trả lời dựa trên văn bản pháp luật còn hiệu lực và luôn dẫn nguồn tới Điều, Khoản, Điểm để bạn tự
-                      kiểm tra.
+                      {t("chat.emptyBody")}
                     </p>
                     <div className="mx-auto mt-6 grid max-w-2xl gap-2 sm:grid-cols-2">
-                      {STARTERS.map((q) => (
+                      {STARTERS.map((k) => t(k)).map((q) => (
                         <button
                           key={q}
                           className="card px-4 py-3 text-left text-sm hover:border-brand hover:bg-brand-soft focus-visible:outline-2 focus-visible:outline-brand"
@@ -421,7 +421,7 @@ export function ChatApp() {
                         setActiveKey(m.key);
                         setPanelOpen(true);
                       }}
-                      onAsk={(t) => void ask(t)}
+                      onAsk={(q) => void ask(q)}
                       onRegenerate={() => {
                         stickRef.current = true;
                         void chat.send({ content: "", regenerate: true });
@@ -431,15 +431,16 @@ export function ChatApp() {
                     />
                   ),
                 )}
+                {!chat.streaming && <LanguageHint detected={detectedLang} />}
                 {chat.notice?.kind === "error" && <Alert tone="error">{chat.notice.message}</Alert>}
                 {chat.notice?.kind === "quota" && (
                   <Alert tone="warning">
                     {chat.notice.message}
                     {chat.notice.resetAt && (
-                      <> Lượt hỏi sẽ được làm mới lúc {new Date(chat.notice.resetAt).toLocaleString("vi-VN")}.</>
+                      <> {t("chat.quotaReset", { time: fmt.date(chat.notice.resetAt, true) })}</>
                     )}{" "}
                     <Link href="/pricing" className="link font-medium">
-                      Nâng cấp gói
+                      {t("usage.upgrade")}
                     </Link>
                   </Alert>
                 )}
@@ -447,7 +448,7 @@ export function ChatApp() {
             </div>
             <div className="shrink-0 px-3 pb-3 pt-1">
               <Composer
-                onSend={(t, d) => ask(t, d)}
+                onSend={(q, d) => ask(q, d)}
                 onStop={chat.stop}
                 streaming={chat.streaming}
                 disabledReason={disabledReason}
@@ -477,19 +478,19 @@ export function ChatApp() {
         feature={upgradeShown?.feature}
         message={upgradeShown?.message}
       />
-      <Modal open={!!shareUrl} onClose={() => setShareUrl(null)} title="Chia sẻ cuộc trò chuyện">
+      <Modal open={!!shareUrl} onClose={() => setShareUrl(null)} title={t("chat.shareTitle")}>
         <div className="space-y-3 text-sm">
-          <p className="text-fg-muted">Ai có liên kết đều xem được cuộc trò chuyện này (chỉ xem, không cần đăng nhập).</p>
+          <p className="text-fg-muted">{t("chat.shareInfo")}</p>
           <div className="flex items-center gap-1 rounded-lg border border-line bg-surface-2 p-2">
             <code className="min-w-0 flex-1 truncate text-xs">{shareUrl}</code>
-            {shareUrl && <CopyButton text={shareUrl} label="Sao chép liên kết" />}
+            {shareUrl && <CopyButton text={shareUrl} label={t("chat.copyLink")} />}
           </div>
           <div className="flex justify-between gap-2">
             <button className="btn-ghost text-red-600" onClick={() => void unshare()}>
-              Tắt liên kết chia sẻ
+              {t("chat.disableShare")}
             </button>
             <button className="btn-primary" onClick={() => setShareUrl(null)}>
-              Xong
+              {t("common.done")}
             </button>
           </div>
         </div>

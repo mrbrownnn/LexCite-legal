@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError, errorMessage, toApiError } from "@/lib/api";
 import { readSSEStream, type ChatStreamEvent } from "@/lib/sse";
 import type { Conversation, FinalEvent, Message, Source, Understanding } from "@/lib/types";
+import { useI18n } from "@/lib/i18n/I18nProvider";
 
 export type ChatMessage = {
   key: string;
@@ -68,6 +69,11 @@ export function useChat(routeId: string | null, cb: Callbacks) {
   const [rateLimitUntil, setRateLimitUntil] = useState<number | null>(null);
   const [notice, setNotice] = useState<ChatNotice | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const { t, locale } = useI18n();
+  const i18nRef = useRef({ t, locale });
+  useEffect(() => {
+    i18nRef.current = { t, locale };
+  });
   const convIdRef = useRef<string | null>(routeId);
   // id của hội thoại mà dữ liệu đang hiển thị thuộc về (đã tải hoặc vừa tạo)
   const loadedIdRef = useRef<string | null | undefined>(undefined);
@@ -113,7 +119,7 @@ export function useChat(routeId: string | null, cb: Callbacks) {
         if (cancelled) return;
         setLoadError(
           e instanceof ApiError && e.status === 404
-            ? "Không tìm thấy cuộc trò chuyện này. Có thể nó đã bị xóa hoặc đã quá thời hạn lưu lịch sử của gói."
+            ? i18nRef.current.t("chat.notFound")
             : errorMessage(e),
         );
       })
@@ -204,7 +210,8 @@ export function useChat(routeId: string | null, cb: Callbacks) {
       messagesRef.current = next;
       setMessages(next);
 
-      const body: Record<string, unknown> = { content: opts.regenerate ? "" : content };
+      // lang: AI trả lời theo ngôn ngữ giao diện hiện tại
+      const body: Record<string, unknown> = { content: opts.regenerate ? "" : content, lang: i18nRef.current.locale };
       if (opts.asOfDate) body.as_of_date = opts.asOfDate;
       if (opts.editMessageId) body.edit_message_id = opts.editMessageId;
       if (opts.regenerate) body.regenerate = true;
@@ -286,7 +293,7 @@ export function useChat(routeId: string | null, cb: Callbacks) {
                 ...m,
                 streaming: false,
                 phase: undefined,
-                error: ev.data.message || "Có lỗi khi tạo câu trả lời, bạn thử lại nhé.",
+                error: ev.data.message || i18nRef.current.t("chat.answerError"),
               }));
               break;
             default:
@@ -294,7 +301,7 @@ export function useChat(routeId: string | null, cb: Callbacks) {
           }
         };
         try {
-          if (!res.body) throw new Error("Không nhận được dữ liệu trả lời.");
+          if (!res.body) throw new Error(i18nRef.current.t("chat.noData"));
           await readSSEStream(res.body, handle, ctrl.signal);
           patch(asstKey, (m) =>
             m.streaming
@@ -302,7 +309,7 @@ export function useChat(routeId: string | null, cb: Callbacks) {
                   ...m,
                   streaming: false,
                   phase: undefined,
-                  error: m.payload ? null : "Kết nối bị gián đoạn trước khi câu trả lời hoàn tất.",
+                  error: m.payload ? null : i18nRef.current.t("chat.interrupted"),
                 }
               : m,
           );
