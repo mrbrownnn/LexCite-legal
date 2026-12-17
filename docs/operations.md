@@ -247,3 +247,56 @@ Gửi qua Resend (hoặc dịch vụ tương đương) bằng tên miền riêng
 - `EMAIL_FROM` phải thuộc tên miền đã xác minh. Dùng tên miền phụ cho email giao dịch để tách uy tín với email marketing.
 - Kiểm tra bằng mail-tester.com và header `Authentication-Results` (spf=pass, dkim=pass, dmarc=pass).
 - Staging dùng tên miền phụ khác hoặc chế độ `console` để không gửi nhầm cho người dùng thật.
+
+## 12. Giới hạn tốc độ, dùng thử, ghi trễ và cache
+
+**IP client.** API chỉ đọc `X-Forwarded-For` khi kết nối đến từ `TRUSTED_PROXIES` (mặc định loopback + mạng nội bộ:
+reverse proxy và web Next.js trong mạng docker), đọc từ phải sang trái và bỏ qua các hop tin cậy. Uvicorn **không** bật
+`--proxy-headers` (tin mọi nguồn sẽ cho phép giả IP). Thêm CIDR của load balancer nếu nó nằm ngoài mạng nội bộ.
+IPv6 tính theo dải /64.
+
+**Giới hạn theo IP** (token bucket Redis, `rl:ip:<nhóm>:<ip>`; nhân với `IP_RATE_LIMIT_SCALE`, production = 1):
+
+| Nhóm | Endpoint | Mặc định | Biến |
+|---|---|---|---|
+| auth | login, refresh, logout, verify-email, resend, forgot/reset, challenge, Google start/callback | 20/phút | `RL_AUTH_PER_MIN` |
+| register | POST /auth/register | 10/giờ (+ 30/giờ mỗi tên miền email, trừ Gmail/Outlook/...) | `RL_REGISTER_PER_HOUR`, `RL_REGISTER_DOMAIN_PER_HOUR`, `REGISTER_DOMAIN_EXEMPT` |
+| public | GET /plans, /share/*, /corpus/*, /.well-known/* | 120/phút | `RL_PUBLIC_PER_MIN` |
+| sales | /sales/* | 5/phút (+ `SALES_LEADS_PER_HOUR`) | `RL_SALES_PER_MIN` |
+| guest | /guest/* | 30/phút | `RL_GUEST_PER_MIN` |
+| anon | request không token còn lại | 60/phút | `RL_ANON_PER_MIN` |
+| authed | request có token (trần thô) | 600/phút | `RL_AUTHED_IP_PER_MIN` |
+| SSE | luồng trả lời đồng thời mỗi IP | 4 | `SSE_MAX_CONCURRENT_PER_IP` |
+
+Hỏi đáp của người dùng đăng nhập vẫn theo bucket người dùng/tổ chức/API key của gói (`rate_per_minute`); câu trả lời
+dùng model dự phòng trừ thêm `FALLBACK_COST_WEIGHT - 1` lượt (mặc định 5 lượt/câu). Đăng nhập sai vẫn khóa theo
+tài khoản/IP như trước.
+
+**Redis lỗi:** giới hạn tốc độ không chặn cả trang mà chuyển sang bucket trong tiến trình (giới hạn theo từng replica),
+log cảnh báo tối đa 30 giây/lần và tăng `counters.ratelimit_redis_fallback` trong `/readyz`. Cảnh báo khi bộ đếm này tăng.
+
+**Chống bot khi đăng ký:** thử thách ký HMAC (`GET /auth/challenge`, dùng một lần, tuổi từ
+`REGISTER_CHALLENGE_MIN_SECONDS` tới `REGISTER_CHALLENGE_MAX_SECONDS`) + trường bẫy `website`. Không dùng captcha ngoài.
+Bí mật ký: `APP_SECRET` hoặc dẫn xuất từ khóa JWT (xoay khóa JWT: token cũ vẫn xác minh được tới khi gỡ khóa cũ).
+
+**Dùng thử và tài khoản chưa xác minh — không ghi Postgres:**
+- Khách: `POST /guest/session` cấp token ký HMAC; `GUEST_QUESTIONS_PER_DAY` (mặc định 3) câu/ngày theo cả IP và token.
+- Khách và tài khoản chưa xác minh: hội thoại/tin nhắn/usage ở Redis `eph:<g|u>:<id>:*`, TTL `EPHEMERAL_TTL_SECONDS`
+  (24 giờ), tối đa `EPHEMERAL_MAX_CONVERSATIONS` hội thoại × `EPHEMERAL_MAX_MESSAGES` tin nhắn × `EPHEMERAL_MAX_BYTES`.
+- Xác minh email / khách đăng ký-đăng nhập kèm token: chuyển vào Postgres trong một transaction (ON CONFLICT DO NOTHING,
+  giữ id), xóa khóa Redis sau khi commit; lỡ hỏng giữa chừng thì request kế tiếp chuyển lại.
+- Redis mất dữ liệu = mất hội thoại tạm (đã báo người dùng: lưu 24 giờ). Tắt: `UNVERIFIED_EPHEMERAL=false`, `GUEST_ENABLED=false`.
+
+**Ghi trễ (write-behind):** `usage_events`, nhật ký đăng nhập và `api_keys.last_used_at` đi qua Redis stream
+`WRITE_BEHIND_STREAM` (consumer group `writers`), mỗi replica một worker gom lô tối đa `WRITE_BEHIND_BATCH` thông điệp /
+`WRITE_BEHIND_INTERVAL_MS`. Ít nhất một lần + khóa `idem_key` (migration 006) nên không trùng. Worker chết: thông điệp
+pending được replica khác nhận lại sau `WRITE_BEHIND_RECLAIM_MS`. Thông điệp hỏng -> `<stream>:dead` (xem bằng
+`XRANGE wb:events:dead - +`). Redis lỗi khi ghi -> INSERT thẳng. Hạn mức ngày đọc bộ đếm Redis nên không phụ thuộc độ trễ
+này; nếu Redis mất dữ liệu, bộ đếm dựng lại từ `usage_events` (thiếu tối đa phần chưa flush, vài giây).
+Theo dõi: `XLEN wb:events` (nên gần 0), `XPENDING wb:events writers`, `counters.writebehind_dead`.
+
+**Cache đọc công khai:** LRU trong tiến trình (`CACHE_LOCAL_MAX` mục) + Redis `cache:<ns>:<key>` (`CACHE_TTL_SECONDS`)
+cho bảng gói, trang chia sẻ, metadata corpus. Huỷ chủ động: đổi tên/tắt chia sẻ/xóa/có tin nhắn mới (share), đổi bảng
+gói (`EntitlementService.invalidate()`), nạp lại corpus; phát `cache:invalidate` để mọi replica xóa bản trong tiến trình.
+Xóa tay: `redis-cli --scan --pattern 'cache:*' | xargs redis-cli del`.
+

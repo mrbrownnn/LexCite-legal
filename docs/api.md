@@ -15,6 +15,13 @@ Frontend gọi qua rewrite của Next.js (`/api/*` -> API) nên cùng origin; co
   `invalid_token` (400, link xác minh/đặt lại/lời mời sai hoặc hết hạn), `payload_too_large` (413), `internal_error` (500).
 - Mọi phản hồi của endpoint có giới hạn tốc độ có header `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset`.
 - Mọi phản hồi có header `X-Trace-Id` (OpenTelemetry trace id, 32 hex). Gửi kèm khi báo lỗi để tra log / trace / `rag_traces`.
+- Giới hạn theo IP (trước khi chạm DB) cho mọi request, chia nhóm: `auth`, `register`, `public` (GET /plans, /share/*,
+  /corpus/*), `sales`, `guest`, `anon` (không token), `authed` (trần thô khi có token). Vượt -> 429 `rate_limited`
+  + `Retry-After`. Mỗi IP tối đa `SSE_MAX_CONCURRENT_PER_IP` luồng trả lời (SSE) cùng lúc. IPv6 tính theo dải /64.
+  Mặc định xem `docs/operations.md` mục 12.
+- Mã lỗi thêm: `challenge_failed` (400, đăng ký thiếu/sai thử thách), `email_unverified` (403, tài khoản chưa xác minh
+  dùng chia sẻ/góp ý/xuất file; kèm `feature`), `conversation_limit` / `conversation_full` (409, giới hạn hội thoại
+  tạm), `guest_token_invalid` / `guest_claimed` (401), `guest_unavailable` (503).
 - Thời gian ISO 8601 UTC. Id là UUID.
 
 ### Ngôn ngữ (vi | en)
@@ -74,11 +81,12 @@ type Message = { id: string; role: "user" | "assistant"; content: string; payloa
 
 | Method | Path | Body | Trả về |
 |---|---|---|---|
-| POST | /auth/register | `{email, password, name, locale?}` | 201 `AuthResponse` + cookie. Gửi email xác minh (theo `locale`, mặc định ngôn ngữ của yêu cầu). Mật khẩu >= 8 ký tự. |
-| POST | /auth/login | `{email, password, totp_code?}` | `AuthResponse` + cookie; 401 `invalid_credentials` / `totp_required` / `invalid_totp`; 429 khi sai quá nhiều |
+| GET | /auth/challenge | – | `{challenge, min_seconds}`: thử thách ký HMAC, dùng một lần, gửi kèm khi đăng ký (không lưu DB) |
+| POST | /auth/register | `{email, password, name, locale?, challenge, website?, guest_token?}` | 201 `AuthResponse` + cookie. Gửi email xác minh (theo `locale`, mặc định ngôn ngữ của yêu cầu). Mật khẩu >= 8 ký tự. 400 `challenge_failed` nếu thiếu/sai/dùng lại thử thách, gửi sớm hơn `min_seconds`, hoặc trường bẫy `website` có dữ liệu. 429 khi vượt giới hạn theo IP / theo tên miền email. `guest_token`: giữ lại hội thoại dùng thử |
+| POST | /auth/login | `{email, password, totp_code?, guest_token?}` | `AuthResponse` + cookie; 401 `invalid_credentials` / `totp_required` / `invalid_totp`; 429 khi sai quá nhiều |
 | POST | /auth/refresh | (cookie) | `AuthResponse` + cookie mới; 401 nếu không hợp lệ. Token cũ dùng lại trong 30 giây sau khi xoay (nhiều tab refresh cùng lúc, `REFRESH_REUSE_GRACE_SECONDS`) vẫn được cấp token mới trong cùng phiên; dùng lại sau đó -> thu hồi cả phiên |
 | POST | /auth/logout | – | 204, thu hồi phiên hiện tại, xóa cookie |
-| POST | /auth/verify-email | `{token}` | 204 |
+| POST | /auth/verify-email | `{token}` | 204. Chuyển hội thoại tạm (Redis) của tài khoản vào Postgres, giữ nguyên id |
 | POST | /auth/resend-verification | – (auth) | 204 |
 | POST | /auth/forgot-password | `{email}` | 202 (luôn 202, không lộ email có tồn tại hay không) |
 | POST | /auth/reset-password | `{token, new_password}` | 204, thu hồi mọi phiên |
@@ -118,6 +126,11 @@ type Message = { id: string; role: "user" | "assistant"; content: string; payloa
 | DELETE | /conversations/{id}/share | 204, tắt link chia sẻ |
 | GET | /share/{token} | công khai, không cần đăng nhập: `{title, messages: Message[]}` |
 
+**Tài khoản chưa xác minh email** (`UNVERIFIED_EPHEMERAL`): cùng các endpoint trên, nhưng hội thoại, tin nhắn và
+usage chỉ lưu Redis 24 giờ (`GET /conversations/{id}` có thêm `ephemeral: true`; tối đa `EPHEMERAL_MAX_CONVERSATIONS`
+hội thoại, `EPHEMERAL_MAX_MESSAGES` tin nhắn). Chia sẻ, góp ý, xuất file -> 403 `email_unverified`. Khi xác minh email
+(hoặc request đầu tiên sau đó) dữ liệu được chuyển vào Postgres trong một transaction (idempotent), giữ nguyên id.
+
 `edit_message_id`: sửa một câu hỏi cũ -> các tin nhắn từ đó trở đi bị đánh dấu thay thế, câu hỏi mới được trả lời lại.
 `regenerate: true`: tạo lại câu trả lời cho câu hỏi cuối (content bỏ trống).
 
@@ -134,6 +147,20 @@ type Message = { id: string; role: "user" | "assistant"; content: string; payloa
 7. `error` `{error, message, trace_id}` — nếu có lỗi giữa chừng
 
 Lỗi trước khi stream (429/403/401) trả JSON thường với status tương ứng.
+
+## Dùng thử không cần đăng ký
+
+Header `X-Guest-Token: <guest_token>` (token ký HMAC, sống `GUEST_TOKEN_TTL_SECONDS`, không có dòng DB). Hội thoại,
+tin nhắn và lượt hỏi chỉ ở Redis (24 giờ). Khách không có góp ý, xuất file, chia sẻ, tài liệu riêng, model dự phòng.
+
+| Method | Path | Ghi chú |
+|---|---|---|
+| POST | /guest/session | 201 `{guest_token, expires_at, questions_per_day, remaining}` |
+| GET | /guest/usage | `{questions_per_day, used, remaining}` — tính theo cả IP và token (tạo token mới không làm mới lượt) |
+| GET/POST | /guest/conversations | như `/conversations` |
+| GET/PATCH | /guest/conversations/{id} | như `/conversations/{id}` |
+| POST | /guest/conversations/{id}/messages | SSE như trên. 429 `quota_exceeded` (kèm `signup: true`) khi hết `GUEST_QUESTIONS_PER_DAY` câu/ngày; 503 `guest_unavailable` khi chi phí LLM hôm nay vượt trần |
+| POST | /guest/claim | (auth) `{guest_token}` -> `{conversation_ids}`: gắn hội thoại dùng thử vào tài khoản (đã xác minh -> Postgres; chưa -> Redis của tài khoản). Token khách sau đó bị từ chối (401 `guest_claimed`) |
 
 ## Tài liệu riêng, theo dõi văn bản
 
@@ -215,6 +242,9 @@ còn lại `RAG_TRACE_SAMPLE_RATE` (10%); tỷ lệ tính có trọng số `samp
 
 ## Vận hành
 
-`GET /healthz` (sống), `GET /readyz` (DB + Redis + corpus đã nạp).
+`GET /healthz` (sống), `GET /readyz` (DB + Redis + corpus đã nạp; `counters`: bộ đếm trong tiến trình như
+`ratelimit_redis_fallback`, `writebehind_flushed`, `writebehind_dead`, `cache_hit_local`, `cache_miss`).
 `GET /metrics` (Prometheus, ngoài `/api/v1`): cần `Authorization: Bearer $METRICS_TOKEN`; không đặt token thì chỉ mở cho
-địa chỉ nội bộ (không qua proxy). Ngoài quyền -> 404. Danh sách metric: `docs/operations.md` mục 6.
+địa chỉ nội bộ (không qua proxy). Ngoài quyền -> 404. Danh sách metric: `docs/operations.md` mục 6 (thêm
+`api_events_total{name}` cho các bộ đếm trên).
+`GET /corpus/meta` (công khai, có cache): `{documents, provisions, fields, documents_list}`.
