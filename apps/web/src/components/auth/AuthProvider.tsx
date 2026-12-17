@@ -6,6 +6,7 @@ import { api, ApiError, NetworkError } from "@/lib/api";
 import type { AuthResponse, MeResponse, User } from "@/lib/types";
 import { useI18n } from "@/lib/i18n/I18nProvider";
 import { isLocale } from "@/lib/i18n/core";
+import { clearGuest, guestToken } from "@/lib/guest";
 
 export type AuthStatus = "loading" | "authenticated" | "anonymous" | "offline";
 
@@ -68,6 +69,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setUser(auth.user);
         setStatus("authenticated");
         schedule(auth.expires_in);
+        // Đăng nhập bằng Google từ phiên dùng thử: giữ lại hội thoại dùng thử (đăng ký/đăng nhập bằng mật khẩu
+        // đã gửi kèm token trong body và xóa token trước khi tới đây).
+        const gt = guestToken();
+        if (gt) {
+          clearGuest();
+          void api.post("/guest/claim", { guest_token: gt }).catch(() => undefined);
+        }
       } else {
         if (timer.current) clearTimeout(timer.current);
         setUser(null);

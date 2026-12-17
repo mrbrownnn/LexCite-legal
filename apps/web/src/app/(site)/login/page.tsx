@@ -9,6 +9,7 @@ import { useAuth } from "@/components/auth/AuthProvider";
 import { AuthCard, Divider, GoogleButton } from "@/components/auth/AuthCard";
 import { Alert } from "@/components/ui/Alert";
 import { safeNext } from "@/lib/nav";
+import { clearGuest, guestClaimField, guestNext } from "@/lib/guest";
 import { useT } from "@/lib/i18n/I18nProvider";
 
 function LoginForm() {
@@ -33,11 +34,13 @@ function LoginForm() {
     setBusy(true);
     setError(null);
     try {
-      const body: Record<string, string> = { email: email.trim(), password };
+      const body: Record<string, string> = { email: email.trim(), password, ...guestClaimField() };
       if (needTotp) body.totp_code = totp.trim();
+      const dest = guestNext(next);
       const auth = await api.post<AuthResponse>("/auth/login", body, { auth: false });
+      clearGuest();
       signIn(auth);
-      router.replace(next);
+      router.replace(dest);
     } catch (err) {
       if (err instanceof ApiError && err.code === "totp_required") {
         setNeedTotp(true);
@@ -127,6 +130,10 @@ function LoginForm() {
         {t("login.noAccount")}{" "}
         <Link href={`/register${next !== "/chat" ? `?next=${encodeURIComponent(next)}` : ""}`} className="link font-medium">
           {t("login.registerFree")}
+        </Link>
+        {" · "}
+        <Link href="/try" className="link font-medium">
+          {t("guest.tryCta")}
         </Link>
       </p>
     </AuthCard>

@@ -11,6 +11,19 @@ import { Alert } from "@/components/ui/Alert";
 import { safeNext } from "@/lib/nav";
 import { useI18n } from "@/lib/i18n/I18nProvider";
 import { rich } from "@/lib/i18n/rich";
+import { clearGuest, guestClaimField, guestNext } from "@/lib/guest";
+
+type Challenge = { challenge: string; min_seconds: number; at: number };
+
+/** Thử thách chống bot (ký bởi máy chủ, dùng một lần): lấy khi mở form, gửi kèm khi đăng ký. */
+async function fetchChallenge(): Promise<Challenge | null> {
+  try {
+    const c = await api.get<{ challenge: string; min_seconds: number }>("/auth/challenge", { auth: false });
+    return { ...c, at: Date.now() };
+  } catch {
+    return null;
+  }
+}
 
 function RegisterForm() {
   const router = useRouter();
@@ -24,10 +37,22 @@ function RegisterForm() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const { t, locale } = useI18n();
+  const [website, setWebsite] = useState(""); // trường bẫy: người dùng thật không thấy
+  const [challenge, setChallenge] = useState<Challenge | null>(null);
 
   useEffect(() => {
     if (status === "authenticated" && !busy) router.replace(next);
   }, [status, next, router, busy]);
+
+  useEffect(() => {
+    let alive = true;
+    void fetchChallenge().then((c) => {
+      if (alive) setChallenge(c);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -38,16 +63,32 @@ function RegisterForm() {
     setBusy(true);
     setError(null);
     try {
+      const ch = challenge ?? (await fetchChallenge());
+      if (ch) {
+        const wait = ch.min_seconds * 1000 - (Date.now() - ch.at);
+        if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+      }
+      const dest = guestNext(next);
       const auth = await api.post<AuthResponse>(
         "/auth/register",
-        { name: name.trim(), email: email.trim(), password, locale },
+        {
+          name: name.trim(),
+          email: email.trim(),
+          password,
+          locale,
+          website,
+          challenge: ch?.challenge,
+          ...guestClaimField(),
+        },
         { auth: false },
       );
+      clearGuest();
       signIn(auth);
-      router.replace(next);
+      router.replace(dest);
     } catch (err) {
       setError(errorMessage(err));
       setBusy(false);
+      setChallenge(await fetchChallenge()); // thử thách chỉ dùng một lần
     }
   }
 
@@ -57,6 +98,10 @@ function RegisterForm() {
       <Divider />
       <form onSubmit={submit} className="space-y-4">
         {error && <Alert tone="error">{error}</Alert>}
+        <div aria-hidden="true" className="absolute -left-[9999px] h-0 w-0 overflow-hidden">
+          <label htmlFor="website">Website</label>
+          <input id="website" name="website" tabIndex={-1} autoComplete="off" value={website} onChange={(e) => setWebsite(e.target.value)} />
+        </div>
         <div>
           <label htmlFor="name" className="label">
             {t("register.name")}
