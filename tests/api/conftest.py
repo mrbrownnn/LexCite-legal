@@ -88,7 +88,8 @@ def settings(database_url, keys_dir):
                     JWT_KEYS_DIR=str(keys_dir), LLM_PROVIDER="offline", BILLING_PROVIDER="mock",
                     STRIPE_WEBHOOK_SECRET="whsec_test_secret", EMAIL_PROVIDER="console",
                     CORPUS_PATH=str(ROOT / "data" / "corpus.json"), CORS_ORIGINS="http://localhost:3000",
-                    WEB_URL="http://web.test", API_URL="http://test", ADMIN_REQUIRE_2FA=True)
+                    WEB_URL="http://web.test", API_URL="http://test", ADMIN_REQUIRE_2FA=True,
+                    SALES_EMAIL="sales@web.test", SALES_LEADS_PER_HOUR=3)
 
 
 @pytest.fixture
@@ -98,10 +99,11 @@ async def app(settings):
     from apps.api.main import create_app
 
     # Không flushdb: Redis test có thể dùng chung với một lượt pytest khác chạy song song. Mọi test dùng người
-    # dùng/tổ chức riêng (khóa riêng); chỉ xóa bộ đếm đăng nhập sai theo IP (chung cho 127.0.0.1).
+    # dùng/tổ chức riêng (khóa riêng); chỉ xóa bộ đếm theo IP (chung cho 127.0.0.1): đăng nhập sai, form liên hệ.
     r = aioredis.from_url(REDIS_URL)
-    async for key in r.scan_iter("loginfail:ip:*"):
-        await r.delete(key)
+    for pattern in ("loginfail:ip:*", "leadrl:*"):
+        async for key in r.scan_iter(pattern):
+            await r.delete(key)
     await r.aclose()
     application = create_app(settings)
     async with application.router.lifespan_context(application):
