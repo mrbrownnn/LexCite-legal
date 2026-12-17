@@ -2,6 +2,9 @@
 
 Khi LLM lỗi (hoặc chạy offline) dùng heuristic: vẫn bắt được tham chiếu "Điều N ..." và mốc thời gian
 "năm 2020", "trước năm 2021", "ngày 15/3/2020" để tra cứu đúng văn bản có hiệu lực tại thời điểm đó.
+
+Câu hỏi tiếng Anh: LLM trả truy vấn tiếng Việt; heuristic dùng bảng thuật ngữ EN_VI (translate_query) để có
+truy vấn tiếng Việt cho BM25/rerank, và bắt "Article 35 of the Labour Code", "in 2020", "before 2021".
 """
 from __future__ import annotations
 
@@ -10,13 +13,18 @@ import re
 from datetime import date
 
 from core.conversation.memory import ConversationState, parse_as_of
-from core.generation.prompts import SYSTEM_UNDERSTAND
+from core.generation.prompts import LANG_NAMES, SYSTEM_UNDERSTAND
+from core.i18n_messages import norm_lang
 from core.llm import LLM, QueryUnderstanding, UsageRecord
+from core.retrieval.lookup import RE_DIRECT_EN
+from core.retrieval.synonyms import english_content_words, translate_query
+from core.text.lang import detect_lang
 
 log = logging.getLogger(__name__)
 
 RE_GREETING = re.compile(
-    r"^\s*(xin chào|chào|hello|hi|cảm ơn|cám ơn|thanks?)\b[\s!.,]*\w{0,10}[\s!.]*$", re.IGNORECASE
+    r"^\s*(xin chào|chào|hello|hi|hey|good (?:morning|afternoon|evening)|thank you|cảm ơn|cám ơn|thanks?)\b"
+    r"[\s!.,]*\w{0,10}[\s!.]*$", re.IGNORECASE
 )
 
 _DOC_KIND = r"(?:Bộ luật|Luật|Nghị định|Thông tư(?: liên tịch)?|Nghị quyết|Quyết định|Pháp lệnh|Hiến pháp)"
@@ -36,11 +44,17 @@ RE_BEFORE_YEAR = re.compile(r"\btrước\s+(?:năm\s+)?(\d{4})\b", re.IGNORECASE
 RE_YEAR = re.compile(r"\b(?:vào\s+|trong\s+|hồi\s+|từ\s+|đầu\s+|cuối\s+|giữa\s+)?năm\s+(\d{4})\b", re.IGNORECASE)
 # "Bộ luật Lao động năm 2019" là tên văn bản, không phải mốc thời gian.
 RE_DOC_NAME_TAIL = re.compile(_DOC_KIND + r"[^,.;:?!]{0,40}$", re.IGNORECASE)
+# Tiếng Anh: "before 2021", "in 2020", "during 2019", "as of 2018" ("Labour Code 2019" là tên văn bản).
+RE_EN_BEFORE_YEAR = re.compile(r"\bbefore\s+(?:the\s+year\s+)?(\d{4})\b", re.IGNORECASE)
+RE_EN_YEAR = re.compile(r"\b(?:in|during|as of|back in)\s+(?:the\s+year\s+)?(\d{4})\b", re.IGNORECASE)
+RE_EN_DOC_NAME_TAIL = re.compile(r"\b(?:code|law|decree|circular|resolution)\b[^,.;:?!]{0,20}$", re.IGNORECASE)
 
 
-def build_understand_input(state: ConversationState, question: str, fields: list[str], today: date) -> str:
+def build_understand_input(state: ConversationState, question: str, fields: list[str], today: date,
+                           lang: str = "vi") -> str:
     parts = [
         f"Hôm nay: {today.isoformat()}",
+        f"Ngôn ngữ trả lời: {LANG_NAMES[norm_lang(lang)]}",
         f"Các lĩnh vực có dữ liệu: {', '.join(fields) or 'chưa rõ'}",
     ]
     if state.user_facts:
@@ -65,6 +79,7 @@ def detect_article_refs(question: str) -> list[str]:
                     break
                 ref, pos = ref + " " + w.group(1), w.end()
         refs.append(ref.strip())
+    refs += [m.group(0).strip() for m in RE_DIRECT_EN.finditer(question)]
     return list(dict.fromkeys(refs))
 
 
@@ -86,16 +101,37 @@ def detect_as_of(question: str, today: date | None = None) -> str:
         year = int(m.group(1))
         if 1945 < year < today.year:
             return date(year, 12, 31).isoformat()
+    m = RE_EN_BEFORE_YEAR.search(question)
+    if m and 1945 < int(m.group(1)) <= today.year:
+        return date(int(m.group(1)) - 1, 12, 31).isoformat()
+    for m in RE_EN_YEAR.finditer(question):
+        if RE_EN_DOC_NAME_TAIL.search(question[: m.start()]):
+            continue
+        year = int(m.group(1))
+        if 1945 < year < today.year:
+            return date(year, 12, 31).isoformat()
     return ""
 
 
 def heuristic_understanding(question: str, today: date | None = None) -> QueryUnderstanding:
-    """Phương án khi không có LLM: không viết lại, chỉ phân loại thô và bắt tham chiếu/mốc thời gian."""
+    """Phương án khi không có LLM: không viết lại, chỉ phân loại thô và bắt tham chiếu/mốc thời gian.
+
+    Câu hỏi tiếng Anh: câu hỏi độc lập là chuỗi thuật ngữ tiếng Việt (translate_query) để reranker và cache
+    làm việc trên tiếng Việt; câu gốc vẫn nằm trong search_queries.
+    """
+    lang = detect_lang(question)
     intent = "greeting" if RE_GREETING.match(question) else "legal"
     if intent == "greeting":
-        return QueryUnderstanding(standalone_question=question, intent=intent, search_queries=[question])
+        return QueryUnderstanding(standalone_question=question, intent=intent, search_queries=[question],
+                                  detected_lang=lang)
+    standalone, queries = question, [question]
+    if lang == "en" and (vi := translate_query(question)):
+        # Thuật ngữ tiếng Việt + từ nội dung tiếng Anh: reranker thấy cả phần câu hỏi chưa dịch được (để từ chối
+        # đúng khi kho văn bản không nói tới), còn BM25 tìm bằng truy vấn tiếng Việt.
+        standalone = " ".join([vi, *english_content_words(question)])
+        queries = [vi, question]
     return QueryUnderstanding(
-        standalone_question=question, intent=intent, search_queries=[question],
+        standalone_question=standalone, intent=intent, search_queries=queries, detected_lang=lang,
         article_refs=detect_article_refs(question),
         doc_refs=list(dict.fromkeys(RE_DOC_NUMBER.findall(question))),
         as_of_date=detect_as_of(question, today),
@@ -103,16 +139,21 @@ def heuristic_understanding(question: str, today: date | None = None) -> QueryUn
 
 
 async def understand(
-    llm: LLM, state: ConversationState, question: str, fields: list[str], today: date
+    llm: LLM, state: ConversationState, question: str, fields: list[str], today: date, lang: str = "vi"
 ) -> tuple[QueryUnderstanding, UsageRecord | None]:
     if RE_GREETING.match(question):
         return heuristic_understanding(question, today), None
     try:
-        u, rec = await llm.understand(SYSTEM_UNDERSTAND, build_understand_input(state, question, fields, today))
+        u, rec = await llm.understand(SYSTEM_UNDERSTAND, build_understand_input(state, question, fields, today, lang))
     except Exception as exc:  # noqa: BLE001 - lỗi LLM (kể cả LLMRefused/LLMUnavailable) không làm hỏng luồng
         log.warning("understand failed, using heuristic: %s", exc)
         return heuristic_understanding(question, today), getattr(exc, "usage", None)
     # Ngày do model trả về có thể sai định dạng: chuẩn hóa hoặc bỏ qua.
     parsed = parse_as_of(u.as_of_date)
     u.as_of_date = parsed.isoformat() if parsed else ""
+    # Câu hỏi tiếng Anh: bảo đảm luôn có một truy vấn tiếng Việt cho BM25 kể cả khi model quên dịch.
+    if detect_lang(question) == "en":
+        u.detected_lang = "en"
+        if (vi := translate_query(question)) and vi not in u.search_queries:
+            u.search_queries = [*u.search_queries, vi]
     return u, rec

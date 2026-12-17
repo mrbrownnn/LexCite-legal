@@ -44,6 +44,7 @@ class ConversationState:
     active_provisions: list[str] = field(default_factory=list)  # điều khoản trích ở lượt trước
     user_facts: list[str] = field(default_factory=list)          # "hợp đồng xác định thời hạn 12 tháng"
     as_of_date: str = ""                                          # YYYY-MM-DD, rỗng = hôm nay
+    lang: str = "vi"                                              # ngôn ngữ trả lời: vi | en
     pending_summary: list[Turn] = field(default_factory=list)
 
     def as_of(self) -> date:

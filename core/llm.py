@@ -56,7 +56,8 @@ class UsageRecord:
 
 
 class QueryUnderstanding(BaseModel):
-    standalone_question: str
+    standalone_question: str            # luôn bằng tiếng Việt (kho văn bản tiếng Việt), kể cả khi hỏi tiếng Anh
+    detected_lang: Literal["vi", "en"] = "vi"   # ngôn ngữ người dùng đã viết câu hỏi
     intent: Literal["legal", "follow_up", "greeting", "out_of_scope"]
     doc_refs: list[str] = Field(default_factory=list)
     article_refs: list[str] = Field(default_factory=list)
