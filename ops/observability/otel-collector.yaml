@@ -1,0 +1,39 @@
+# OpenTelemetry Collector: nhận span OTLP từ API (OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4318),
+# lọc thuộc tính nội dung (phòng khi TRACE_CONTENT bị bật nhầm ở môi trường thật) rồi chuyển sang Jaeger.
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+      grpc:
+        endpoint: 0.0.0.0:4317
+
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 256
+  attributes/strip_content:
+    actions:
+      - key: rag.question.content
+        action: delete
+  batch: {}
+
+exporters:
+  otlp/jaeger:
+    endpoint: jaeger:4317
+    tls:
+      insecure: true
+  debug:
+    verbosity: basic
+
+extensions:
+  health_check:
+    endpoint: 0.0.0.0:13133
+
+service:
+  extensions: [health_check]
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, attributes/strip_content, batch]
+      exporters: [otlp/jaeger, debug]

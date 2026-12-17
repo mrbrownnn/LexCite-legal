@@ -1,0 +1,90 @@
+# Cảnh báo Prometheus cho API và khối AI. Ngưỡng khớp với scripts/alert_check.py (docs/operations.md mục 6).
+groups:
+  - name: legal-api
+    rules:
+      - alert: ApiHighErrorRate
+        expr: |
+          sum(rate(http_requests_total{status=~"5.."}[5m]))
+            / clamp_min(sum(rate(http_requests_total[5m])), 1e-9) > 0.05
+          and sum(rate(http_requests_total[5m])) > 0.05
+        for: 10m
+        labels: {severity: page}
+        annotations:
+          summary: "Tỷ lệ lỗi 5xx > 5% trong 10 phút"
+      - alert: AnswerLatencyP95High
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{
+            route=~"/api/v1/conversations/\\{conv_id\\}/messages|/api/v1/ask"}[10m]))) > 15
+        for: 10m
+        labels: {severity: page}
+        annotations:
+          summary: "p95 thời gian trả lời > 15 s"
+      - alert: RagStageSlow
+        expr: histogram_quantile(0.95, sum by (le, stage) (rate(rag_stage_duration_seconds_bucket[10m]))) > 10
+        for: 15m
+        labels: {severity: warn}
+        annotations:
+          summary: "Bước RAG {{ $labels.stage }} có p95 > 10 s"
+      - alert: RateLimitSurge
+        expr: sum(rate(rate_limit_rejections_total[5m])) > 1
+        for: 10m
+        labels: {severity: warn}
+        annotations:
+          summary: "Nhiều yêu cầu bị chặn bởi giới hạn tốc độ (có thể bị lạm dụng)"
+
+  - name: legal-ai
+    rules:
+      - alert: LlmCostNearDailyCap
+        # Chi phí 24 giờ qua so với LLM_DAILY_COST_CAP_USD (gauge do API phơi ra). Mốc ngày VN: xem alert_check.py.
+        expr: sum(increase(llm_cost_usd_total[24h])) > 0.8 * max(llm_daily_cost_cap_usd)
+        for: 5m
+        labels: {severity: page}
+        annotations:
+          summary: "Chi phí LLM 24h vượt 80% trần ngày"
+      - alert: CitationVerificationFailureSpike
+        expr: |
+          sum(rate(rag_citation_verification_total{outcome=~"partial|regenerated_partial"}[30m]))
+            / clamp_min(sum(rate(rag_citation_verification_total{outcome!="unchecked"}[30m])), 1e-9) > 0.3
+          and sum(rate(rag_citation_verification_total[30m])) > 0.01
+        for: 15m
+        labels: {severity: warn}
+        annotations:
+          summary: "> 30% câu trả lời có câu không được nguồn hỗ trợ"
+      - alert: ModelFallbackSpike
+        expr: |
+          sum(rate(rag_model_fallback_total[30m])) / clamp_min(sum(rate(rag_answers_total[30m])), 1e-9) > 0.2
+          and sum(rate(rag_answers_total[30m])) > 0.01
+        for: 15m
+        labels: {severity: warn}
+        annotations:
+          summary: "> 20% câu trả lời phải sinh lại bằng model dự phòng"
+      - alert: LlmProviderFailover
+        expr: sum(increase(llm_provider_failover_total[10m])) > 0
+        for: 5m
+        labels: {severity: warn}
+        annotations:
+          summary: "Đang chuyển sang nhà cung cấp LLM dự phòng (nhà cung cấp chính sự cố?)"
+      - alert: LlmRefusalOrErrorSpike
+        expr: |
+          sum(rate(rag_answers_total{status=~"refused|llm_unavailable|error"}[15m]))
+            / clamp_min(sum(rate(rag_answers_total[15m])), 1e-9) > 0.1
+          and sum(rate(rag_answers_total[15m])) > 0.01
+        for: 10m
+        labels: {severity: page}
+        annotations:
+          summary: "> 10% câu hỏi bị từ chối / LLM không phục vụ / lỗi"
+      - alert: NoBasisRateHigh
+        expr: |
+          sum(rate(rag_answers_total{status="no_basis"}[1h]))
+            / clamp_min(sum(rate(rag_answers_total[1h])), 1e-9) > 0.4
+          and sum(rate(rag_answers_total[1h])) > 0.005
+        for: 30m
+        labels: {severity: warn}
+        annotations:
+          summary: "> 40% câu hỏi 'chưa tìm thấy căn cứ' — kiểm tra trôi ngưỡng rerank / corpus"
+      - alert: DailyJobStale
+        expr: time() - max(job_last_success_timestamp_seconds{job="jobs_daily"}) > 26 * 3600
+        for: 30m
+        labels: {severity: warn}
+        annotations:
+          summary: "Job hằng ngày (python -m apps.api.jobs daily) chưa chạy thành công > 26 giờ"

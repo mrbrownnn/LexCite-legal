@@ -7,7 +7,7 @@ DEV_DATABASE_URL ?= postgresql://legal:legal@localhost:5433/legal
 DEV_REDIS_URL ?= redis://localhost:6380/0
 
 .PHONY: help dev up down logs ingest ingest-pg eval eval-gate test lint fmt migrate jobs-daily alert-check \
-        backup verify-backup restore models-up install e2e
+        backup verify-backup restore models-up obs-up install e2e
 
 help: ## Liệt kê các lệnh
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
@@ -37,6 +37,9 @@ logs: ## Xem log api + web
 
 models-up: ## Bật TEI bge-m3 + bge-reranker-v2-m3 (profile models) và cho api dùng chúng
 	EMBEDDER=tei RERANKER=tei $(COMPOSE) --profile models up -d --build
+
+obs-up: ## Bật otel-collector + Jaeger + Prometheus + Grafana (profile observability) và cho api xuất span
+	OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4318 $(COMPOSE) --profile observability up -d
 
 ingest: ## Dựng data/corpus.json từ data/manifest.jsonl
 	$(PY) -m core.ingest.cli --manifest data/manifest.jsonl --out data/corpus.json

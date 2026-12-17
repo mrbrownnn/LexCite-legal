@@ -1,6 +1,8 @@
 # Hỏi đáp pháp luật — môi trường chạy bằng Docker Compose.
 #   docker compose up -d                      # postgres, redis, api, web (EMBEDDER=hashing, RERANKER=lexical)
 #   make models-up                            # thêm TEI bge-m3 + bge-reranker-v2-m3 (profile models)
+#   OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4318 docker compose --profile observability up -d
+#                                             # otel-collector + Jaeger + Prometheus + Grafana (cổng 3001)
 # Cổng trên máy: postgres 5433, redis 6380 (tránh đụng bản cài sẵn), api 8000, web 3000.
 name: legalrag
 
@@ -57,6 +59,9 @@ services:
       RERANKER: ${RERANKER:-lexical}
       TEI_EMBED_URL: http://tei-embed:80
       TEI_RERANK_URL: http://tei-rerank:80
+      # Trống = không xuất span. Với profile observability: http://otel-collector:4318
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      OTEL_SERVICE_NAME: legal-api
     depends_on:
       postgres:
         condition: service_healthy
@@ -104,8 +109,59 @@ services:
     volumes:
       - tei-models:/data
 
+  # ---------- profile "observability": trace + metric + dashboard cho khối AI (docs/operations.md mục 6)
+  otel-collector:
+    <<: *restart
+    profiles: ["observability"]
+    image: otel/opentelemetry-collector-contrib:0.131.0
+    command: ["--config=/etc/otelcol/config.yaml"]
+    volumes:
+      - ./ops/observability/otel-collector.yaml:/etc/otelcol/config.yaml:ro
+    depends_on:
+      - jaeger
+
+  jaeger:
+    <<: *restart
+    profiles: ["observability"]
+    image: jaegertracing/all-in-one:1.72.0
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+    ports:
+      - "127.0.0.1:16686:16686"     # giao diện trace, chỉ mở trên máy chủ (ssh tunnel)
+
+  prometheus:
+    <<: *restart
+    profiles: ["observability"]
+    image: prom/prometheus:v3.5.0
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.retention.time=30d"]
+    volumes:
+      - ./ops/observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./ops/observability/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - promdata:/prometheus
+    ports:
+      - "127.0.0.1:9090:9090"
+
+  grafana:
+    <<: *restart
+    profiles: ["observability"]
+    image: grafana/grafana:12.1.0
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+    volumes:
+      - ./ops/observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./ops/observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafanadata:/var/lib/grafana
+    depends_on:
+      - prometheus
+    ports:
+      - "127.0.0.1:3001:3000"
+
 volumes:
   pgdata:
   redisdata:
   jwtkeys:
   tei-models:
+  promdata:
+  grafanadata:
