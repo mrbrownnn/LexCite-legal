@@ -25,11 +25,16 @@ class PlanIn(BaseModel):
 
 
 @router.get("/plans")
-async def list_plans():
-    plans = await entitlements.service().plans()
-    return [{"id": p["id"], "name": p["name"], "price_vnd": p["price_vnd"], "price_usd_cents": p["price_usd_cents"],
-             "entitlements": {k: p["entitlements"].get(k) for k in ENTITLEMENT_KEYS}}
-            for p in plans.values() if p["public"]]
+async def list_plans(request: Request):
+    async def load() -> list[dict]:
+        plans = await entitlements.service().plans()
+        return [{"id": p["id"], "name": p["name"], "price_vnd": p["price_vnd"],
+                 "price_usd_cents": p["price_usd_cents"],
+                 "entitlements": {k: p["entitlements"].get(k) for k in ENTITLEMENT_KEYS}}
+                for p in plans.values() if p["public"]]
+
+    # Đổi bảng gói/quyền lợi: gọi EntitlementService.invalidate() -> huỷ cache "plans" trên mọi replica.
+    return await request.app.state.cache.get_or_load("plans", "public", load)
 
 
 @router.get("/billing/subscription")

@@ -15,15 +15,17 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from apps.api.auth.jwks import build_jwks
 from apps.api.auth.jwt import JWTService, KeyStore
 from apps.api.billing.entitlements import EntitlementService, set_service
+from apps.api.cache import HotCache, TTLCache
 from apps.api.db import Database
 from apps.api.email import make_email_sender
+from apps.api.ephemeral import EphemeralStore, GuestQuota
 from apps.api.errors import ApiError
 from apps.api.i18n import BUNDLE_KEY, LOCALES, VERSION_KEY, catalog, missing_in_db, request_locale, tr
 from apps.api.logging_setup import configure_logging
 from apps.api.metrics import ObservabilityMiddleware, count_error, metrics_endpoint, record_api_error
 from apps.api.middleware.body_limit import BodySizeLimitMiddleware
 from apps.api.middleware.quota import Quota
-from apps.api.middleware.rate_limit import RateLimiter, RateLimitHeaderMiddleware
+from apps.api.middleware.rate_limit import IpRateLimitMiddleware, RateLimiter, RateLimitHeaderMiddleware
 from apps.api.rag import RagService
 from apps.api.routes import (
     account,
@@ -33,7 +35,9 @@ from apps.api.routes import (
     auth,
     billing,
     chat,
+    corpus,
     documents,
+    guest,
     health,
     i18n,
     org,
@@ -44,6 +48,8 @@ from apps.api.routes import (
     watches,
 )
 from apps.api.settings import Settings, get_settings
+from apps.api.signing import Signer
+from apps.api.writebehind import WriteBehind
 from core import telemetry
 
 log = logging.getLogger("api")
@@ -97,17 +103,30 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         set_service(st.entitlements)
         st.ratelimiter = RateLimiter(st.redis)
         st.quota = Quota(st.redis, st.db)
+        st.cache = HotCache(st.redis, settings.CACHE_LOCAL_MAX, settings.CACHE_TTL_SECONDS)
+        st.entitlements.on_plans_changed = lambda: st.cache.invalidate("plans")
+        st.ephemeral = EphemeralStore(st.redis, settings)
+        st.guest_quota = GuestQuota(st.redis, settings)
+        st.writebehind = WriteBehind(st.redis, st.db, stream=settings.WRITE_BEHIND_STREAM,
+                                     batch=settings.WRITE_BEHIND_BATCH, interval_ms=settings.WRITE_BEHIND_INTERVAL_MS,
+                                     reclaim_ms=settings.WRITE_BEHIND_RECLAIM_MS,
+                                     enabled=settings.WRITE_BEHIND_ENABLED)
+        st.writebehind.start()
         st.background = set()
         await _load_translations(st)
         await st.rag.start()
+        st.rag.on_reload = lambda: st.cache.invalidate("corpus")
         reload_task = asyncio.create_task(st.rag.listen_reload(st.redis))
+        cache_task = asyncio.create_task(st.cache.listen())
         log.info("API sẵn sàng (ENV=%s)", settings.ENV)
         try:
             yield
         finally:
             reload_task.cancel()
+            cache_task.cancel()
             if st.background:
                 await asyncio.wait(st.background, timeout=30)
+            await st.writebehind.stop()
             await st.redis.aclose()
             await st.rag.close()
             await st.db.close()
@@ -122,6 +141,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     st.keys = keys
     st.jwt = JWTService(keys, settings.JWT_ISSUER, settings.JWT_AUDIENCE, settings.ACCESS_TOKEN_TTL_SECONDS)
     st.email = make_email_sender(settings)
+    st.signer = Signer.from_settings(settings, keys)
+    st.local_cache = TTLCache(maxsize=10_000, ttl=60)
     st.rag = RagService(settings)
 
     # ---------------------------------------------------------------- lỗi theo hợp đồng
@@ -156,7 +177,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # ---------------------------------------------------------------- routes
     prefix = "/api/v1"
     for r in (auth, account, sessions, chat, documents, watches, billing, org, api_keys, admin, admin_ai, public_api,
-              share, sales, i18n):
+              share, sales, i18n, guest, corpus):
         app.include_router(r.router, prefix=prefix)
     app.include_router(health.router)
     app.add_api_route("/metrics", metrics_endpoint, methods=["GET"], include_in_schema=False)
@@ -167,10 +188,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     # ---------------------------------------------------------------- middleware (thứ tự: ngoài cùng thêm sau cùng)
     app.add_middleware(RateLimitHeaderMiddleware)
+    app.add_middleware(IpRateLimitMiddleware)
     app.add_middleware(BodySizeLimitMiddleware, max_bytes=(settings.MAX_UPLOAD_MB + 1) * 1024 * 1024)
     app.add_middleware(CORSMiddleware, allow_origins=settings.CORS_ORIGINS, allow_credentials=True,
                        allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
-                       allow_headers=["Authorization", "Content-Type"],
+                       allow_headers=["Authorization", "Content-Type", "X-Guest-Token"],
                        expose_headers=["Retry-After", "X-RateLimit-Limit", "X-RateLimit-Remaining",
                                        "X-RateLimit-Reset", "Content-Disposition", "X-Trace-Id"])
 

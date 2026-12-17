@@ -4,10 +4,13 @@
 """
 from __future__ import annotations
 
+import asyncio
 import time
 from datetime import UTC, datetime
 
 from apps.api.billing.plans import ENTITLEMENT_KEYS, effective_plan, load_plans
+
+_pending: set = set()
 
 PLAN_TTL = 60.0     # bảng quyền lợi
 ORG_TTL = 5.0       # gói của từng tổ chức
@@ -19,6 +22,8 @@ class EntitlementService:
         self._plans: dict[str, dict] = {}
         self._plans_at = 0.0
         self._org: dict[str, tuple[float, str]] = {}
+        # Gọi khi bảng gói đổi (invalidate() không tham số): huỷ cache "plans" (apps/api/cache.py) trên mọi replica.
+        self.on_plans_changed = None
 
     async def plans(self) -> dict[str, dict]:
         if not self._plans or time.monotonic() - self._plans_at > PLAN_TTL:
@@ -43,6 +48,13 @@ class EntitlementService:
         if org_id is None:
             self._org.clear()
             self._plans_at = 0.0
+            if self.on_plans_changed is not None:
+                try:
+                    task = asyncio.get_running_loop().create_task(self.on_plans_changed())
+                except RuntimeError:  # không có event loop (script đồng bộ): cache tự hết hạn theo TTL
+                    return
+                _pending.add(task)
+                task.add_done_callback(_pending.discard)
         else:
             self._org.pop(str(org_id), None)
 

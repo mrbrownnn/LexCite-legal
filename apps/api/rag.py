@@ -113,6 +113,7 @@ class RagService:
         self._private: dict[str, _Cached] = {}
         self._locks: dict[str, asyncio.Lock] = {}
         self._pool = None
+        self.on_reload = None  # async callable: huỷ cache đọc phụ thuộc corpus (apps/api/main.py)
 
     async def start(self) -> None:
         """Dựng pipeline lúc khởi động (corpus từ file hoặc Postgres, retriever trong bộ nhớ hoặc Postgres)."""
@@ -163,6 +164,8 @@ class RagService:
             if not changed_docs:
                 p.cache.items = []
             log.info("đã nạp lại corpus: %d văn bản; xóa %d mục cache", len(corpus.docs), n)
+        if self.on_reload is not None:
+            await self.on_reload()
 
     async def listen_reload(self, redis) -> None:
         """Nghe kênh `corpus:reload` (core/ingest/update_job.py); chạy nền suốt vòng đời app."""
