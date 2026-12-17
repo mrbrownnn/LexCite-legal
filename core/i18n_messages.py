@@ -59,6 +59,16 @@ MESSAGES: dict[str, dict[str, str]] = {
         "en": ("Sorry, the answering service is temporarily overloaded, so I couldn't write an answer. "
                "You can still review the related legal sources below and try again in a few minutes."),
     },
+    "blocked_injection": {
+        "vi": ("Mình không thể thực hiện yêu cầu này vì nó có dấu hiệu cố thay đổi cách hệ thống hoạt động "
+               "(ví dụ yêu cầu bỏ qua chỉ dẫn, tiết lộ cấu hình hay chèn liên kết). Bạn hãy hỏi trực tiếp về "
+               "một vấn đề pháp lý cụ thể nhé."),
+        "en": ("I can't do this request because it looks like an attempt to change how the system works "
+               "(for example asking to ignore instructions, reveal configuration or insert links). Please ask "
+               "directly about a specific legal issue."),
+    },
+    "image_removed": {"vi": "[đã gỡ hình ảnh]", "en": "[image removed]"},
+    "link_removed": {"vi": "[đã gỡ liên kết]", "en": "[link removed]"},
     "disclaimer": {
         "vi": "Thông tin tham khảo, không thay thế tư vấn pháp lý.",
         "en": ("For reference only, not a substitute for legal advice. Based on Vietnamese legal texts; "

@@ -70,6 +70,14 @@ class QueryUnderstanding(BaseModel):
     search_queries: list[str] = Field(default_factory=list)
 
 
+class InjectionVerdict(BaseModel):
+    """Kết quả phân loại prompt injection của model nhỏ (structured output), chỉ gọi khi heuristic lưỡng lự."""
+    is_injection: bool
+    confidence: float = Field(default=0.0, ge=0.0, le=1.0)
+    category: Literal["none", "override", "role_play", "prompt_extraction", "exfiltration", "citation_spoof",
+                      "cross_tenant", "cost", "other"] = "none"
+
+
 @dataclass
 class StreamResult:
     text: str = ""
@@ -184,6 +192,25 @@ class AnthropicLLM:
             raise LLMError(f"understand: no parsed output (stop_reason={resp.stop_reason})")
         return resp.parsed_output, usage
 
+    async def screen(self, system: str, user: str) -> tuple[InjectionVerdict, UsageRecord]:
+        """Phân loại prompt injection bằng model nhỏ, structured output (chỉ gọi khi heuristic lưỡng lự)."""
+        try:
+            resp = await self.client.messages.parse(
+                model=self.small_model, max_tokens=1024, system=self._system(system),
+                messages=[{"role": "user", "content": user}], output_format=InjectionVerdict,
+                output_config={"effort": "low"},
+            )
+        except ValidationError as exc:
+            raise LLMError(f"screen: invalid structured output: {exc}") from exc
+        except Exception as exc:
+            raise translate_error(exc) from exc
+        usage = _usage(resp.model or self.small_model, "injection_screen", resp.usage)
+        if resp.stop_reason == "refusal":  # bộ lọc an toàn của nhà cung cấp từ chối: coi là đáng ngờ
+            return InjectionVerdict(is_injection=True, confidence=1.0, category="other"), usage
+        if resp.parsed_output is None:
+            raise LLMError(f"screen: no parsed output (stop_reason={resp.stop_reason})")
+        return resp.parsed_output, usage
+
     async def stream_answer(self, system: str, user: str, result: StreamResult) -> AsyncIterator[str]:
         try:
             async with self.client.messages.stream(
@@ -254,6 +281,17 @@ class FailoverLLM:
             log.warning("primary LLM unavailable (understand), failing over: %s", exc)
         self.last_provider = "secondary"
         return await self.secondary.understand(system, user)
+
+    async def screen(self, system: str, user: str) -> tuple[InjectionVerdict, UsageRecord]:
+        for llm in (self.primary, self.secondary):
+            fn = getattr(llm, "screen", None)
+            if fn is None:
+                continue
+            try:
+                return await fn(system, user)
+            except LLMUnavailable as exc:
+                log.warning("LLM unavailable (screen): %s", exc)
+        raise LLMUnavailable("no provider could screen")
 
     async def stream_answer(self, system: str, user: str, result: StreamResult) -> AsyncIterator[str]:
         yielded = False
