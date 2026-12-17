@@ -62,7 +62,7 @@ jobs:
       - name: Pytest
         run: .venv/bin/pytest -q
       - name: Eval gate
-        run: .venv/bin/python -m eval.run --gate
+        run: .venv/bin/python -m eval.run --gate --security
       - name: Lưu kết quả eval
         if: always()
         uses: actions/upload-artifact@v7
