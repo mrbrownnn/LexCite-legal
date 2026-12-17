@@ -1,18 +1,21 @@
 """Trang quản trị (is_admin + bắt buộc 2FA): thống kê, người dùng, chi phí theo gói, phản hồi xấu -> eval,
-yêu cầu tư vấn Business và đặt gói thủ công cho tổ chức."""
+yêu cầu tư vấn Business, đặt gói thủ công cho tổ chức và sửa bản dịch giao diện."""
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Request, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from apps.api.audit import audit
 from apps.api.billing import entitlements
 from apps.api.billing.subscriptions import set_subscription
 from apps.api.deps import AuthContext, client_ip, require_admin
 from apps.api.errors import not_found, validation
+from apps.api.i18n import LOCALES, load_seed, placeholders
+from apps.api.i18n import invalidate as invalidate_i18n
 
 router = APIRouter(prefix="/admin", tags=["admin"], dependencies=[Depends(require_admin)])
 
@@ -91,7 +94,7 @@ async def to_eval(message_id: UUID, request: Request):
             " AND u.created_at <= m.created_at ORDER BY u.created_at DESC LIMIT 1) AS question "
             "FROM messages m WHERE m.id = $1 AND m.role = 'assistant'", message_id)
         if m is None:
-            raise not_found("Không tìm thấy câu trả lời.")
+            raise not_found("err.answerNotFound")
         exists = await conn.fetchval("SELECT 1 FROM eval_candidates WHERE message_id = $1", message_id)
         if not exists:
             await conn.execute("INSERT INTO eval_candidates (message_id, org_id, question, answer, note) "
@@ -136,12 +139,12 @@ async def set_org_plan(org_id: UUID, body: OrgPlanIn, request: Request):
         if body.expires_at.tzinfo is None:
             body.expires_at = body.expires_at.replace(tzinfo=UTC)
         if body.expires_at <= datetime.now(UTC):
-            raise validation("Ngày hết hạn phải ở tương lai.")
+            raise validation("err.expiryInPast")
     async with request.app.state.db.system_tx() as conn:
         if not await conn.fetchval("SELECT 1 FROM plans WHERE id = $1", body.plan_id):
-            raise validation("Gói không hợp lệ.")
+            raise validation("err.planInvalid")
         if not await conn.fetchval("SELECT 1 FROM orgs WHERE id = $1 AND deleted_at IS NULL", org_id):
-            raise not_found("Không tìm thấy tổ chức.")
+            raise not_found("err.orgNotFound")
         await set_subscription(conn, org_id, plan_id=body.plan_id, status="active", provider="manual",
                                current_period_end=body.expires_at, actor=auth.user_id, reason="admin_manual")
         await audit(conn, "admin_set_plan", org_id=org_id, user_id=auth.user_id, ip=client_ip(request),
@@ -150,3 +153,101 @@ async def set_org_plan(org_id: UUID, body: OrgPlanIn, request: Request):
                                   "FROM subscriptions WHERE org_id = $1", org_id)
     entitlements.service().invalidate(org_id)
     return dict(row) | {"org_id": str(org_id)}
+
+
+# ---------------------------------------------------------------------- bản dịch giao diện
+class I18nEditIn(BaseModel):
+    locale: str
+    key: str = Field(max_length=200)
+    value: str = Field(default="", max_length=5000)
+    reset: bool = False   # true: khôi phục giá trị trong seed
+
+
+def _i18n_item(key: str, rows: dict) -> dict:
+    values = {loc: (rows.get(loc) or {}).get("value") for loc in LOCALES}
+    seed = {loc: (rows.get(loc) or {}).get("seed_value") for loc in LOCALES}
+    source = {loc: (rows.get(loc) or {}).get("source") for loc in LOCALES}
+    missing = [loc for loc in LOCALES if not values[loc]]
+    changed = [loc for loc in LOCALES if source[loc] == "admin" and values[loc] != seed[loc]]
+    ph = {loc: sorted(placeholders(values[loc] or seed[loc] or "")) for loc in LOCALES}
+    return {"key": key, "values": values, "seed": seed, "source": source, "missing": missing, "changed": changed,
+            "untranslated": bool(values["vi"] and values["en"] and values["vi"] == values["en"]
+                                 and any(c.isalpha() for c in values["vi"]) and not seed_untranslated(key)),
+            "placeholders": ph,
+            "updated_at": max((r["updated_at"] for r in rows.values() if r.get("updated_at")), default=None)}
+
+
+def seed_untranslated(key: str) -> bool:
+    """Chuỗi giống nhau ở hai ngôn ngữ ngay trong seed (tên riêng như "Pro", "Email") không coi là chưa dịch."""
+    s = load_seed().get(key)
+    return bool(s) and s["vi"] == s["en"]
+
+
+async def _i18n_rows(conn, key: str | None = None) -> dict[str, dict]:
+    rows = await conn.fetch("SELECT locale, key, value, seed_value, source, updated_at FROM ui_messages "
+                            "WHERE ($1::text IS NULL OR key = $1) ORDER BY key", key)
+    by_key: dict[str, dict] = {}
+    for r in rows:
+        by_key.setdefault(r["key"], {})[r["locale"]] = dict(r)
+    return by_key
+
+
+@router.get("/i18n")
+async def list_translations(request: Request, q: str = Query("", max_length=200),
+                            filter: Literal["all", "missing", "untranslated", "changed"] = "all"):
+    async with request.app.state.db.tx() as conn:
+        by_key = await _i18n_rows(conn)
+    keys = sorted(set(by_key) | set(load_seed()))
+    items = [_i18n_item(k, by_key.get(k, {})) for k in keys]
+    needle = q.strip().lower()
+    if needle:
+        items = [i for i in items if needle in i["key"].lower()
+                 or any(needle in (v or "").lower() for v in i["values"].values())]
+    if filter == "missing":
+        items = [i for i in items if i["missing"]]
+    elif filter == "untranslated":
+        items = [i for i in items if i["untranslated"] or i["missing"]]
+    elif filter == "changed":
+        items = [i for i in items if i["changed"]]
+    counts = {"total": len(keys), "missing": sum(1 for k in keys if _i18n_item(k, by_key.get(k, {}))["missing"])}
+    return {"locales": list(LOCALES), "counts": counts, "items": items}
+
+
+@router.put("/i18n")
+async def edit_translation(body: I18nEditIn, request: Request):
+    auth: AuthContext = request.state.auth
+    st = request.app.state
+    if body.locale not in LOCALES:
+        raise validation("err.localeNotFound")
+    seed = load_seed().get(body.key)
+    if seed is None:
+        raise not_found("err.i18nKeyNotFound")
+    async with st.db.system_tx() as conn:
+        rows = await _i18n_rows(conn, body.key)
+        cur = rows.get(body.key, {})
+        if body.reset:
+            value, source = seed[body.locale], "seed"
+        else:
+            value, source = body.value.strip(), "admin"
+            if not value:
+                raise validation("err.i18nEmpty")
+            # Tập placeholder phải khớp ngôn ngữ còn lại (và seed): thiếu/thừa {tên} làm hỏng chuỗi khi hiển thị.
+            other = next(loc for loc in LOCALES if loc != body.locale)
+            expected = placeholders((cur.get(other) or {}).get("value") or seed[other])
+            got = placeholders(value)
+            if got != expected:
+                raise validation("err.i18nPlaceholders",
+                                 params={"expected": ", ".join(p if p.startswith("<") else "{" + p + "}"
+                                                           for p in sorted(expected)) or "—"},
+                                 expected=sorted(expected), got=sorted(got))
+        old = (cur.get(body.locale) or {}).get("value")
+        await conn.execute(
+            "INSERT INTO ui_messages (locale, key, value, seed_value, source, updated_at, updated_by) "
+            "VALUES ($1, $2, $3, $4, $5, now(), $6) ON CONFLICT (locale, key) DO UPDATE SET value = EXCLUDED.value, "
+            "source = EXCLUDED.source, updated_at = now(), updated_by = EXCLUDED.updated_by",
+            body.locale, body.key, value, seed[body.locale], source, auth.user_id)
+        await audit(conn, "i18n_edit", user_id=auth.user_id, ip=client_ip(request), locale=body.locale, key=body.key,
+                    old=old, new=value, reset=body.reset)
+        rows = await _i18n_rows(conn, body.key)
+    await invalidate_i18n(st)
+    return _i18n_item(body.key, rows.get(body.key, {}))
