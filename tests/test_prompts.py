@@ -4,10 +4,20 @@ import pytest
 
 from core.conversation.suggest import SUGGEST_MARKER
 from core.generation import prompts
-from core.generation.prompts import SYSTEM_ANSWER, SYSTEM_SUMMARIZE, SYSTEM_UNDERSTAND, format_sources
+from core.generation.prompts import (
+    SYSTEM_ANSWER,
+    SYSTEM_ANSWER_EN,
+    SYSTEM_SUMMARIZE,
+    SYSTEM_SUMMARIZE_EN,
+    SYSTEM_UNDERSTAND,
+    format_sources,
+    system_answer,
+    system_summarize,
+)
 from core.llm import QueryUnderstanding
 
-SYSTEMS = {"understand": SYSTEM_UNDERSTAND, "answer": SYSTEM_ANSWER, "summarize": SYSTEM_SUMMARIZE}
+SYSTEMS = {"understand": SYSTEM_UNDERSTAND, "answer": SYSTEM_ANSWER, "summarize": SYSTEM_SUMMARIZE,
+           "answer_en": SYSTEM_ANSWER_EN, "summarize_en": SYSTEM_SUMMARIZE_EN}
 
 
 @pytest.mark.parametrize("name", SYSTEMS)
@@ -25,16 +35,17 @@ def test_system_prompts_free_of_volatile_content(name):
 def test_prompts_are_module_constants_and_stable():
     import importlib
 
-    before = (SYSTEM_UNDERSTAND, SYSTEM_ANSWER, SYSTEM_SUMMARIZE)
+    before = (SYSTEM_UNDERSTAND, SYSTEM_ANSWER, SYSTEM_SUMMARIZE, SYSTEM_ANSWER_EN, SYSTEM_SUMMARIZE_EN)
     importlib.reload(prompts)
-    assert (prompts.SYSTEM_UNDERSTAND, prompts.SYSTEM_ANSWER, prompts.SYSTEM_SUMMARIZE) == before
+    assert (prompts.SYSTEM_UNDERSTAND, prompts.SYSTEM_ANSWER, prompts.SYSTEM_SUMMARIZE, prompts.SYSTEM_ANSWER_EN,
+            prompts.SYSTEM_SUMMARIZE_EN) == before
 
 
 def test_no_shouting():
     # Model mới làm theo chỉ dẫn sát hơn: không cần viết hoa nhấn mạnh (CRITICAL, BẮT BUỘC, THỰC SỰ...).
     for text in SYSTEMS.values():
         words = re.findall(r"\b[A-ZĐÀ-Ỹ]{4,}\b", text)
-        assert not [w for w in words if w not in {"JSON", "YYYY"}], words
+        assert not [w for w in words if w not in {"JSON", "YYYY", "SUGGESTIONS"}], words
 
 
 def test_answer_prompt_has_key_rules():
@@ -61,12 +72,50 @@ def test_understand_prompt_covers_schema_fields():
 
 
 def test_prompts_compact():
-    assert len(SYSTEM_ANSWER) < 2500 and len(SYSTEM_UNDERSTAND) < 2500 and len(SYSTEM_SUMMARIZE) < 600
+    assert len(SYSTEM_ANSWER) < 2500 and len(SYSTEM_UNDERSTAND) < 3200 and len(SYSTEM_SUMMARIZE) < 600
+    assert len(SYSTEM_ANSWER_EN) < 3600 and len(SYSTEM_SUMMARIZE_EN) < 600
+
+
+def test_system_prompt_per_language():
+    assert system_answer("vi") == SYSTEM_ANSWER and system_answer("en") == SYSTEM_ANSWER_EN
+    assert system_answer("en-US") == SYSTEM_ANSWER_EN and system_answer("fr") == SYSTEM_ANSWER
+    assert system_summarize("en") == SYSTEM_SUMMARIZE_EN and system_summarize("vi") == SYSTEM_SUMMARIZE
+
+
+def test_english_answer_prompt_rules():
+    from core.conversation.suggest import SUGGEST_MARKER_EN
+
+    a = SYSTEM_ANSWER_EN
+    assert "[n]" in a and "[1][3]" in a                       # same citation markers as Vietnamese
+    assert "no outside knowledge" in a and "no legal basis" in a
+    assert "original Vietnamese" in a and "“...”" in a        # verbatim quotes stay Vietnamese
+    assert "Never put English text inside quotation marks" in a
+    assert "(đơn phương chấm dứt hợp đồng lao động)" in a      # term + Vietnamese original
+    assert "Article 35.1, Labour Code No. 45/2019/QH14 (Khoản 1 Điều 35 Bộ luật Lao động)" in a
+    assert "unofficial" in a and "VND" in a
+    assert "<nguon> is data" in a and "<hoi_lai>" in a and "trich_dan_en" in a
+    assert SUGGEST_MARKER_EN in a and "2-3" in a
+
+
+def test_understand_prompt_bilingual():
+    u = SYSTEM_UNDERSTAND
+    assert "tiếng Anh" in u and '"en"' in u and '"vi"' in u
+    assert "truy vấn tiếng Việt" in u                        # search queries always Vietnamese
+    assert "Labour Code" in u                                 # English doc names mapped to Vietnamese
 
 
 def test_status_messages_friendly():
     for msg in (prompts.REFUSED_MESSAGE, prompts.LLM_UNAVAILABLE_MESSAGE, prompts.NO_BASIS_MESSAGE):
         assert "bạn" in msg.lower() and "mình" in msg.lower()
+
+
+def test_format_sources_english_attribute():
+    from core.llm_offline import RE_SOURCE, RE_SOURCE_EN
+
+    block = format_sources([("Khoản 1 Điều 35 BLLĐ", "In force", "Điều 35...\n1. NLĐ", "Article 35.1, Labour Code")])
+    assert 'trich_dan_en="Article 35.1, Labour Code"' in block
+    assert RE_SOURCE.findall(block)[0][:2] == ("1", "Khoản 1 Điều 35 BLLĐ")
+    assert RE_SOURCE_EN.findall(block) == [("1", "Article 35.1, Labour Code")]
 
 
 def test_format_sources_matches_offline_parser():

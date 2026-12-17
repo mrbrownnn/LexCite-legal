@@ -5,6 +5,11 @@ Với mỗi câu:
   2. Trích nguyên văn trong ngoặc kép phải khớp chuỗi trong nguồn được trích.
   3. Mức độ nguồn hỗ trợ câu, chấm bằng reranker (cross-encoder) >= ngưỡng.
   4. Câu có nội dung pháp lý mà không có [n] -> không đạt.
+
+Câu trả lời tiếng Anh (lang="en"): tách câu, nhận dạng câu pháp lý / câu miễn kiểm chứng có thêm quy tắc tiếng Anh.
+Trích nguyên văn vẫn phải là tiếng Việt và khớp nguồn như cũ; cụm trong ngoặc kép không có chữ tiếng Việt
+(thuật ngữ tiếng Anh) không coi là trích nguyên văn. Điểm hỗ trợ được chấm trên câu kèm thuật ngữ tiếng Việt
+tương ứng (bảng EN_VI) để reranker đơn ngữ vẫn so được với nguồn tiếng Việt.
 """
 from __future__ import annotations
 
@@ -12,6 +17,7 @@ import re
 from dataclasses import dataclass, field
 
 from core.retrieval.rerank import Reranker
+from core.retrieval.synonyms import translate_query
 from core.text.normalize import fold_for_match
 
 # [1]  [1, 3]  [1;3]  [1-3]  [1–3]
@@ -22,7 +28,10 @@ RE_CITE_RUN = re.compile(r"(?:\s*\[" + _CITE_BODY + r"\])+")
 RE_QUOTE = re.compile(r"“([^”]{8,})”|«([^»]{8,})»|\"([^\"“”]{8,})\"")
 # Dấu hiệu câu có nội dung pháp lý cần căn cứ.
 RE_LEGAL = re.compile(
-    r"\d|phải|được|không được|có quyền|nghĩa vụ|bị phạt|mức|thời hạn|trường hợp|quy định|chịu|hưởng|báo trước",
+    r"\d|phải|được|không được|có quyền|nghĩa vụ|bị phạt|mức|thời hạn|trường hợp|quy định|chịu|hưởng|báo trước"
+    r"|\b(?:must|shall|may|may not|cannot|entitled|required|obliged|obligations?|rights?|allowed|prohibited"
+    r"|fined?|penalt(?:y|ies)|notice|deadline|time limit|exempt(?:ed|ion)?|taxable|deduct(?:ed|ion)?"
+    r"|provides?|stipulates?|according to)\b",
     re.IGNORECASE,
 )
 # Câu không cần căn cứ: câu hỏi (hỏi lại), lưu ý/miễn trừ, chào hỏi, câu báo chưa tìm thấy căn cứ.
@@ -30,18 +39,26 @@ RE_EXEMPT = re.compile(
     r"\?\s*$"
     r"|^(lưu ý|thông tin tham khảo|chào|xin chào|cảm ơn|cám ơn|chúc bạn|hy vọng|hi vọng)"
     r"|chưa tìm thấy căn cứ|không tìm thấy căn cứ|không thay thế tư vấn|chưa đề cập"
-    r"|(nếu bạn|bạn có thể) (cho|nói|chia sẻ) (mình|thêm)",
+    r"|(nếu bạn|bạn có thể) (cho|nói|chia sẻ) (mình|thêm)"
+    r"|^(note|please note|for reference|hello|hi|thank|i hope|hope this)\b"
+    r"|no (?:legal )?basis|(?:could not|couldn't|did not|didn't) find|not (?:a substitute for )?legal advice"
+    r"|unofficial|(?:do|does) not (?:cover|mention|address)|offline demo"
+    r"|if you (?:can )?(?:tell|share|let) me",
     re.IGNORECASE,
 )
+_RE_VI_CHAR = re.compile(r"[ăâđêôơưàáảãạằắẳẵặầấẩẫậèéẻẽẹềếểễệìíỉĩịòóỏõọồốổỗộờớởỡợùúủũụừứửữựỳýỷỹỵ]",
+                         re.IGNORECASE)
 
 # Từ viết tắt kết thúc bằng dấu chấm: không phải hết câu.
 ABBREVIATIONS = {
     "tp", "tt", "tx", "q", "p", "h", "x", "ts", "ths", "pgs", "gs", "bs", "ks", "ls", "nxb", "tr", "st",
     "v.v", "vv", "v/v", "đ", "vnđ", "ông", "bà", "sđd", "tw", "ubnd", "hđnd", "no", "mr", "mrs", "dr",
+    # tiếng Anh
+    "e.g", "i.e", "etc", "vs", "approx", "art", "arts", "cl", "para", "nos", "ms", "inc", "ltd", "co", "cf",
 }
 # "Điều 3." / "khoản 2." / "Chương IV." giữa câu: không tách.
-_RE_UNIT_NUMBER = re.compile(r"(?:điều|khoản|điểm|chương|mục|phần|tiểu mục)\s+[\dIVXLCivxlc]+[a-zđ]?$",
-                             re.IGNORECASE)
+_RE_UNIT_NUMBER = re.compile(r"(?:điều|khoản|điểm|chương|mục|phần|tiểu mục|article|clause|point|chapter|section)"
+                             r"\s+[\dIVXLCivxlc]+[a-zđ]?$", re.IGNORECASE)
 _OPEN_Q, _CLOSE_Q = "“«", "”»"
 _TERMINAL = ".!?…"
 _CLOSERS = "”»\"')]"
@@ -112,7 +129,7 @@ def _split_line(line: str) -> list[str]:
 
 
 def split_sentences(text: str) -> list[str]:
-    """Tách câu tiếng Việt, giữ [n] với câu đứng trước, không tách tại viết tắt, số, "Điều 3." hay trong ngoặc kép."""
+    """Tách câu tiếng Việt / tiếng Anh, giữ [n] với câu đứng trước, không tách tại viết tắt, số, "Điều 3." hay trong ngoặc kép."""
     out: list[str] = []
     for line in text.splitlines():
         line = line.strip()
@@ -182,7 +199,9 @@ def verify(
     reranker: Reranker | None,
     *,
     support_threshold: float = 0.2,
+    lang: str = "vi",
 ) -> VerificationResult:
+    en = lang == "en"
     folded_sources = [fold_for_match(s) for s in sources]
     results: list[SentenceCheck] = []
     for sent in split_sentences(answer):
@@ -200,12 +219,17 @@ def verify(
             chk.reasons.append(f"invalid_ref:{bad}")
         valid = [n for n in cites if 1 <= n <= len(sources)]
         for q in quotes_in(sent):
+            if en and not _RE_VI_CHAR.search(q):
+                continue  # cụm tiếng Anh trong ngoặc kép, không phải trích nguyên văn nguồn tiếng Việt
             fq = fold_for_match(q)
             if not any(fq in folded_sources[n - 1] for n in valid):
                 chk.ok = False
                 chk.reasons.append("quote_mismatch")
         if valid and reranker is not None and body:
-            scores = reranker.score(body, [sources[n - 1] for n in valid])
+            query = body
+            if en and (vi := translate_query(body)):
+                query = f"{body} {vi}"
+            scores = reranker.score(query, [sources[n - 1] for n in valid])
             chk.support = max(scores)
             if chk.support < support_threshold:
                 chk.ok = False
