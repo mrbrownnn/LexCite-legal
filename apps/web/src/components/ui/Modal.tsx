@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef } from "react";
 import { X } from "lucide-react";
+import { useT } from "@/lib/i18n/I18nProvider";
 
 /** Hộp thoại dùng thẻ <dialog> gốc: có bẫy focus, Esc để đóng. */
 export function Modal({
@@ -15,6 +16,7 @@ export function Modal({
   title: string;
   children: React.ReactNode;
 }) {
+  const t = useT();
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   useEffect(() => {
@@ -39,7 +41,7 @@ export function Modal({
             <h2 id={titleId} className="text-base font-semibold">
               {title}
             </h2>
-            <button className="btn-icon -mr-2 -mt-1" onClick={onClose} aria-label="Đóng">
+            <button className="btn-icon -mr-2 -mt-1" onClick={onClose} aria-label={t("common.close")}>
               <X className="h-4 w-4" />
             </button>
           </div>

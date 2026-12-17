@@ -3,24 +3,27 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/components/auth/AuthProvider";
+import { useT } from "@/lib/i18n/I18nProvider";
+import type { PlainKey } from "@/lib/i18n/core";
 
-const ITEMS = [
-  { href: "/account", label: "Hồ sơ & bảo mật" },
-  { href: "/account/sessions", label: "Thiết bị đăng nhập" },
-  { href: "/account/usage", label: "Mức sử dụng" },
-  { href: "/account/billing", label: "Gói & thanh toán" },
-  { href: "/account/documents", label: "Tài liệu riêng" },
-  { href: "/account/watches", label: "Điều khoản theo dõi" },
-  { href: "/account/org", label: "Tổ chức", business: true },
-  { href: "/account/api-keys", label: "Khóa API", business: true },
-  { href: "/account/danger", label: "Dữ liệu & xóa tài khoản" },
+const ITEMS: { href: string; label: PlainKey; business?: boolean }[] = [
+  { href: "/account", label: "account.nav.profile" },
+  { href: "/account/sessions", label: "account.nav.sessions" },
+  { href: "/account/usage", label: "account.nav.usage" },
+  { href: "/account/billing", label: "account.nav.billing" },
+  { href: "/account/documents", label: "account.nav.documents" },
+  { href: "/account/watches", label: "watches.title" },
+  { href: "/account/org", label: "account.nav.org", business: true },
+  { href: "/account/api-keys", label: "plan.row.apiKeys", business: true },
+  { href: "/account/danger", label: "account.danger.title" },
 ];
 
 export function AccountNav() {
   const pathname = usePathname();
   const { me } = useAuth();
+  const t = useT();
   return (
-    <nav aria-label="Mục tài khoản" className="-mx-4 overflow-x-auto px-4 md:mx-0 md:px-0">
+    <nav aria-label={t("account.nav.label")} className="-mx-4 overflow-x-auto px-4 md:mx-0 md:px-0">
       <ul className="flex gap-1 md:flex-col">
         {ITEMS.map((i) => {
           const active = pathname === i.href;
@@ -33,9 +36,9 @@ export function AccountNav() {
                   active ? "bg-surface-3 font-medium" : "text-fg-muted hover:bg-surface-2 hover:text-fg"
                 }`}
               >
-                {i.label}
+                {t(i.label)}
                 {i.business && me && me.org.plan !== "business" && (
-                  <span className="ml-1.5 text-[10px] uppercase tracking-wide text-brand">Business</span>
+                  <span className="ml-1.5 text-[10px] uppercase tracking-wide text-brand">{t("plan.business.name")}</span>
                 )}
               </Link>
             </li>

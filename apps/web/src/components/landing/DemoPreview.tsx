@@ -4,16 +4,19 @@ import { useState } from "react";
 import type { Source } from "@/lib/types";
 import { AnswerMarkdown } from "@/components/chat/AnswerMarkdown";
 import { SourceCard } from "@/components/chat/SourceCard";
+import { useT } from "@/lib/i18n/I18nProvider";
 
-// Dữ liệu minh họa (không phải tư vấn pháp lý thật)
+// Dữ liệu minh họa (không phải tư vấn pháp lý thật). Nguồn luật giữ nguyên tiếng Việt ở mọi ngôn ngữ giao diện.
 const SOURCES: Source[] = [
   {
     n: 1,
     dieu_id: "demo-1",
     doc_id: "demo",
     citation: "Điểm a Khoản 1 Điều 35 Bộ luật Lao động số 45/2019/QH14",
+    citation_en: "Article 35.1(a), Labour Code No. 45/2019/QH14 (Điểm a Khoản 1 Điều 35 Bộ luật Lao động)",
     doc_title: "Bộ luật Lao động 2019",
     validity: "Còn hiệu lực",
+    validity_code: "valid",
     url: "",
     highlights: ["Ít nhất 45 ngày nếu làm việc theo hợp đồng lao động không xác định thời hạn"],
     provision_ids: [],
@@ -27,8 +30,10 @@ const SOURCES: Source[] = [
     dieu_id: "demo-2",
     doc_id: "demo",
     citation: "Khoản 2 Điều 35 Bộ luật Lao động số 45/2019/QH14",
+    citation_en: "Article 35.2, Labour Code No. 45/2019/QH14 (Khoản 2 Điều 35 Bộ luật Lao động)",
     doc_title: "Bộ luật Lao động 2019",
     validity: "Còn hiệu lực",
+    validity_code: "valid",
     url: "",
     highlights: ["không cần báo trước"],
     provision_ids: [],
@@ -39,30 +44,27 @@ const SOURCES: Source[] = [
   },
 ];
 
-const ANSWER = `Nếu bạn làm việc theo **hợp đồng không xác định thời hạn**, bạn phải báo trước cho công ty **ít nhất 45 ngày** [1].
-
-Một số trường hợp đặc biệt (ví dụ không được trả lương đủ, bị ngược đãi…) thì bạn được nghỉ **không cần báo trước** [2].`;
-
 export function DemoPreview() {
   const [focus, setFocus] = useState<{ n: number; key: number } | null>({ n: 1, key: 0 });
+  const t = useT();
   return (
-    <div className="card overflow-hidden shadow-xl" aria-label="Ảnh minh họa giao diện hỏi đáp">
+    <div className="card overflow-hidden shadow-xl" aria-label={t("landing.demo.label")}>
       <div className="flex items-center gap-1.5 border-b border-line bg-surface-2 px-4 py-2.5" aria-hidden>
         <span className="h-2.5 w-2.5 rounded-full bg-red-400" />
         <span className="h-2.5 w-2.5 rounded-full bg-amber-400" />
         <span className="h-2.5 w-2.5 rounded-full bg-emerald-400" />
-        <span className="ml-3 text-xs text-fg-muted">Hỏi đáp pháp luật</span>
+        <span className="ml-3 text-xs text-fg-muted">{t("export.heading")}</span>
       </div>
       <div className="grid md:grid-cols-[1fr_340px]">
         <div className="space-y-4 p-5">
           <div className="ml-auto max-w-[85%] rounded-2xl rounded-tr-md bg-surface-3 px-4 py-2.5 text-sm">
-            Mình muốn nghỉ việc thì phải báo trước cho công ty bao lâu?
+            {t("landing.demo.question")}
           </div>
-          <AnswerMarkdown content={ANSWER} validNumbers={[1, 2]} onCite={(n) => setFocus({ n, key: Date.now() })} />
-          <p className="text-xs text-fg-muted">Thông tin tham khảo, không thay thế tư vấn pháp lý.</p>
+          <AnswerMarkdown content={t("landing.demo.answer")} validNumbers={[1, 2]} onCite={(n) => setFocus({ n, key: Date.now() })} />
+          <p className="text-xs text-fg-muted">{t("common.disclaimerShort")}</p>
         </div>
         <div className="space-y-2 border-t border-line bg-surface-2/60 p-3 md:border-l md:border-t-0">
-          <p className="px-1 text-xs font-semibold uppercase tracking-wide text-fg-muted">Nguồn trích dẫn</p>
+          <p className="px-1 text-xs font-semibold uppercase tracking-wide text-fg-muted">{t("sources.title")}</p>
           {SOURCES.map((s) => (
             <SourceCard key={s.n} source={s} flashKey={focus?.n === s.n ? focus.key : undefined} defaultOpen={s.n === 1} />
           ))}

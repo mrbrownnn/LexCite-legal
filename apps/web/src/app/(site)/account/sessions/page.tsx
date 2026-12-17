@@ -9,19 +9,21 @@ import { PageTitle, Section } from "@/components/account/AccountNav";
 import { useApiData } from "@/components/account/useApiData";
 import { Alert } from "@/components/ui/Alert";
 import { Spinner } from "@/components/ui/Spinner";
-import { formatDate } from "@/lib/format";
+import type { Translator } from "@/lib/i18n/core";
+import { useI18n } from "@/lib/i18n/I18nProvider";
 
-function describeUA(ua: string): string {
-  if (!ua) return "Thiết bị không xác định";
-  const browser = /Edg\//.test(ua) ? "Edge" : /Chrome\//.test(ua) ? "Chrome" : /Firefox\//.test(ua) ? "Firefox" : /Safari\//.test(ua) ? "Safari" : "Trình duyệt";
+function describeUA(t: Translator, ua: string): string {
+  if (!ua) return t("sessions.unknownDevice");
+  const browser = /Edg\//.test(ua) ? "Edge" : /Chrome\//.test(ua) ? "Chrome" : /Firefox\//.test(ua) ? "Firefox" : /Safari\//.test(ua) ? "Safari" : t("sessions.browser");
   const os = /iPhone|iPad/.test(ua) ? "iOS" : /Android/.test(ua) ? "Android" : /Mac OS X/.test(ua) ? "macOS" : /Windows/.test(ua) ? "Windows" : /Linux/.test(ua) ? "Linux" : "";
-  return os ? `${browser} trên ${os}` : browser;
+  return os ? t("sessions.browserOn", { browser, os }) : browser;
 }
 
 export default function SessionsPage() {
   const router = useRouter();
   const { data, error, reload, setData } = useApiData<SessionInfo[]>("/sessions");
   const [msg, setMsg] = useState<string | null>(null);
+  const { t, fmt } = useI18n();
 
   async function revoke(id: string) {
     setMsg(null);
@@ -34,7 +36,7 @@ export default function SessionsPage() {
   }
 
   async function revokeAll() {
-    if (!window.confirm("Đăng xuất khỏi mọi thiết bị, kể cả thiết bị này?")) return;
+    if (!window.confirm(t("sessions.confirmAll"))) return;
     try {
       await api.del("/sessions");
       api.setAuth(null);
@@ -46,14 +48,14 @@ export default function SessionsPage() {
 
   return (
     <>
-      <PageTitle sub="Các thiết bị đang đăng nhập vào tài khoản của bạn.">Thiết bị đăng nhập</PageTitle>
-      <Section title="Phiên đang hoạt động">
+      <PageTitle sub={t("sessions.sub")}>{t("account.nav.sessions")}</PageTitle>
+      <Section title={t("sessions.active")}>
         {msg && <Alert tone="error" className="mb-3">{msg}</Alert>}
         {error && (
           <Alert tone="error">
             {error.message}{" "}
             <button className="link" onClick={reload}>
-              Thử lại
+              {t("common.retry")}
             </button>
           </Alert>
         )}
@@ -66,17 +68,17 @@ export default function SessionsPage() {
                   <Laptop className="mt-0.5 h-5 w-5 text-fg-muted" aria-hidden />
                   <div>
                     <p className="text-sm font-medium">
-                      {describeUA(s.user_agent)}
-                      {s.current && <span className="badge ml-2 bg-brand-soft text-brand">Thiết bị này</span>}
+                      {describeUA(t, s.user_agent)}
+                      {s.current && <span className="badge ml-2 bg-brand-soft text-brand">{t("sessions.thisDevice")}</span>}
                     </p>
                     <p className="text-xs text-fg-muted">
-                      IP {s.ip || "—"} · Đăng nhập {formatDate(s.created_at, true)} · Hoạt động {formatDate(s.last_used_at, true)}
+                      {t("sessions.meta", { ip: s.ip || "—", created: fmt.date(s.created_at, true), active: fmt.date(s.last_used_at, true) })}
                     </p>
                   </div>
                 </div>
                 {!s.current && (
                   <button className="btn-secondary px-3 py-1 text-xs" onClick={() => void revoke(s.id)}>
-                    Thu hồi
+                    {t("sessions.revoke")}
                   </button>
                 )}
               </li>
@@ -84,7 +86,7 @@ export default function SessionsPage() {
           </ul>
         )}
         <button className="btn-danger mt-4" onClick={() => void revokeAll()}>
-          <LogOut className="h-4 w-4" aria-hidden /> Đăng xuất mọi thiết bị
+          <LogOut className="h-4 w-4" aria-hidden /> {t("sessions.revokeAll")}
         </button>
       </Section>
     </>

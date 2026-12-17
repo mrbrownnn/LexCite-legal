@@ -9,6 +9,8 @@ import { AuthCard } from "@/components/auth/AuthCard";
 import { RequireAuth } from "@/components/auth/RequireAuth";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { Alert } from "@/components/ui/Alert";
+import { useT } from "@/lib/i18n/I18nProvider";
+import { rich } from "@/lib/i18n/rich";
 
 // Trang chấp nhận lời mời tham gia tổ chức: /invite?token=...
 // Cần đăng nhập (RequireAuth chuyển tới /login?next=/invite?token=... và quay lại sau khi đăng nhập/đăng ký).
@@ -17,11 +19,12 @@ function AcceptInvite() {
   const { user, me, reloadMe } = useAuth();
   const [state, setState] = useState<"idle" | "busy" | "done">("idle");
   const [error, setError] = useState<string | null>(null);
+  const t = useT();
 
   if (!token) {
     return (
-      <AuthCard title="Lời mời tham gia tổ chức">
-        <Alert tone="error">Liên kết mời không hợp lệ hoặc thiếu mã. Bạn nhờ người mời gửi lại liên kết nhé.</Alert>
+      <AuthCard title={t("invite.title")}>
+        <Alert tone="error">{t("invite.invalid")}</Alert>
       </AuthCard>
     );
   }
@@ -43,16 +46,16 @@ function AcceptInvite() {
 
   if (state === "done") {
     return (
-      <AuthCard title="Đã tham gia tổ chức">
+      <AuthCard title={t("invite.doneTitle")}>
         <Alert tone="success">
-          Bạn đã tham gia {me?.org.name ? <strong>{me.org.name}</strong> : "tổ chức"}. Từ giờ bạn dùng quyền lợi của gói tổ chức.
+          {rich(t("invite.doneBody", { org: me?.org.name || t("invite.theOrg") }), { b: (c) => <strong>{c}</strong> })}
         </Alert>
         <div className="mt-4 flex gap-2">
           <Link href="/chat" className="btn-primary flex-1">
-            Bắt đầu hỏi đáp
+            {t("verify.startChat")}
           </Link>
           <Link href="/account/org" className="btn-secondary flex-1">
-            Xem thành viên
+            {t("invite.viewMembers")}
           </Link>
         </div>
       </AuthCard>
@@ -61,8 +64,8 @@ function AcceptInvite() {
 
   return (
     <AuthCard
-      title="Lời mời tham gia tổ chức"
-      subtitle="Bạn được mời tham gia một tổ chức trên Hỏi Luật để dùng chung gói, tài liệu riêng và lịch sử làm việc."
+      title={t("invite.title")}
+      subtitle={t("invite.subtitle")}
     >
       {error && (
         <Alert tone="error" className="mb-4">
@@ -72,11 +75,11 @@ function AcceptInvite() {
       <div className="flex items-start gap-3 rounded-lg bg-surface-2 p-3 text-sm">
         <Building2 className="mt-0.5 h-5 w-5 shrink-0 text-brand" aria-hidden />
         <p>
-          Bạn đang đăng nhập bằng <strong>{user?.email}</strong>. Lời mời chỉ dùng được với đúng email đã được mời.
+          {rich(t("invite.signedInAs", { email: user?.email ?? "" }), { b: (c) => <strong>{c}</strong> })}
         </p>
       </div>
       <button className="btn-primary mt-5 w-full py-2.5" onClick={() => void accept()} disabled={state === "busy"}>
-        {state === "busy" ? "Đang tham gia…" : "Tham gia tổ chức"}
+        {state === "busy" ? t("invite.joining") : t("invite.join")}
       </button>
     </AuthCard>
   );

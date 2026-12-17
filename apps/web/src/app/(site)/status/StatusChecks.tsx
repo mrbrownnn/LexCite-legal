@@ -2,25 +2,27 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { CircleCheck, CircleX, Loader2, RefreshCw } from "lucide-react";
+import { useI18n } from "@/lib/i18n/I18nProvider";
+import { INTL_LOCALE, type PlainKey } from "@/lib/i18n/core";
 
-type Check = { key: string; label: string; desc: string; path: string };
-type Result = { ok: boolean; ms: number; detail: string } | null;
+type Check = { key: string; label: PlainKey; desc: PlainKey; path: string };
+type Result = { ok: boolean; ms: number; status: number | null } | null;
 
 const CHECKS: Check[] = [
-  { key: "web", label: "Trang web", desc: "Giao diện bạn đang xem", path: "" },
-  { key: "healthz", label: "Máy chủ API", desc: "Dịch vụ đang chạy (healthz)", path: "/api/healthz" },
-  { key: "readyz", label: "Sẵn sàng trả lời", desc: "Cơ sở dữ liệu, bộ nhớ đệm và kho văn bản luật (readyz)", path: "/api/readyz" },
+  { key: "web", label: "status.web", desc: "status.webDesc", path: "" },
+  { key: "healthz", label: "status.api", desc: "status.apiDesc", path: "/api/healthz" },
+  { key: "readyz", label: "status.ready", desc: "status.readyDesc", path: "/api/readyz" },
 ];
 
 async function probe(path: string): Promise<Result> {
-  if (!path) return { ok: true, ms: 0, detail: "Hoạt động" };
+  if (!path) return { ok: true, ms: 0, status: 200 };
   const t0 = performance.now();
   try {
     const res = await fetch(path, { cache: "no-store" });
     const ms = Math.round(performance.now() - t0);
-    return { ok: res.ok, ms, detail: res.ok ? "Hoạt động" : `Lỗi ${res.status}` };
+    return { ok: res.ok, ms, status: res.status };
   } catch {
-    return { ok: false, ms: Math.round(performance.now() - t0), detail: "Không kết nối được" };
+    return { ok: false, ms: Math.round(performance.now() - t0), status: null };
   }
 }
 
@@ -28,6 +30,9 @@ export function StatusChecks() {
   const [results, setResults] = useState<Record<string, Result>>({});
   const [checkedAt, setCheckedAt] = useState<Date | null>(null);
   const [running, setRunning] = useState(false);
+  const { t, locale } = useI18n();
+  const detail = (r: NonNullable<Result>) =>
+    r.ok ? t("status.up") : r.status === null ? t("status.unreachable") : t("status.error", { status: r.status });
 
   const run = useCallback(async () => {
     setRunning(true);
@@ -63,7 +68,7 @@ export function StatusChecks() {
           }`}
           role="status"
         >
-          {allOk ? "Mọi hệ thống đang hoạt động bình thường." : "Một số thành phần đang gặp sự cố. Mình đang khắc phục."}
+          {allOk ? t("status.allOk") : t("status.degraded")}
         </div>
       )}
       <ul className="card divide-y divide-line">
@@ -72,24 +77,24 @@ export function StatusChecks() {
           return (
             <li key={c.key} className="flex items-center justify-between gap-4 p-4">
               <div>
-                <p className="font-medium">{c.label}</p>
-                <p className="text-sm text-fg-muted">{c.desc}</p>
+                <p className="font-medium">{t(c.label)}</p>
+                <p className="text-sm text-fg-muted">{t(c.desc)}</p>
               </div>
               <div className="flex shrink-0 items-center gap-2 text-sm">
                 {!r ? (
-                  <Loader2 className="h-4 w-4 animate-spin text-fg-muted" aria-label="Đang kiểm tra" />
+                  <Loader2 className="h-4 w-4 animate-spin text-fg-muted" aria-label={t("status.checking")} />
                 ) : r.ok ? (
                   <>
                     <CircleCheck className="h-5 w-5 text-emerald-600" aria-hidden />
                     <span>
-                      {r.detail}
+                      {detail(r)}
                       {r.ms > 0 && <span className="text-fg-muted"> · {r.ms} ms</span>}
                     </span>
                   </>
                 ) : (
                   <>
                     <CircleX className="h-5 w-5 text-red-600" aria-hidden />
-                    <span>{r.detail}</span>
+                    <span>{detail(r)}</span>
                   </>
                 )}
               </div>
@@ -98,9 +103,9 @@ export function StatusChecks() {
         })}
       </ul>
       <div className="flex items-center justify-between text-sm text-fg-muted">
-        <span>{checkedAt ? `Kiểm tra lúc ${checkedAt.toLocaleTimeString("vi-VN")}` : "Đang kiểm tra…"}</span>
+        <span>{checkedAt ? t("status.checkedAt", { time: checkedAt.toLocaleTimeString(INTL_LOCALE[locale]) }) : t("status.checking")}</span>
         <button className="btn-secondary" onClick={() => void run()} disabled={running}>
-          <RefreshCw className={`h-4 w-4 ${running ? "animate-spin" : ""}`} aria-hidden /> Kiểm tra lại
+          <RefreshCw className={`h-4 w-4 ${running ? "animate-spin" : ""}`} aria-hidden /> {t("status.recheck")}
         </button>
       </div>
     </div>

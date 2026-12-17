@@ -12,8 +12,10 @@ import { Alert } from "@/components/ui/Alert";
 import { Spinner } from "@/components/ui/Spinner";
 import { CopyButton } from "@/components/ui/CopyButton";
 import { formatLimit } from "@/lib/format";
+import type { PlainKey } from "@/lib/i18n/core";
+import { useI18n } from "@/lib/i18n/I18nProvider";
 
-const ROLES: Record<Org["role"], string> = { owner: "Chủ sở hữu", admin: "Quản trị viên", member: "Thành viên" };
+const ROLES: Record<Org["role"], PlainKey> = { owner: "org.role.owner", admin: "org.role.admin", member: "org.role.member" };
 
 export default function OrgPage() {
   const { me, user } = useAuth();
@@ -25,16 +27,17 @@ export default function OrgPage() {
   const [invite, setInvite] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const { t, locale } = useI18n();
 
   if (!me) return <Spinner />;
   if (!isBusiness) {
     return (
       <>
-        <PageTitle>Tổ chức</PageTitle>
+        <PageTitle>{t("account.nav.org")}</PageTitle>
         <Alert tone="info">
-          Làm việc theo nhóm (mời thành viên, phân quyền, dùng chung tài liệu) có trong gói Business.{" "}
+          {t("org.planNotice")}{" "}
           <Link href="/pricing" className="link font-medium">
-            Xem gói Business
+            {t("apiKeys.seeBusiness")}
           </Link>
         </Alert>
       </>
@@ -43,10 +46,10 @@ export default function OrgPage() {
 
   return (
     <>
-      <PageTitle sub={`${me.org.name} · tối đa ${formatLimit(me.entitlements.members, " thành viên")}`}>Tổ chức</PageTitle>
+      <PageTitle sub={t("org.sub", { org: me.org.name, max: formatLimit(t, locale, me.entitlements.members) })}>{t("account.nav.org")}</PageTitle>
       {msg && <Alert tone="error">{msg}</Alert>}
       {canManage && (
-        <Section title="Mời thành viên" description="Người được mời sẽ nhận liên kết để tham gia tổ chức.">
+        <Section title={t("org.invite")} description={t("org.inviteDesc")}>
           <form
             className="flex flex-wrap items-end gap-2"
             onSubmit={async (e) => {
@@ -67,33 +70,33 @@ export default function OrgPage() {
           >
             <div className="min-w-56 flex-1">
               <label htmlFor="inv-email" className="label">
-                Email
+                {t("auth.email")}
               </label>
               <input id="inv-email" type="email" required className="input" value={email} onChange={(e) => setEmail(e.target.value)} />
             </div>
             <div>
               <label htmlFor="inv-role" className="label">
-                Vai trò
+                {t("org.role")}
               </label>
               <select id="inv-role" className="input" value={role} onChange={(e) => setRole(e.target.value as "member" | "admin")}>
-                <option value="member">Thành viên</option>
-                <option value="admin">Quản trị viên</option>
+                <option value="member">{t("org.role.member")}</option>
+                <option value="admin">{t("org.role.admin")}</option>
               </select>
             </div>
             <button className="btn-primary" disabled={busy}>
-              <UserPlus className="h-4 w-4" aria-hidden /> Gửi lời mời
+              <UserPlus className="h-4 w-4" aria-hidden /> {t("org.sendInvite")}
             </button>
           </form>
           {invite && (
             <Alert tone="success" className="mt-4">
-              Đã tạo lời mời. Liên kết:{" "}
+              {t("org.inviteCreated")}{" "}
               <code className="break-all text-xs">{invite}</code>
-              <CopyButton text={invite} label="Sao chép liên kết mời" className="btn-icon ml-1 inline-flex align-middle" />
+              <CopyButton text={invite} label={t("org.copyInvite")} className="btn-icon ml-1 inline-flex align-middle" />
             </Alert>
           )}
         </Section>
       )}
-      <Section title="Thành viên">
+      <Section title={t("plan.row.members")}>
         {error && <Alert tone="error">{error.message}</Alert>}
         {!data && !error && <Spinner />}
         {data && (
@@ -101,9 +104,9 @@ export default function OrgPage() {
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-line text-left text-fg-muted">
-                  <th className="py-2 font-medium">Tên</th>
-                  <th className="py-2 font-medium">Email</th>
-                  <th className="py-2 font-medium">Vai trò</th>
+                  <th className="py-2 font-medium">{t("org.name")}</th>
+                  <th className="py-2 font-medium">{t("auth.email")}</th>
+                  <th className="py-2 font-medium">{t("org.role")}</th>
                   <th className="py-2" />
                 </tr>
               </thead>
@@ -118,7 +121,7 @@ export default function OrgPage() {
                       <td className="py-2 pr-3">
                         {editable ? (
                           <select
-                            aria-label={`Vai trò của ${m.email}`}
+                            aria-label={t("org.roleOf", { email: m.email })}
                             className="input w-auto py-1"
                             value={m.role}
                             onChange={async (e) => {
@@ -131,20 +134,20 @@ export default function OrgPage() {
                               }
                             }}
                           >
-                            <option value="member">Thành viên</option>
-                            <option value="admin">Quản trị viên</option>
+                            <option value="member">{t("org.role.member")}</option>
+                            <option value="admin">{t("org.role.admin")}</option>
                           </select>
                         ) : (
-                          ROLES[m.role]
+                          t(ROLES[m.role])
                         )}
                       </td>
                       <td className="py-2 text-right">
                         {editable && (
                           <button
                             className="btn-icon"
-                            aria-label={`Xóa ${m.email} khỏi tổ chức`}
+                            aria-label={t("org.remove", { email: m.email })}
                             onClick={async () => {
-                              if (!window.confirm(`Xóa ${m.email} khỏi tổ chức?`)) return;
+                              if (!window.confirm(t("org.confirmRemove", { email: m.email }))) return;
                               try {
                                 await api.del(`/org/members/${m.user_id}`);
                                 setData((d) => d?.filter((x) => x.user_id !== m.user_id) ?? d);

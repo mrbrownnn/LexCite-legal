@@ -1,7 +1,7 @@
-import type { Metadata } from "next";
+import { metaTitle } from "@/lib/i18n/server";
 import { SharedConversationView } from "./SharedConversationView";
 
-export const metadata: Metadata = { title: "Cuộc trò chuyện được chia sẻ", robots: { index: false } };
+export const generateMetadata = metaTitle("share.metaTitle", { robots: { index: false } });
 
 export default async function SharePage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;

@@ -4,6 +4,7 @@ import { memo, useMemo } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { citeNumberFromHref, linkifyCitations } from "@/lib/citations";
+import { useT } from "@/lib/i18n/I18nProvider";
 
 type Props = {
   content: string;
@@ -14,6 +15,7 @@ type Props = {
 };
 
 function AnswerMarkdownImpl({ content, validNumbers, onCite, streaming }: Props) {
+  const t = useT();
   const md = useMemo(
     () => linkifyCitations(content, validNumbers && validNumbers.length ? new Set(validNumbers) : undefined),
     [content, validNumbers],
@@ -27,7 +29,7 @@ function AnswerMarkdownImpl({ content, validNumbers, onCite, streaming }: Props)
             <button
               type="button"
               className="cite-chip mx-0.5 inline-flex h-5 min-w-5 -translate-y-px items-center justify-center rounded-md bg-brand-soft px-1 align-baseline text-[11px] font-semibold text-brand hover:bg-brand hover:text-brand-fg focus-visible:outline-2 focus-visible:outline-brand"
-              aria-label={`Xem nguồn số ${n}`}
+              aria-label={t("chat.viewSource", { n })}
               onClick={() => onCite?.(n)}
             >
               {n}
@@ -43,7 +45,7 @@ function AnswerMarkdownImpl({ content, validNumbers, onCite, streaming }: Props)
         );
       },
     }),
-    [onCite],
+    [onCite, t],
   );
   return (
     <div className={`prose-answer text-[15px] ${streaming ? "caret" : ""}`}>

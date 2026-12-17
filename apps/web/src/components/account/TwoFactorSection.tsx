@@ -8,6 +8,7 @@ import { useAuth } from "@/components/auth/AuthProvider";
 import { Section } from "./AccountNav";
 import { Alert } from "@/components/ui/Alert";
 import { CopyButton } from "@/components/ui/CopyButton";
+import { useT } from "@/lib/i18n/I18nProvider";
 
 function CodeInput({ value, onChange, id }: { value: string; onChange: (v: string) => void; id: string }) {
   return (
@@ -33,6 +34,7 @@ export function TwoFactorSection() {
   const [msg, setMsg] = useState<{ tone: "success" | "error"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [disabling, setDisabling] = useState(false);
+  const t = useT();
 
   useEffect(() => {
     if (!setup) return;
@@ -61,8 +63,8 @@ export function TwoFactorSection() {
 
   return (
     <Section
-      title="Xác thực 2 bước (2FA)"
-      description="Thêm một lớp bảo vệ bằng mã 6 số từ ứng dụng như Google Authenticator, Microsoft Authenticator hoặc 1Password. Bắt buộc với tài khoản quản trị."
+      title={t("twofa.title")}
+      description={t("twofa.desc")}
     >
       {msg && (
         <Alert tone={msg.tone} className="mb-4">
@@ -72,11 +74,11 @@ export function TwoFactorSection() {
       {user.totp_enabled ? (
         <div className="space-y-3">
           <p className="flex items-center gap-2 text-sm">
-            <ShieldCheck className="h-4 w-4 text-emerald-600" aria-hidden /> Xác thực 2 bước đang bật.
+            <ShieldCheck className="h-4 w-4 text-emerald-600" aria-hidden /> {t("twofa.on")}
           </p>
           {!disabling ? (
             <button className="btn-secondary" onClick={() => setDisabling(true)}>
-              Tắt xác thực 2 bước
+              {t("twofa.turnOff")}
             </button>
           ) : (
             <form
@@ -88,21 +90,21 @@ export function TwoFactorSection() {
                   setCode("");
                   setDisabling(false);
                   await reloadMe();
-                  setMsg({ tone: "success", text: "Đã tắt xác thực 2 bước." });
+                  setMsg({ tone: "success", text: t("twofa.turnedOff") });
                 });
               }}
             >
               <div>
                 <label htmlFor="totp-off" className="label">
-                  Nhập mã hiện tại để xác nhận
+                  {t("twofa.confirmCode")}
                 </label>
                 <CodeInput id="totp-off" value={code} onChange={setCode} />
               </div>
               <button className="btn-danger" disabled={busy || code.length !== 6}>
-                Tắt 2FA
+                {t("twofa.disable")}
               </button>
               <button type="button" className="btn-ghost" onClick={() => setDisabling(false)}>
-                Hủy
+                {t("common.cancel")}
               </button>
             </form>
           )}
@@ -117,16 +119,16 @@ export function TwoFactorSection() {
             })
           }
         >
-          Thiết lập xác thực 2 bước
+          {t("twofa.setup")}
         </button>
       ) : (
         <div className="grid gap-6 md:grid-cols-[auto_1fr]">
           <div className="flex h-[200px] w-[200px] items-center justify-center rounded-lg bg-white p-1">
             {qr ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={qr} width={200} height={200} alt="Mã QR để thêm tài khoản vào ứng dụng xác thực" />
+              <img src={qr} width={200} height={200} alt={t("twofa.qrAlt")} />
             ) : (
-              <span className="text-xs text-neutral-500">Đang tạo mã QR…</span>
+              <span className="text-xs text-neutral-500">{t("twofa.qrLoading")}</span>
             )}
           </div>
           <form
@@ -138,31 +140,31 @@ export function TwoFactorSection() {
                 setSetup(null);
                 setCode("");
                 await reloadMe();
-                setMsg({ tone: "success", text: "Đã bật xác thực 2 bước. Lần đăng nhập tới bạn sẽ cần nhập mã." });
+                setMsg({ tone: "success", text: t("twofa.turnedOn") });
               });
             }}
           >
             <ol className="list-decimal space-y-1 pl-5 text-sm">
-              <li>Mở ứng dụng xác thực và quét mã QR.</li>
+              <li>{t("twofa.step1")}</li>
               <li>
-                Không quét được? Nhập khóa thủ công:{" "}
+                {t("twofa.step2")}{" "}
                 <code className="break-all rounded bg-surface-3 px-1 font-mono text-xs">{setup.secret}</code>
-                <CopyButton text={setup.secret} label="Sao chép khóa" className="btn-icon ml-1 inline-flex align-middle" />
+                <CopyButton text={setup.secret} label={t("twofa.copySecret")} className="btn-icon ml-1 inline-flex align-middle" />
               </li>
-              <li>Nhập mã 6 số đang hiển thị để hoàn tất.</li>
+              <li>{t("twofa.step3")}</li>
             </ol>
             <div>
               <label htmlFor="totp-on" className="label">
-                Mã xác thực
+                {t("login.totpLabel")}
               </label>
               <CodeInput id="totp-on" value={code} onChange={setCode} />
             </div>
             <div className="flex gap-2">
               <button className="btn-primary" disabled={busy || code.length !== 6}>
-                Bật 2FA
+                {t("twofa.enable")}
               </button>
               <button type="button" className="btn-ghost" onClick={() => setSetup(null)}>
-                Hủy
+                {t("common.cancel")}
               </button>
             </div>
           </form>

@@ -5,16 +5,19 @@ import { useRouter } from "next/navigation";
 import { Check, Minus } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
 import type { Plan, PlanId } from "@/lib/types";
-import { ENTITLEMENT_ROWS, FALLBACK_PLANS, PLAN_TAGLINES } from "@/lib/plans";
-import { formatVnd } from "@/lib/format";
+import { ENTITLEMENT_ROWS, FALLBACK_PLANS, planTagline } from "@/lib/plans";
+import { planName } from "@/lib/format";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { Alert } from "@/components/ui/Alert";
 import { Modal } from "@/components/ui/Modal";
 import { ContactSalesForm } from "./ContactSalesForm";
+import { useI18n } from "@/lib/i18n/I18nProvider";
+import { useT } from "@/lib/i18n/I18nProvider";
 
 function Cell({ v }: { v: string | boolean }) {
-  if (v === true) return <Check className="mx-auto h-4 w-4 text-brand" aria-label="Có" />;
-  if (v === false) return <Minus className="mx-auto h-4 w-4 text-fg-muted" aria-label="Không" />;
+  const t = useT();
+  if (v === true) return <Check className="mx-auto h-4 w-4 text-brand" aria-label={t("common.yes")} />;
+  if (v === false) return <Minus className="mx-auto h-4 w-4 text-fg-muted" aria-label={t("common.no")} />;
   return <span>{v}</span>;
 }
 
@@ -31,6 +34,7 @@ export function PricingClient() {
   const [busy, setBusy] = useState<PlanId | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [contactOpen, setContactOpen] = useState(false);
+  const { t, locale, fmt } = useI18n();
 
   useEffect(() => {
     let cancelled = false;
@@ -77,12 +81,12 @@ export function PricingClient() {
     <div className="mt-10">
       {fallback && (
         <Alert tone="info" className="mx-auto mb-6 max-w-2xl">
-          Chưa tải được bảng giá mới nhất từ máy chủ, đang hiển thị bảng giá tham khảo.
+          {t("pricing.fallback")}
         </Alert>
       )}
-      <Modal open={contactOpen} onClose={() => setContactOpen(false)} title="Liên hệ tư vấn gói Business">
+      <Modal open={contactOpen} onClose={() => setContactOpen(false)} title={t("pricing.contactTitle")}>
         <p className="mb-4 text-sm text-fg-muted">
-          Gói Business được báo giá riêng theo số thành viên. Để lại thông tin, bộ phận kinh doanh sẽ liên hệ và kích hoạt gói cho tổ chức của bạn.
+          {t("pricing.contactBody")}
         </p>
         <ContactSalesForm onDone={() => setContactOpen(false)} />
       </Modal>
@@ -101,24 +105,24 @@ export function PricingClient() {
               aria-labelledby={`plan-${p.id}`}
               className={`card relative flex flex-col p-6 ${highlight ? "border-brand shadow-lg ring-1 ring-brand" : ""}`}
             >
-              {highlight && <span className="badge absolute -top-3 left-6 bg-brand text-brand-fg">Phổ biến nhất</span>}
+              {highlight && <span className="badge absolute -top-3 left-6 bg-brand text-brand-fg">{t("pricing.popular")}</span>}
               <h2 id={`plan-${p.id}`} className="text-lg font-semibold">
-                {p.name}
+                {planName(t, p.id)}
               </h2>
-              <p className="mt-1 text-sm text-fg-muted">{PLAN_TAGLINES[p.id] ?? ""}</p>
+              <p className="mt-1 text-sm text-fg-muted">{planTagline(t, p.id)}</p>
               <p className="mt-5">
-                <span className="text-3xl font-semibold">{isContactSales(p) ? "Liên hệ" : formatVnd(p.price_vnd)}</span>
-                {p.price_vnd > 0 && <span className="text-sm text-fg-muted"> / tháng</span>}
+                <span className="text-3xl font-semibold">{isContactSales(p) ? t("pricing.contact") : fmt.vnd(p.price_vnd)}</span>
+                {p.price_vnd > 0 && <span className="text-sm text-fg-muted"> {t("pricing.perMonth")}</span>}
               </p>
               <ul className="mt-5 flex-1 space-y-2 text-sm">
                 {ENTITLEMENT_ROWS.map((r) => {
-                  const v = r.value(p.entitlements);
+                  const v = r.value(p.entitlements, t, locale);
                   if (v === false) return null;
                   return (
                     <li key={r.label} className="flex items-start gap-2">
                       <Check className="mt-0.5 h-4 w-4 shrink-0 text-brand" aria-hidden />
                       <span>
-                        {r.label}
+                        {t(r.label)}
                         {typeof v === "string" && (
                           <>
                             : <strong className="font-medium">{v}</strong>
@@ -135,14 +139,14 @@ export function PricingClient() {
                 onClick={() => void choose(p)}
               >
                 {isCurrent
-                  ? "Gói hiện tại"
+                  ? t("pricing.current")
                   : busy === p.id
-                    ? "Đang chuyển tới thanh toán…"
+                    ? t("pricing.redirecting")
                     : p.id === "free"
-                      ? "Dùng miễn phí"
+                      ? t("pricing.useFree")
                       : isContactSales(p)
-                        ? "Liên hệ tư vấn"
-                        : `Nâng cấp lên ${p.name}`}
+                        ? t("pricing.contactSales")
+                        : t("pricing.upgradeTo", { plan: planName(t, p.id) })}
               </button>
             </section>
           );
@@ -151,15 +155,15 @@ export function PricingClient() {
 
       <div className="mt-14 overflow-x-auto">
         <table className="w-full min-w-[560px] border-collapse text-sm">
-          <caption className="mb-3 text-left text-lg font-semibold">So sánh quyền lợi</caption>
+          <caption className="mb-3 text-left text-lg font-semibold">{t("pricing.compare")}</caption>
           <thead>
             <tr className="border-b border-line">
               <th scope="col" className="py-2 pr-4 text-left font-medium text-fg-muted">
-                Quyền lợi
+                {t("pricing.benefit")}
               </th>
               {plans.map((p) => (
                 <th key={p.id} scope="col" className="px-4 py-2 text-center font-semibold">
-                  {p.name}
+                  {planName(t, p.id)}
                 </th>
               ))}
             </tr>
@@ -168,18 +172,18 @@ export function PricingClient() {
             {ENTITLEMENT_ROWS.map((r) => (
               <tr key={r.label} className="border-b border-line">
                 <th scope="row" className="py-2.5 pr-4 text-left font-normal">
-                  {r.label}
+                  {t(r.label)}
                 </th>
                 {plans.map((p) => (
                   <td key={p.id} className="px-4 py-2.5 text-center">
-                    <Cell v={r.value(p.entitlements)} />
+                    <Cell v={r.value(p.entitlements, t, locale)} />
                   </td>
                 ))}
               </tr>
             ))}
           </tbody>
         </table>
-        <p className="mt-3 text-xs text-fg-muted">Giá có thể thay đổi; giá áp dụng được hiển thị ở bước thanh toán. Bạn có thể hủy bất cứ lúc nào.</p>
+        <p className="mt-3 text-xs text-fg-muted">{t("pricing.footnote")}</p>
       </div>
     </div>
   );

@@ -5,7 +5,9 @@ import { useState } from "react";
 import { Check, LogOut, MessageSquarePlus, Pencil, Settings, Shield, Sparkles, Trash2, X } from "lucide-react";
 import type { ConversationSummary } from "@/lib/types";
 import { useAuth } from "@/components/auth/AuthProvider";
-import { PLAN_NAMES } from "@/lib/format";
+import { planName } from "@/lib/format";
+import { LanguageSwitcher } from "@/components/site/LanguageSwitcher";
+import { useT } from "@/lib/i18n/I18nProvider";
 
 type Props = {
   conversations: ConversationSummary[] | null;
@@ -22,17 +24,18 @@ export function ChatSidebar({ conversations, error, activeId, onNew, onRename, o
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const [confirmDel, setConfirmDel] = useState<string | null>(null);
+  const t = useT();
 
   return (
     <div className="flex h-full flex-col bg-surface-2">
       <div className="p-3">
         <button className="btn-secondary w-full justify-start" onClick={onNew}>
           <MessageSquarePlus className="h-4 w-4" aria-hidden />
-          Cuộc trò chuyện mới
+          {t("chat.newConversation")}
         </button>
       </div>
-      <nav aria-label="Lịch sử trò chuyện" className="flex-1 overflow-y-auto px-2 pb-2">
-        <h2 className="px-2 pb-1 pt-2 text-xs font-medium uppercase tracking-wide text-fg-muted">Gần đây</h2>
+      <nav aria-label={t("sidebar.history")} className="flex-1 overflow-y-auto px-2 pb-2">
+        <h2 className="px-2 pb-1 pt-2 text-xs font-medium uppercase tracking-wide text-fg-muted">{t("sidebar.recent")}</h2>
         {error && <p className="px-2 py-1 text-xs text-red-600 dark:text-red-400">{error}</p>}
         {conversations === null && !error && (
           <div className="space-y-1 px-2" aria-busy="true">
@@ -41,7 +44,7 @@ export function ChatSidebar({ conversations, error, activeId, onNew, onRename, o
             ))}
           </div>
         )}
-        {conversations?.length === 0 && <p className="px-2 py-1 text-sm text-fg-muted">Chưa có cuộc trò chuyện nào.</p>}
+        {conversations?.length === 0 && <p className="px-2 py-1 text-sm text-fg-muted">{t("sidebar.empty")}</p>}
         <ul className="space-y-0.5">
           {conversations?.map((c) => {
             const active = c.id === activeId;
@@ -52,13 +55,13 @@ export function ChatSidebar({ conversations, error, activeId, onNew, onRename, o
                     className="flex items-center gap-1 px-1"
                     onSubmit={async (e) => {
                       e.preventDefault();
-                      const t = draft.trim();
-                      if (t && t !== c.title) await onRename(c.id, t);
+                      const title = draft.trim();
+                      if (title && title !== c.title) await onRename(c.id, title);
                       setEditing(null);
                     }}
                   >
                     <label className="sr-only" htmlFor={`rename-${c.id}`}>
-                      Tên cuộc trò chuyện
+                      {t("sidebar.renameLabel")}
                     </label>
                     <input
                       id={`rename-${c.id}`}
@@ -69,10 +72,10 @@ export function ChatSidebar({ conversations, error, activeId, onNew, onRename, o
                       onChange={(e) => setDraft(e.target.value)}
                       onKeyDown={(e) => e.key === "Escape" && setEditing(null)}
                     />
-                    <button className="btn-icon" type="submit" aria-label="Lưu tên">
+                    <button className="btn-icon" type="submit" aria-label={t("sidebar.saveName")}>
                       <Check className="h-4 w-4" />
                     </button>
-                    <button className="btn-icon" type="button" aria-label="Hủy" onClick={() => setEditing(null)}>
+                    <button className="btn-icon" type="button" aria-label={t("common.cancel")} onClick={() => setEditing(null)}>
                       <X className="h-4 w-4" />
                     </button>
                   </form>
@@ -82,7 +85,7 @@ export function ChatSidebar({ conversations, error, activeId, onNew, onRename, o
             if (confirmDel === c.id) {
               return (
                 <li key={c.id} className="rounded-md bg-red-50 px-2 py-1.5 text-sm dark:bg-red-950/40">
-                  <p className="mb-1">Xóa “{c.title || "Không tiêu đề"}”?</p>
+                  <p className="mb-1">{t("sidebar.confirmDelete", { title: c.title || t("sidebar.untitled") })}</p>
                   <div className="flex gap-1">
                     <button
                       className="btn-danger px-2 py-1 text-xs"
@@ -91,10 +94,10 @@ export function ChatSidebar({ conversations, error, activeId, onNew, onRename, o
                         setConfirmDel(null);
                       }}
                     >
-                      Xóa
+                      {t("common.delete")}
                     </button>
                     <button className="btn-ghost px-2 py-1 text-xs" onClick={() => setConfirmDel(null)}>
-                      Hủy
+                      {t("common.cancel")}
                     </button>
                   </div>
                 </li>
@@ -111,12 +114,12 @@ export function ChatSidebar({ conversations, error, activeId, onNew, onRename, o
                   }`}
                   title={c.title}
                 >
-                  {c.title || "Không tiêu đề"}
+                  {c.title || t("sidebar.untitled")}
                 </Link>
                 <div className="absolute right-1 top-1/2 flex -translate-y-1/2 opacity-100 md:opacity-0 md:group-focus-within:opacity-100 md:group-hover:opacity-100">
                   <button
                     className="btn-icon h-7 w-7"
-                    aria-label={`Đổi tên “${c.title}”`}
+                    aria-label={t("sidebar.rename", { title: c.title })}
                     onClick={() => {
                       setDraft(c.title);
                       setEditing(c.id);
@@ -124,7 +127,7 @@ export function ChatSidebar({ conversations, error, activeId, onNew, onRename, o
                   >
                     <Pencil className="h-3.5 w-3.5" />
                   </button>
-                  <button className="btn-icon h-7 w-7" aria-label={`Xóa “${c.title}”`} onClick={() => setConfirmDel(c.id)}>
+                  <button className="btn-icon h-7 w-7" aria-label={t("sidebar.delete", { title: c.title })} onClick={() => setConfirmDel(c.id)}>
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
                 </div>
@@ -136,22 +139,23 @@ export function ChatSidebar({ conversations, error, activeId, onNew, onRename, o
       <div className="border-t border-line p-2">
         {me && me.org.plan === "free" && (
           <Link href="/pricing" className="btn-ghost mb-1 w-full justify-start text-brand">
-            <Sparkles className="h-4 w-4" aria-hidden /> Nâng cấp lên Pro
+            <Sparkles className="h-4 w-4" aria-hidden /> {t("pricing.upgradeTo", { plan: planName(t, "pro") })}
           </Link>
         )}
         {user?.is_admin && (
           <Link href="/admin" className="btn-ghost w-full justify-start">
-            <Shield className="h-4 w-4" aria-hidden /> Quản trị
+            <Shield className="h-4 w-4" aria-hidden /> {t("nav.admin")}
           </Link>
         )}
         <Link href="/account" className="btn-ghost w-full justify-start">
           <Settings className="h-4 w-4" aria-hidden />
-          <span className="min-w-0 flex-1 truncate text-left">{user?.name || user?.email || "Tài khoản"}</span>
-          {me && <span className="badge bg-brand-soft text-brand">{PLAN_NAMES[me.org.plan] ?? me.org.plan}</span>}
+          <span className="min-w-0 flex-1 truncate text-left">{user?.name || user?.email || t("nav.account")}</span>
+          {me && <span className="badge bg-brand-soft text-brand">{planName(t, me.org.plan)}</span>}
         </Link>
         <button className="btn-ghost w-full justify-start" onClick={() => void signOut()}>
-          <LogOut className="h-4 w-4" aria-hidden /> Đăng xuất
+          <LogOut className="h-4 w-4" aria-hidden /> {t("nav.logout")}
         </button>
+        <LanguageSwitcher className="mt-1 px-3" />
       </div>
     </div>
   );

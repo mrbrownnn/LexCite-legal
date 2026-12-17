@@ -9,6 +9,8 @@ import { useAuth } from "@/components/auth/AuthProvider";
 import { AuthCard, Divider, GoogleButton } from "@/components/auth/AuthCard";
 import { Alert } from "@/components/ui/Alert";
 import { safeNext } from "@/lib/nav";
+import { useI18n } from "@/lib/i18n/I18nProvider";
+import { rich } from "@/lib/i18n/rich";
 
 function RegisterForm() {
   const router = useRouter();
@@ -21,6 +23,7 @@ function RegisterForm() {
   const [agree, setAgree] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const { t, locale } = useI18n();
 
   useEffect(() => {
     if (status === "authenticated" && !busy) router.replace(next);
@@ -29,7 +32,7 @@ function RegisterForm() {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (password.length < 8) {
-      setError("Mật khẩu cần tối thiểu 8 ký tự.");
+      setError(t("password.min8"));
       return;
     }
     setBusy(true);
@@ -37,7 +40,7 @@ function RegisterForm() {
     try {
       const auth = await api.post<AuthResponse>(
         "/auth/register",
-        { name: name.trim(), email: email.trim(), password },
+        { name: name.trim(), email: email.trim(), password, locale },
         { auth: false },
       );
       signIn(auth);
@@ -49,20 +52,20 @@ function RegisterForm() {
   }
 
   return (
-    <AuthCard title="Tạo tài khoản miễn phí" subtitle="Mình sẽ gửi email để bạn xác minh địa chỉ.">
+    <AuthCard title={t("register.title")} subtitle={t("register.subtitle")}>
       <GoogleButton next={next} />
       <Divider />
       <form onSubmit={submit} className="space-y-4">
         {error && <Alert tone="error">{error}</Alert>}
         <div>
           <label htmlFor="name" className="label">
-            Tên của bạn
+            {t("register.name")}
           </label>
           <input id="name" className="input" autoComplete="name" required value={name} onChange={(e) => setName(e.target.value)} />
         </div>
         <div>
           <label htmlFor="email" className="label">
-            Email
+            {t("auth.email")}
           </label>
           <input
             id="email"
@@ -76,7 +79,7 @@ function RegisterForm() {
         </div>
         <div>
           <label htmlFor="password" className="label">
-            Mật khẩu
+            {t("auth.password")}
           </label>
           <input
             id="password"
@@ -90,31 +93,34 @@ function RegisterForm() {
             onChange={(e) => setPassword(e.target.value)}
           />
           <p id="pw-hint" className="mt-1 text-xs text-fg-muted">
-            Tối thiểu 8 ký tự. Nên kết hợp chữ, số và ký hiệu.
+            {t("register.pwHint")}
           </p>
         </div>
         <label className="flex items-start gap-2 text-sm">
           <input type="checkbox" className="mt-1 accent-[var(--brand)]" checked={agree} onChange={(e) => setAgree(e.target.checked)} required />
           <span>
-            Mình đồng ý với{" "}
-            <Link href="/terms" className="link" target="_blank">
-              Điều khoản sử dụng
-            </Link>{" "}
-            và{" "}
-            <Link href="/privacy" className="link" target="_blank">
-              Chính sách quyền riêng tư
-            </Link>
-            .
+            {rich(t("register.agree"), {
+              terms: (c) => (
+                <Link href="/terms" className="link" target="_blank">
+                  {c}
+                </Link>
+              ),
+              privacy: (c) => (
+                <Link href="/privacy" className="link" target="_blank">
+                  {c}
+                </Link>
+              ),
+            })}
           </span>
         </label>
         <button type="submit" className="btn-primary w-full py-2.5" disabled={busy || !agree}>
-          {busy ? "Đang tạo tài khoản…" : "Đăng ký"}
+          {busy ? t("register.submitting") : t("register.submit")}
         </button>
       </form>
       <p className="mt-6 text-center text-sm text-fg-muted">
-        Đã có tài khoản?{" "}
+        {t("register.haveAccount")}{" "}
         <Link href="/login" className="link font-medium">
-          Đăng nhập
+          {t("nav.login")}
         </Link>
       </p>
     </AuthCard>

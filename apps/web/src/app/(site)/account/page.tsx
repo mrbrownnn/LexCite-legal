@@ -8,14 +8,17 @@ import { useAuth } from "@/components/auth/AuthProvider";
 import { PageTitle, Section } from "@/components/account/AccountNav";
 import { TwoFactorSection } from "@/components/account/TwoFactorSection";
 import { Alert } from "@/components/ui/Alert";
+import { useT } from "@/lib/i18n/I18nProvider";
+import { LanguageSwitcher } from "@/components/site/LanguageSwitcher";
 
 function ProfileSection() {
   const { user, reloadMe } = useAuth();
   const [name, setName] = useState(user?.name ?? "");
   const [msg, setMsg] = useState<{ tone: "success" | "error"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const t = useT();
   return (
-    <Section title="Hồ sơ">
+    <Section title={t("account.profile")}>
       <form
         className="space-y-4"
         onSubmit={async (e) => {
@@ -25,7 +28,7 @@ function ProfileSection() {
           try {
             await api.patch<User>("/me", { name: name.trim() });
             await reloadMe();
-            setMsg({ tone: "success", text: "Đã lưu tên của bạn." });
+            setMsg({ tone: "success", text: t("account.nameSaved") });
           } catch (err) {
             setMsg({ tone: "error", text: errorMessage(err) });
           } finally {
@@ -37,19 +40,24 @@ function ProfileSection() {
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label htmlFor="name" className="label">
-              Tên hiển thị
+              {t("account.displayName")}
             </label>
             <input id="name" className="input" required maxLength={100} value={name} onChange={(e) => setName(e.target.value)} />
           </div>
           <div>
             <label htmlFor="email" className="label">
-              Email
+              {t("auth.email")}
             </label>
             <input id="email" className="input bg-surface-2" value={user?.email ?? ""} readOnly aria-readonly />
           </div>
+          <div>
+            <span className="label">{t("common.language")}</span>
+            <LanguageSwitcher />
+            <p className="mt-1 text-xs text-fg-muted">{t("account.languageHint")}</p>
+          </div>
         </div>
         <button className="btn-primary" disabled={busy || !name.trim()}>
-          {busy ? "Đang lưu…" : "Lưu thay đổi"}
+          {busy ? t("common.saving") : t("account.saveChanges")}
         </button>
       </form>
     </Section>
@@ -60,20 +68,20 @@ function EmailSection() {
   const { user } = useAuth();
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const t = useT();
   if (!user) return null;
   return (
-    <Section title="Xác minh email">
+    <Section title={t("verify.title")}>
       {user.email_verified ? (
         <p className="flex items-center gap-2 text-sm">
-          <CheckCircle2 className="h-4 w-4 text-emerald-600" aria-hidden /> Email {user.email} đã được xác minh.
+          <CheckCircle2 className="h-4 w-4 text-emerald-600" aria-hidden /> {t("account.emailVerified", { email: user.email })}
         </p>
       ) : (
         <div className="space-y-3">
           <p className="flex items-center gap-2 text-sm">
-            <MailWarning className="h-4 w-4 text-amber-600" aria-hidden /> Email chưa được xác minh. Một số tính năng có thể bị hạn
-            chế.
+            <MailWarning className="h-4 w-4 text-amber-600" aria-hidden /> {t("account.emailUnverified")}
           </p>
-          {sent && <Alert tone="success">Đã gửi lại email xác minh. Bạn kiểm tra hộp thư (cả mục spam) nhé.</Alert>}
+          {sent && <Alert tone="success">{t("account.verificationResent")}</Alert>}
           {error && <Alert tone="error">{error}</Alert>}
           <button
             className="btn-secondary"
@@ -88,7 +96,7 @@ function EmailSection() {
               }
             }}
           >
-            Gửi lại email xác minh
+            {t("account.resendVerification")}
           </button>
         </div>
       )}
@@ -102,14 +110,15 @@ function PasswordSection() {
   const [pw2, setPw2] = useState("");
   const [msg, setMsg] = useState<{ tone: "success" | "error"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const t = useT();
   return (
-    <Section title="Đổi mật khẩu" description="Sau khi đổi, các thiết bị khác sẽ bị đăng xuất.">
+    <Section title={t("account.changePassword")} description={t("account.changePasswordDesc")}>
       <form
         className="space-y-4"
         onSubmit={async (e) => {
           e.preventDefault();
-          if (pw.length < 8) return setMsg({ tone: "error", text: "Mật khẩu mới cần tối thiểu 8 ký tự." });
-          if (pw !== pw2) return setMsg({ tone: "error", text: "Hai mật khẩu mới chưa khớp." });
+          if (pw.length < 8) return setMsg({ tone: "error", text: t("password.min8") });
+          if (pw !== pw2) return setMsg({ tone: "error", text: t("password.mismatch") });
           setBusy(true);
           setMsg(null);
           try {
@@ -117,7 +126,7 @@ function PasswordSection() {
             setCur("");
             setPw("");
             setPw2("");
-            setMsg({ tone: "success", text: "Đã đổi mật khẩu." });
+            setMsg({ tone: "success", text: t("account.passwordChanged") });
           } catch (err) {
             setMsg({ tone: "error", text: errorMessage(err) });
           } finally {
@@ -129,26 +138,26 @@ function PasswordSection() {
         <div className="grid gap-4 sm:grid-cols-3">
           <div>
             <label htmlFor="cur" className="label">
-              Mật khẩu hiện tại
+              {t("account.currentPassword")}
             </label>
             <input id="cur" type="password" className="input" autoComplete="current-password" required value={cur} onChange={(e) => setCur(e.target.value)} />
           </div>
           <div>
             <label htmlFor="new" className="label">
-              Mật khẩu mới
+              {t("password.new")}
             </label>
             <input id="new" type="password" className="input" autoComplete="new-password" minLength={8} required value={pw} onChange={(e) => setPw(e.target.value)} />
           </div>
           <div>
             <label htmlFor="new2" className="label">
-              Nhập lại
+              {t("account.repeat")}
             </label>
             <input id="new2" type="password" className="input" autoComplete="new-password" minLength={8} required value={pw2} onChange={(e) => setPw2(e.target.value)} />
           </div>
         </div>
-        <p className="text-xs text-fg-muted">Nếu bạn đăng ký bằng Google và chưa có mật khẩu, hãy dùng “Quên mật khẩu” để tạo.</p>
+        <p className="text-xs text-fg-muted">{t("account.googleHint")}</p>
         <button className="btn-primary" disabled={busy}>
-          {busy ? "Đang lưu…" : "Đổi mật khẩu"}
+          {busy ? t("common.saving") : t("account.changePassword")}
         </button>
       </form>
     </Section>
@@ -156,9 +165,10 @@ function PasswordSection() {
 }
 
 export default function AccountPage() {
+  const t = useT();
   return (
     <>
-      <PageTitle>Hồ sơ & bảo mật</PageTitle>
+      <PageTitle>{t("account.nav.profile")}</PageTitle>
       <ProfileSection />
       <EmailSection />
       <PasswordSection />

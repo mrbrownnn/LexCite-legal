@@ -1,3 +1,7 @@
+"use client";
+
+import { useT } from "@/lib/i18n/I18nProvider";
+
 export function AuthCard({ title, subtitle, children }: { title: string; subtitle?: React.ReactNode; children: React.ReactNode }) {
   return (
     <div className="mx-auto flex w-full max-w-md flex-col px-4 py-12 md:py-16">
@@ -11,6 +15,7 @@ export function AuthCard({ title, subtitle, children }: { title: string; subtitl
 }
 
 export function GoogleButton({ next }: { next: string }) {
+  const t = useT();
   return (
     <a href={`/api/v1/auth/google/start?next=${encodeURIComponent(next)}`} className="btn-secondary w-full py-2.5">
       <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden>
@@ -19,16 +24,17 @@ export function GoogleButton({ next }: { next: string }) {
         <path fill="#FBBC05" d="M5.3 14.3a7.2 7.2 0 0 1 0-4.6V6.6H1.3a12 12 0 0 0 0 10.8l4-3.1z" />
         <path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4A12 12 0 0 0 1.3 6.6l4 3.1c.9-2.9 3.6-4.9 6.7-4.9z" />
       </svg>
-      Đăng nhập với Google
+      {t("auth.google")}
     </a>
   );
 }
 
 export function Divider() {
+  const t = useT();
   return (
     <div className="my-5 flex items-center gap-3 text-xs text-fg-muted" role="separator">
       <span className="h-px flex-1 bg-line" />
-      hoặc
+      {t("common.or")}
       <span className="h-px flex-1 bg-line" />
     </div>
   );

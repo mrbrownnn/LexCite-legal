@@ -9,17 +9,19 @@ import { useAuth } from "@/components/auth/AuthProvider";
 import { AuthCard, Divider, GoogleButton } from "@/components/auth/AuthCard";
 import { Alert } from "@/components/ui/Alert";
 import { safeNext } from "@/lib/nav";
+import { useT } from "@/lib/i18n/I18nProvider";
 
 function LoginForm() {
   const router = useRouter();
   const params = useSearchParams();
   const next = safeNext(params.get("next"));
   const { status, signIn } = useAuth();
+  const t = useT();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [totp, setTotp] = useState("");
   const [needTotp, setNeedTotp] = useState(false);
-  const [error, setError] = useState<string | null>(params.get("error") ? "Đăng nhập bằng Google chưa thành công, bạn thử lại nhé." : null);
+  const [error, setError] = useState<string | null>(params.get("error") ? t("auth.callback.failed") : null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -41,7 +43,7 @@ function LoginForm() {
         setNeedTotp(true);
         setError(null);
       } else if (err instanceof ApiError && err.code === "rate_limited") {
-        setError(`Bạn đã thử quá nhiều lần. Vui lòng đợi ${err.retryAfter ?? 60} giây rồi thử lại.`);
+        setError(t("login.tooMany", { seconds: err.retryAfter ?? 60 }));
       } else {
         setError(errorMessage(err));
       }
@@ -51,7 +53,7 @@ function LoginForm() {
   }
 
   return (
-    <AuthCard title="Chào mừng bạn quay lại" subtitle="Đăng nhập để tiếp tục hỏi đáp pháp luật.">
+    <AuthCard title={t("login.title")} subtitle={t("login.subtitle")}>
       <GoogleButton next={next} />
       <Divider />
       <form onSubmit={submit} className="space-y-4" noValidate={false}>
@@ -60,7 +62,7 @@ function LoginForm() {
           <>
             <div>
               <label htmlFor="email" className="label">
-                Email
+                {t("auth.email")}
               </label>
               <input
                 id="email"
@@ -75,10 +77,10 @@ function LoginForm() {
             <div>
               <div className="flex items-center justify-between">
                 <label htmlFor="password" className="label">
-                  Mật khẩu
+                  {t("auth.password")}
                 </label>
                 <Link href="/forgot-password" className="link mb-1 text-xs">
-                  Quên mật khẩu?
+                  {t("login.forgot")}
                 </Link>
               </div>
               <input
@@ -95,10 +97,10 @@ function LoginForm() {
         ) : (
           <div>
             <Alert tone="info" className="mb-3">
-              Tài khoản đã bật xác thực 2 bước. Nhập mã 6 số trong ứng dụng xác thực của bạn.
+              {t("login.totpInfo")}
             </Alert>
             <label htmlFor="totp" className="label">
-              Mã xác thực
+              {t("login.totpLabel")}
             </label>
             <input
               id="totp"
@@ -113,18 +115,18 @@ function LoginForm() {
               onChange={(e) => setTotp(e.target.value.replace(/\D/g, "").slice(0, 6))}
             />
             <button type="button" className="link mt-2 text-xs" onClick={() => setNeedTotp(false)}>
-              Quay lại
+              {t("common.back")}
             </button>
           </div>
         )}
         <button type="submit" className="btn-primary w-full py-2.5" disabled={busy || (needTotp && totp.length !== 6)}>
-          {busy ? "Đang đăng nhập…" : "Đăng nhập"}
+          {busy ? t("login.submitting") : t("nav.login")}
         </button>
       </form>
       <p className="mt-6 text-center text-sm text-fg-muted">
-        Chưa có tài khoản?{" "}
+        {t("login.noAccount")}{" "}
         <Link href={`/register${next !== "/chat" ? `?next=${encodeURIComponent(next)}` : ""}`} className="link font-medium">
-          Đăng ký miễn phí
+          {t("login.registerFree")}
         </Link>
       </p>
     </AuthCard>

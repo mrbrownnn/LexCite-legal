@@ -1,8 +1,8 @@
-import type { Metadata } from "next";
+import { metaTitle } from "@/lib/i18n/server";
 import { RequireAuth } from "@/components/auth/RequireAuth";
 import { AccountNav } from "@/components/account/AccountNav";
 
-export const metadata: Metadata = { title: "Tài khoản" };
+export const generateMetadata = metaTitle("nav.account");
 
 export default function AccountLayout({ children }: { children: React.ReactNode }) {
   return (

@@ -5,18 +5,20 @@ import { useState } from "react";
 import { api, errorMessage } from "@/lib/api";
 import { AuthCard } from "@/components/auth/AuthCard";
 import { Alert } from "@/components/ui/Alert";
+import { useT } from "@/lib/i18n/I18nProvider";
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const t = useT();
 
   return (
-    <AuthCard title="Quên mật khẩu" subtitle="Nhập email đăng ký, mình sẽ gửi liên kết đặt lại mật khẩu.">
+    <AuthCard title={t("auth.forgot.title")} subtitle={t("auth.forgot.subtitle")}>
       {sent ? (
         <Alert tone="success">
-          Nếu email này đã đăng ký, bạn sẽ nhận được liên kết đặt lại mật khẩu trong vài phút. Nhớ kiểm tra cả thư mục spam nhé.
+          {t("auth.forgot.sent")}
         </Alert>
       ) : (
         <form
@@ -38,18 +40,18 @@ export default function ForgotPasswordPage() {
           {error && <Alert tone="error">{error}</Alert>}
           <div>
             <label htmlFor="email" className="label">
-              Email
+              {t("auth.email")}
             </label>
             <input id="email" type="email" required className="input" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
           </div>
           <button className="btn-primary w-full py-2.5" disabled={busy}>
-            {busy ? "Đang gửi…" : "Gửi liên kết"}
+            {busy ? t("common.sending") : t("auth.forgot.submit")}
           </button>
         </form>
       )}
       <p className="mt-6 text-center text-sm">
         <Link href="/login" className="link">
-          Quay lại đăng nhập
+          {t("auth.backToLogin")}
         </Link>
       </p>
     </AuthCard>

@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { api, errorMessage } from "@/lib/api";
 import { AuthCard } from "@/components/auth/AuthCard";
 import { Alert } from "@/components/ui/Alert";
+import { useT } from "@/lib/i18n/I18nProvider";
 
 function ResetForm() {
   const token = useSearchParams().get("token") || "";
@@ -14,25 +15,26 @@ function ResetForm() {
   const [done, setDone] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const t = useT();
 
   if (!token) {
     return (
-      <AuthCard title="Đặt lại mật khẩu">
-        <Alert tone="error">Liên kết không hợp lệ hoặc thiếu mã. Bạn yêu cầu liên kết mới nhé.</Alert>
+      <AuthCard title={t("reset.title")}>
+        <Alert tone="error">{t("reset.invalid")}</Alert>
         <Link href="/forgot-password" className="btn-primary mt-4 w-full">
-          Gửi lại liên kết
+          {t("reset.resend")}
         </Link>
       </AuthCard>
     );
   }
 
   return (
-    <AuthCard title="Đặt lại mật khẩu" subtitle="Sau khi đổi, mọi thiết bị đang đăng nhập sẽ bị đăng xuất.">
+    <AuthCard title={t("reset.title")} subtitle={t("reset.subtitle")}>
       {done ? (
         <>
-          <Alert tone="success">Đã đặt lại mật khẩu. Bạn đăng nhập bằng mật khẩu mới nhé.</Alert>
+          <Alert tone="success">{t("reset.done")}</Alert>
           <Link href="/login" className="btn-primary mt-4 w-full">
-            Đăng nhập
+            {t("nav.login")}
           </Link>
         </>
       ) : (
@@ -40,8 +42,8 @@ function ResetForm() {
           className="space-y-4"
           onSubmit={async (e) => {
             e.preventDefault();
-            if (pw.length < 8) return setError("Mật khẩu cần tối thiểu 8 ký tự.");
-            if (pw !== pw2) return setError("Hai mật khẩu chưa khớp.");
+            if (pw.length < 8) return setError(t("password.min8"));
+            if (pw !== pw2) return setError(t("password.mismatch"));
             setBusy(true);
             setError(null);
             try {
@@ -57,18 +59,18 @@ function ResetForm() {
           {error && <Alert tone="error">{error}</Alert>}
           <div>
             <label htmlFor="pw" className="label">
-              Mật khẩu mới
+              {t("password.new")}
             </label>
             <input id="pw" type="password" className="input" autoComplete="new-password" minLength={8} required value={pw} onChange={(e) => setPw(e.target.value)} />
           </div>
           <div>
             <label htmlFor="pw2" className="label">
-              Nhập lại mật khẩu mới
+              {t("password.newRepeat")}
             </label>
             <input id="pw2" type="password" className="input" autoComplete="new-password" minLength={8} required value={pw2} onChange={(e) => setPw2(e.target.value)} />
           </div>
           <button className="btn-primary w-full py-2.5" disabled={busy}>
-            {busy ? "Đang lưu…" : "Đặt lại mật khẩu"}
+            {busy ? t("common.saving") : t("reset.title")}
           </button>
         </form>
       )}

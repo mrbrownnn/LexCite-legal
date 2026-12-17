@@ -1,14 +1,15 @@
-import type { Metadata } from "next";
+import { getServerI18n, metaTitle } from "@/lib/i18n/server";
 import { PricingClient } from "./PricingClient";
 
-export const metadata: Metadata = { title: "Bảng giá" };
+export const generateMetadata = metaTitle("nav.pricing");
 
-export default function PricingPage() {
+export default async function PricingPage() {
+  const { t } = await getServerI18n();
   return (
     <div className="mx-auto max-w-6xl px-4 py-14">
       <div className="mx-auto max-w-2xl text-center">
-        <h1 className="text-3xl font-semibold md:text-4xl">Bảng giá đơn giản, minh bạch</h1>
-        <p className="mt-3 text-fg-muted">Bắt đầu miễn phí. Nâng cấp khi bạn cần hỏi nhiều hơn hoặc làm việc theo nhóm.</p>
+        <h1 className="text-3xl font-semibold md:text-4xl">{t("pricing.title")}</h1>
+        <p className="mt-3 text-fg-muted">{t("pricing.subtitle")}</p>
       </div>
       <PricingClient />
     </div>

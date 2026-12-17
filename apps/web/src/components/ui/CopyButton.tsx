@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Check, Copy } from "lucide-react";
+import { useT } from "@/lib/i18n/I18nProvider";
 
 export async function copyText(text: string): Promise<boolean> {
   try {
@@ -24,14 +25,16 @@ export async function copyText(text: string): Promise<boolean> {
   }
 }
 
-export function CopyButton({ text, label = "Sao chép", className = "btn-icon" }: { text: string; label?: string; className?: string }) {
+export function CopyButton({ text, label, className = "btn-icon" }: { text: string; label?: string; className?: string }) {
+  const t = useT();
   const [done, setDone] = useState(false);
+  const idle = label ?? t("common.copy");
   return (
     <button
       type="button"
       className={className}
-      aria-label={done ? "Đã sao chép" : label}
-      title={done ? "Đã sao chép" : label}
+      aria-label={done ? t("common.copied") : idle}
+      title={done ? t("common.copied") : idle}
       onClick={async () => {
         if (await copyText(text)) {
           setDone(true);

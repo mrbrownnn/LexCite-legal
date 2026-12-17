@@ -8,6 +8,7 @@ import { AuthCard } from "@/components/auth/AuthCard";
 import { Alert } from "@/components/ui/Alert";
 import { Spinner } from "@/components/ui/Spinner";
 import { safeNext } from "@/lib/nav";
+import { useT } from "@/lib/i18n/I18nProvider";
 
 function Callback() {
   const params = useSearchParams();
@@ -15,6 +16,7 @@ function Callback() {
   const { restore } = useAuth();
   const next = safeNext(params.get("next"));
   const [failed, setFailed] = useState(false);
+  const t = useT();
 
   useEffect(() => {
     let cancelled = false;
@@ -30,16 +32,16 @@ function Callback() {
   }, [restore, router, next]);
 
   return (
-    <AuthCard title="Đang đăng nhập…">
+    <AuthCard title={t("auth.callback.title")}>
       {failed ? (
         <>
-          <Alert tone="error">Đăng nhập bằng Google chưa thành công. Bạn thử lại nhé.</Alert>
+          <Alert tone="error">{t("auth.callback.failed")}</Alert>
           <Link href="/login" className="btn-primary mt-4 w-full">
-            Quay lại đăng nhập
+            {t("auth.backToLogin")}
           </Link>
         </>
       ) : (
-        <Spinner label="Đang hoàn tất đăng nhập với Google…" />
+        <Spinner label={t("auth.callback.finishing")} />
       )}
     </AuthCard>
   );

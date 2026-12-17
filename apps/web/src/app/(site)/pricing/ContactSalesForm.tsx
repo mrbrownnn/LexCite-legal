@@ -5,6 +5,7 @@ import { CheckCircle2 } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { Alert } from "@/components/ui/Alert";
+import { useT } from "@/lib/i18n/I18nProvider";
 
 /** Form "Liên hệ tư vấn gói Business" -> POST /sales/leads. Đã đăng nhập thì gắn kèm tổ chức hiện tại. */
 export function ContactSalesForm({ onDone }: { onDone?: () => void }) {
@@ -17,16 +18,17 @@ export function ContactSalesForm({ onDone }: { onDone?: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
+  const t = useT();
 
   if (sent) {
     return (
       <div className="text-center">
         <CheckCircle2 className="mx-auto h-8 w-8 text-brand" aria-hidden />
-        <p className="mt-3 font-medium">Đã gửi yêu cầu tư vấn.</p>
-        <p className="mt-1 text-sm text-fg-muted">Bộ phận kinh doanh sẽ liên hệ với bạn qua email trong 1 ngày làm việc.</p>
+        <p className="mt-3 font-medium">{t("sales.sentTitle")}</p>
+        <p className="mt-1 text-sm text-fg-muted">{t("sales.sentBody")}</p>
         {onDone && (
           <button className="btn-secondary mt-4" onClick={onDone}>
-            Đóng
+            {t("common.close")}
           </button>
         )}
       </div>
@@ -59,25 +61,25 @@ export function ContactSalesForm({ onDone }: { onDone?: () => void }) {
       {error && <Alert tone="error">{error}</Alert>}
       <div>
         <label htmlFor="lead-name" className="label">
-          Họ và tên
+          {t("sales.name")}
         </label>
         <input id="lead-name" className="input" required maxLength={120} value={name} onChange={(e) => setName(e.target.value)} />
       </div>
       <div>
         <label htmlFor="lead-email" className="label">
-          Email công việc
+          {t("sales.email")}
         </label>
         <input id="lead-email" type="email" className="input" required value={email} onChange={(e) => setEmail(e.target.value)} />
       </div>
       <div>
         <label htmlFor="lead-company" className="label">
-          Công ty / tổ chức
+          {t("sales.company")}
         </label>
         <input id="lead-company" className="input" required maxLength={200} value={company} onChange={(e) => setCompany(e.target.value)} />
       </div>
       <div>
         <label htmlFor="lead-size" className="label">
-          Số thành viên
+          {t("sales.teamSize")}
         </label>
         <input
           id="lead-size"
@@ -92,7 +94,7 @@ export function ContactSalesForm({ onDone }: { onDone?: () => void }) {
       </div>
       <div>
         <label htmlFor="lead-message" className="label">
-          Nhu cầu của bạn (không bắt buộc)
+          {t("sales.message")}
         </label>
         <textarea
           id="lead-message"
@@ -103,7 +105,7 @@ export function ContactSalesForm({ onDone }: { onDone?: () => void }) {
         />
       </div>
       <button className="btn-primary w-full py-2.5" disabled={busy}>
-        {busy ? "Đang gửi…" : "Gửi yêu cầu tư vấn"}
+        {busy ? t("common.sending") : t("sales.submit")}
       </button>
     </form>
   );

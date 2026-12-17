@@ -8,6 +8,8 @@ import { AuthCard } from "@/components/auth/AuthCard";
 import { Alert } from "@/components/ui/Alert";
 import { Spinner } from "@/components/ui/Spinner";
 import { useAuth } from "@/components/auth/AuthProvider";
+import { useT } from "@/lib/i18n/I18nProvider";
+import { rich } from "@/lib/i18n/rich";
 
 // Tránh gửi trùng khi React StrictMode chạy effect hai lần (mã chỉ dùng được một lần)
 const attempts = new Map<string, Promise<void>>();
@@ -15,8 +17,9 @@ const attempts = new Map<string, Promise<void>>();
 function Verify() {
   const token = useSearchParams().get("token") || "";
   const { status: authStatus, reloadMe } = useAuth();
+  const t = useT();
   const [state, setState] = useState<"loading" | "ok" | "error">(token ? "loading" : "error");
-  const [error, setError] = useState<string>(token ? "" : "Liên kết xác minh không hợp lệ.");
+  const [error, setError] = useState<string>(token ? "" : t("verify.invalid"));
 
   useEffect(() => {
     if (!token) return;
@@ -44,25 +47,27 @@ function Verify() {
   }, [token, reloadMe]);
 
   return (
-    <AuthCard title="Xác minh email">
-      {state === "loading" && <Spinner label="Đang xác minh…" />}
+    <AuthCard title={t("verify.title")}>
+      {state === "loading" && <Spinner label={t("verify.loading")} />}
       {state === "ok" && (
         <>
-          <Alert tone="success">Email của bạn đã được xác minh. Cảm ơn bạn!</Alert>
+          <Alert tone="success">{t("verify.ok")}</Alert>
           <Link href={authStatus === "authenticated" ? "/chat" : "/login"} className="btn-primary mt-4 w-full">
-            {authStatus === "authenticated" ? "Bắt đầu hỏi đáp" : "Đăng nhập"}
+            {authStatus === "authenticated" ? t("verify.startChat") : t("nav.login")}
           </Link>
         </>
       )}
       {state === "error" && (
         <>
-          <Alert tone="error">{error || "Liên kết đã hết hạn hoặc đã được dùng."}</Alert>
+          <Alert tone="error">{error || t("verify.expired")}</Alert>
           <p className="mt-3 text-sm text-fg-muted">
-            Bạn có thể gửi lại email xác minh trong trang{" "}
-            <Link href="/account" className="link">
-              Tài khoản
-            </Link>
-            .
+            {rich(t("verify.resendHint"), {
+              link: (c) => (
+                <Link href="/account" className="link">
+                  {c}
+                </Link>
+              ),
+            })}
           </p>
         </>
       )}
