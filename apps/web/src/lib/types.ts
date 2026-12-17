@@ -70,7 +70,8 @@ export type AnswerStatus =
   | "greeting"
   | "out_of_scope"
   | "llm_unavailable"
-  | "refused";
+  | "refused"
+  | "blocked_injection";
 
 export type FinalEvent = {
   message_id: string;

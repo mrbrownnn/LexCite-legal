@@ -49,7 +49,8 @@ function AnswerMarkdownImpl({ content, validNumbers, onCite, streaming }: Props)
   );
   return (
     <div className={`prose-answer text-[15px] ${streaming ? "caret" : ""}`}>
-      <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
+      {/* Không hiển thị ảnh hay HTML từ model: ảnh tự tải URL là kênh rò rỉ dữ liệu (prompt injection). */}
+      <ReactMarkdown remarkPlugins={[remarkGfm]} components={components} disallowedElements={["img"]} unwrapDisallowed>
         {md}
       </ReactMarkdown>
     </div>

@@ -56,7 +56,9 @@ type FinalEvent = {
   message_id: string; answer: string; disclaimer: string; sources: Source[]; cited: number[];
   suggestions: string[]; clarify: { question: string; options: string[] } | null;
   status: "ok" | "partially_verified" | "regenerated" | "no_basis" | "greeting" | "out_of_scope"
-    | "llm_unavailable" | "refused";   // 2 trạng thái cuối: LLM sự cố / từ chối, vẫn có sources, không trừ hạn mức
+    | "llm_unavailable" | "refused"   // LLM sự cố / từ chối, vẫn có sources, không trừ hạn mức
+    | "blocked_injection";           // bị chặn vì prompt injection (câu hỏi) hoặc lộ system prompt (câu trả lời);
+                                     // xem docs/security/prompt_injection.md
   verification?: { fail_ratio: number; failed: { text: string; reasons: string[] }[] };
   cost_usd: number; latency_ms: number; cached?: boolean;
   lang?: Locale;             // ngôn ngữ câu trả lời (trích dẫn luật vẫn giữ nguyên văn tiếng Việt)
@@ -137,8 +139,8 @@ Lỗi trước khi stream (429/403/401) trả JSON thường với status tươn
 
 | Method | Path | Ghi chú |
 |---|---|---|
-| GET | /documents | `[{doc_id, title, chunks, created_at}]` |
-| POST | /documents | multipart `file` (.txt .md .html .pdf .docx, <= 10 MB) -> `{doc_id, title, chunks}`; 403 `plan_required` / vượt hạn mức `private_docs` |
+| GET | /documents | `[{doc_id, title, chunks, injection_score, created_at}]` |
+| POST | /documents | multipart `file` (.txt .md .html .pdf .docx, <= 10 MB) -> `{doc_id, title, chunks, flagged_chunks, injection_score}` (chunk nghi chèn lệnh vẫn được trích dẫn nhưng được đánh dấu khi đưa vào model); 403 `plan_required` / vượt hạn mức `private_docs` |
 | DELETE | /documents/{doc_id} | 204 |
 | GET | /watches | `[{provision_id, citation, created_at, changed: boolean}]` |
 | POST | /watches | `{provision_id}` -> 201 (403 nếu gói không có `watch_provisions`) |
