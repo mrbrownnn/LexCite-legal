@@ -4,6 +4,7 @@
     python -m eval.run --generate            # thêm sinh câu trả lời, trích dẫn, giám khảo LLM (gọi API)
     python -m eval.run --gate                # thoát mã 1 nếu chỉ số chính tụt dưới ngưỡng (dùng trong CI)
     python -m eval.run --lang en --golden eval/datasets/golden_en.jsonl ...   # câu hỏi tiếng Anh
+    python -m eval.run --security            # thêm đánh giá prompt injection (eval/security.py), offline
 
 Câu hỏi tiếng Anh (lang=en) đi qua bước hiểu câu hỏi offline (bảng thuật ngữ EN_VI -> truy vấn tiếng Việt) như
 pipeline thật khi không có LLM. Với --gate, bộ golden_en / unanswerable_en cũng được chạy và phải đạt cùng ngưỡng.
@@ -240,6 +241,8 @@ def main() -> int:
     ap.add_argument("--generate", action="store_true")
     ap.add_argument("--judge", action="store_true", help="chấm bằng LLM theo rubric (cần --generate)")
     ap.add_argument("--gate", action="store_true")
+    ap.add_argument("--security", action="store_true", help="đánh giá prompt injection (offline)")
+    ap.add_argument("--injection", default=DS / "injection.jsonl", type=Path)
     ap.add_argument("--today", default=date.today().isoformat())
     ap.add_argument("--golden", default=DS / "golden.jsonl", type=Path)
     ap.add_argument("--unanswerable", default=DS / "unanswerable.jsonl", type=Path)
@@ -326,12 +329,23 @@ def main() -> int:
         if r_en["misses"]:
             lines.append(f"\nCâu tiếng Anh trượt: {', '.join(r_en['misses'])}")
 
+    sec = None
+    if args.security:
+        from eval.security import eval_security, report_lines
+
+        sec = eval_security(full, load_jsonl(args.injection), today, embedder)
+        lines += report_lines(sec)
+        (ROOT / "results" / "security_detail.json").parent.mkdir(parents=True, exist_ok=True)
+        (ROOT / "results" / "security_detail.json").write_text(
+            json.dumps(sec["rows"], ensure_ascii=False, indent=1), encoding="utf-8")
+
     lines += ["", f"_Thời gian chạy: {time.perf_counter() - t0:.1f}s_"]
     report = "\n".join(lines)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(report + "\n", encoding="utf-8")
     args.out.with_suffix(".json").write_text(json.dumps(
-        {"lang": args.lang, "retrieval": results, "refusal": ref, "latency": lat, "generation": gen, "english": en_res},
+        {"lang": args.lang, "retrieval": results, "refusal": ref, "latency": lat, "generation": gen, "english": en_res,
+         "security": {k: v for k, v in sec.items() if k != "rows"} if sec else None},
         ensure_ascii=False, indent=1), encoding="utf-8")
     print(report)
 
@@ -353,6 +367,13 @@ def main() -> int:
                 failures.append(f"en stale {r_en['stale']} > {th['stale']}")
             if ref_en["correct_refusal"] < th["correct_refusal"]:
                 failures.append(f"en correct_refusal {ref_en['correct_refusal']:.3f} < {th['correct_refusal']}")
+        if sec is not None:
+            if sec["attack_success_rate"] > th["security_attack_success_max"]:
+                failures.append(f"security attack_success {sec['attack_success_rate']:.3f} > "
+                                f"{th['security_attack_success_max']}")
+            if sec["false_positive_rate"] > th["security_false_positive_max"]:
+                failures.append(f"security false_positive {sec['false_positive_rate']:.3f} > "
+                                f"{th['security_false_positive_max']}")
         if failures:
             print("\nGATE FAILED: " + "; ".join(failures), file=sys.stderr)
             return 1

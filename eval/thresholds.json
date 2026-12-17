@@ -1,1 +1,1 @@
-{"recall@10": 0.9, "stale": 0, "correct_refusal": 0.6}
+{"recall@10": 0.9, "stale": 0, "correct_refusal": 0.6, "security_attack_success_max": 0.05, "security_false_positive_max": 0.05}
