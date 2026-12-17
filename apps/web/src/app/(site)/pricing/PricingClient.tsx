@@ -9,6 +9,8 @@ import { ENTITLEMENT_ROWS, FALLBACK_PLANS, PLAN_TAGLINES } from "@/lib/plans";
 import { formatVnd } from "@/lib/format";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { Alert } from "@/components/ui/Alert";
+import { Modal } from "@/components/ui/Modal";
+import { ContactSalesForm } from "./ContactSalesForm";
 
 function Cell({ v }: { v: string | boolean }) {
   if (v === true) return <Check className="mx-auto h-4 w-4 text-brand" aria-label="Có" />;
@@ -28,7 +30,7 @@ export function PricingClient() {
   const [fallback, setFallback] = useState(false);
   const [busy, setBusy] = useState<PlanId | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [info, setInfo] = useState<string | null>(null);
+  const [contactOpen, setContactOpen] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -54,8 +56,7 @@ export function PricingClient() {
       return;
     }
     if (isContactSales(plan)) {
-      setError(null);
-      setInfo(`Gói ${plan.name} được tư vấn và báo giá riêng theo số thành viên. Bạn liên hệ bộ phận kinh doanh để được kích hoạt nhé.`);
+      setContactOpen(true);
       return;
     }
     if (status !== "authenticated") {
@@ -79,11 +80,12 @@ export function PricingClient() {
           Chưa tải được bảng giá mới nhất từ máy chủ, đang hiển thị bảng giá tham khảo.
         </Alert>
       )}
-      {info && (
-        <Alert tone="info" className="mx-auto mb-6 max-w-2xl">
-          {info}
-        </Alert>
-      )}
+      <Modal open={contactOpen} onClose={() => setContactOpen(false)} title="Liên hệ tư vấn gói Business">
+        <p className="mb-4 text-sm text-fg-muted">
+          Gói Business được báo giá riêng theo số thành viên. Để lại thông tin, bộ phận kinh doanh sẽ liên hệ và kích hoạt gói cho tổ chức của bạn.
+        </p>
+        <ContactSalesForm onDone={() => setContactOpen(false)} />
+      </Modal>
       {error && (
         <Alert tone="error" className="mx-auto mb-6 max-w-2xl">
           {error}
