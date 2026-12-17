@@ -10,6 +10,7 @@ import asyncio
 import json
 import logging
 import secrets
+import time
 import uuid
 from datetime import date, datetime
 from typing import Literal
@@ -19,12 +20,14 @@ from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
+from apps.api import rag_traces
 from apps.api.billing import entitlements
 from apps.api.deps import AuthContext, get_auth
 from apps.api.errors import not_found, plan_required, validation
 from apps.api.i18n import LOCALES, catalog, request_locale, tr, user_locale
-from apps.api.metrics import count_error
+from apps.api.metrics import JOB_SECONDS, count_error
 from apps.api.middleware.quota import NO_CHARGE_STATUSES, VN_TZ
+from core import telemetry
 from core.conversation.memory import ConversationState
 
 log = logging.getLogger(__name__)
@@ -37,7 +40,9 @@ Lang = Literal["vi", "en"]
 
 def default_titles() -> set[str]:
     return {LEGACY_DEFAULT_TITLE} | {catalog.tr(DEFAULT_TITLE_KEY, loc) for loc in LOCALES}
-CLIENT_HIDDEN = {"type", "trace", "usage"}
+
+
+CLIENT_HIDDEN = {"type", "trace", "usage", "obs"}  # obs: dữ liệu quan sát nội bộ (rag_traces)
 
 
 class ConvIn(BaseModel):
@@ -211,6 +216,7 @@ async def feedback(message_id: UUID, body: FeedbackIn, request: Request, auth: A
             message_id, body.value, body.note, auth.user_id)
     if n is None:
         raise not_found("err.answerNotFound")
+    await rag_traces.on_feedback(request.app.state, auth.org_id, message_id, body.value)
     return Response(status_code=204)
 
 
@@ -312,6 +318,7 @@ async def ask(conv_id: UUID, body: AskIn, request: Request, auth: AuthContext = 
 
     async def produce() -> None:
         final = None
+        t_task = time.perf_counter()
         try:
             await queue.put(sse("user_message", {"id": str(user_msg_id)}))
             async for ev in run_pipeline(request, auth, ents, question, state, lang):
@@ -334,14 +341,22 @@ async def ask(conv_id: UUID, body: AskIn, request: Request, auth: AuthContext = 
             if final.get("status") in NO_CHARGE_STATUSES:
                 await st.quota.refund(auth.org_id)
             await queue.put(sse("final", client_final(final, assistant_id)))
-        except Exception:
+            await rag_traces.save(st, rag_traces.build_row(
+                final, status=final.get("status", "ok"), org_id=auth.org_id, user_id=auth.user_id,
+                conversation_id=conv_id, message_id=assistant_id, question=question))
+        except Exception as exc:
             log.exception("lỗi khi trả lời")
             await count_error(st.redis)
             if final is None:
                 await st.quota.refund(auth.org_id)
             await queue.put(sse("error", {"error": "internal_error",
-                                          "message": tr("err.answerFailed", lang)}))
+                                          "message": tr("err.answerFailed", lang),
+                                          "trace_id": telemetry.trace_id_hex()}))
+            await rag_traces.save(st, rag_traces.build_row(
+                final, status="error", org_id=auth.org_id, user_id=auth.user_id, conversation_id=conv_id,
+                question=question, obs=getattr(exc, "rag_obs", None) or {"trace_id": telemetry.trace_id_hex()}))
         finally:
+            JOB_SECONDS.labels("chat_answer").observe(time.perf_counter() - t_task)
             await queue.put(None)
 
     task = asyncio.create_task(produce())

@@ -6,12 +6,16 @@
 - Gói đặt thủ công (quản trị viên) hết hạn -> hạ về Free.
 - Xóa hội thoại cũ hơn history_days của gói.
 - Điều khoản đang theo dõi đã bị sửa đổi / có phiên bản mới -> gửi email, đánh dấu notified_at.
+- Xóa rag_traces cũ hơn RAG_TRACE_RETENTION_DAYS (30 ngày).
+
+Thời gian chạy ghi vào Redis (`metrics:jobs`) để /metrics của API phơi ra job_last_success_timestamp_seconds.
 """
 from __future__ import annotations
 
 import asyncio
 import logging
 import sys
+import time
 from pathlib import Path
 
 from apps.api.audit import audit
@@ -19,6 +23,8 @@ from apps.api.billing.subscriptions import downgrade_to_free
 from apps.api.db import Database
 from apps.api.email import make_email_sender
 from apps.api.i18n import catalog, tr
+from apps.api.metrics import record_job_run
+from apps.api.rag_traces import purge as purge_rag_traces
 from apps.api.routes.watches import provision_info
 from apps.api.settings import Settings, get_settings
 
@@ -98,7 +104,8 @@ async def daily(db: Database, settings: Settings, email=None, corpus=None) -> di
         log.warning("không nạp được bản dịch, dùng seed: %s", exc)
     out = {"grace_expired": await expire_grace(db), "manual_expired": await expire_manual(db),
            "conversations_purged": await purge_history(db),
-           "watch_emails": await notify_watches(db, corpus, email, settings.WEB_URL)}
+           "watch_emails": await notify_watches(db, corpus, email, settings.WEB_URL),
+           "rag_traces_purged": await purge_rag_traces(db, settings.RAG_TRACE_RETENTION_DAYS)}
     log.info("daily: %s", out)
     return out
 
@@ -107,12 +114,20 @@ async def _main(cmd: str) -> None:
     settings = get_settings()
     db = Database(settings.DATABASE_URL, max_size=2)
     await db.connect()
+    redis = None
+    t0, ok = time.perf_counter(), False
     try:
-        if cmd == "daily":
-            print(await daily(db, settings))
-        else:
+        if cmd != "daily":
             raise SystemExit(f"lệnh không hợp lệ: {cmd} (dùng: daily)")
+        import redis.asyncio as aioredis
+
+        redis = aioredis.from_url(settings.REDIS_URL, decode_responses=True)
+        print(await daily(db, settings))
+        ok = True
     finally:
+        if redis is not None:
+            await record_job_run(redis, f"jobs_{cmd}", time.perf_counter() - t0, ok)
+            await redis.aclose()
         await db.close()
 
 

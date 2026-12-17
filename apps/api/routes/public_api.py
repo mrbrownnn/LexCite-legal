@@ -8,6 +8,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field
 
+from apps.api import rag_traces
 from apps.api.billing import entitlements
 from apps.api.deps import AuthContext, get_principal
 from apps.api.errors import ApiError, forbidden, plan_required
@@ -49,8 +50,14 @@ async def ask(body: AskIn, request: Request, auth: AuthContext = Depends(get_pri
                 final = ev
     except Exception as exc:
         await request.app.state.quota.refund(auth.org_id)
+        await rag_traces.save(request.app.state, rag_traces.build_row(
+            None, status="error", org_id=auth.org_id, user_id=auth.user_id, question=question, source="api",
+            obs=getattr(exc, "rag_obs", None)))
         raise ApiError(500, "internal_error", "err.answerFailed") from exc
     await record_usage(request.app.state, auth, final)
     if final.get("status") in NO_CHARGE_STATUSES:
         await request.app.state.quota.refund(auth.org_id)
+    await rag_traces.save(request.app.state, rag_traces.build_row(
+        final, status=final.get("status", "ok"), org_id=auth.org_id, user_id=auth.user_id, question=question,
+        source="api"))
     return client_final(final, str(uuid.uuid4()))
