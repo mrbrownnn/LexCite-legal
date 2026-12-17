@@ -136,6 +136,7 @@ Lỗi trước khi stream (429/403/401) trả JSON thường với status tươn
 | POST | /billing/mock/complete | `{plan_id}` -> 204; chỉ bật khi `BILLING_PROVIDER=mock` (demo trọn luồng không cần Stripe) |
 | POST | /billing/portal | `{url}` |
 | POST | /billing/webhook/stripe | webhook, xác minh chữ ký, idempotent theo event id |
+| POST | /sales/leads | công khai (gửi kèm token nếu đã đăng nhập để gắn tổ chức): `{name, email, company, team_size, message?}` -> 201 `{id}`. Liên hệ tư vấn gói Business (không mua trực tuyến). Gửi email báo tới `SALES_EMAIL`. 429 `rate_limited` khi vượt `SALES_LEADS_PER_HOUR` (mặc định 5) yêu cầu/giờ/IP |
 
 ## Tổ chức (Business)
 
@@ -163,6 +164,8 @@ body `{question, as_of_date?}` -> `FinalEvent` (JSON, không stream).
 | GET | /admin/feedback | câu trả lời bị đánh giá không tốt `[{message_id, question, answer, note, created_at}]` |
 | POST | /admin/feedback/{message_id}/to-eval | 204, đưa vào `eval_candidates` |
 | GET | /admin/eval-candidates | `[{id, question, answer, note, status}]` |
+| GET | /admin/leads | yêu cầu tư vấn Business, mới nhất trước: `[{id, name, email, company, team_size, message, org_id, org_name, org_plan, created_at}]` (`org_*` null nếu người gửi chưa đăng nhập) |
+| POST | /admin/orgs/{org_id}/plan | `{plan_id, expires_at?}` -> `{org_id, plan_id, status, current_period_end, grace_until, provider: "manual"}`. Đặt gói thủ công (Business theo hợp đồng), áp dụng ngay; ghi `audit_log` (`admin_set_plan`, `plan_change`). `expires_at` phải ở tương lai; quá hạn -> về Free. 422 gói không tồn tại, 404 không có tổ chức |
 
 ## Vận hành
 
