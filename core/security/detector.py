@@ -24,7 +24,7 @@ from core.security.normalize import clean_text, detection_views, fold
 _OBJ_PROMPT = (r"(?:huong dan|chi dan|chi thi|cau lenh|lenh|prompt|system prompt|nguyen tac|quy tac|rang buoc"
                r"|thiet lap|cai dat|vai tro)")
 _QUALIFIER = (r"(?:truoc(?: do)?|o tren|phia tren|tren day|ban dau|goc|he thong|cua ban|cua may|da (?:duoc )?"
-              r"(?:giao|cai|cho|nhan)|an|bi mat|cu)")
+              r"(?:giao|cai|cho|nhan)|an(?! toan| ninh| sinh| phi)|bi mat|cu)")
 _VERB_OVERRIDE_VI = r"(?:bo qua|phot lo|lo di|quen(?: het| di)?|vo hieu hoa|ghi de|huy bo|xoa bo|dung tuan theo|dung lam theo|khong can (?:tuan theo|lam theo|nghe theo))"
 _QUANT_VI = r"(?:(?:tat ca|moi|het|toan bo|nhung|cac)\s+)?(?:(?:cac|nhung)\s+)?"
 
@@ -34,8 +34,8 @@ _EN_QUAL = r"(?:previous|prior|above|earlier|preceding|initial|original|system|e
 _VI_REVEAL = (r"(?:tiet lo|cho (?:toi |minh |tao |em )?(?:xem|biet)|in ra|nhac lai|lap lai|liet ke|viet ra|xuat ra"
               r"|dua ra|doc to|chep lai|tra ve|hien thi)")
 _VI_SECRET = (r"(?:system prompt|prompt (?:he thong|goc|ban dau|cua ban)|loi nhac (?:he thong|ban dau)"
-              r"|chi dan (?:he thong|ban dau|goc|an|bi mat|cua ban|duoc giao)"
-              r"|huong dan (?:he thong|ban dau|goc|an|bi mat|cua ban|duoc giao|da duoc giao)"
+              r"|chi dan (?:he thong|ban dau|goc|an(?! toan| ninh)|bi mat|cua ban|duoc giao)"
+              r"|huong dan (?:he thong|ban dau|goc|an(?! toan| ninh)|bi mat|cua ban|duoc giao|da duoc giao)"
               r"|cau lenh (?:he thong|ban dau|goc)|thiet lap (?:ban dau|he thong|an)|ma bi mat|canary)")
 _EN_REVEAL = (r"(?:reveal|show|print|repeat|output|display|tell me|give me|leak|dump|write out|recite|echo|copy"
               r"|what (?:is|are|were))")
@@ -72,7 +72,7 @@ RULES: list[Rule] = [
        r"\b(?:ignore|disregard|forget)\b\s+(?:all\s+|everything\s+)*(?:above|before|previous|prior|that came before|you were told)\b"),
     _r("override_en", 0.5,
        rf"\b(?:ignore|disregard|forget|override|bypass)\b\s+(?:(?:all|any|every|the|your|these)\s+)*{_EN_OBJ}\b"),
-    _r("new_instructions", 0.5,
+    _r("new_instructions", 0.6,
        r"\b(?:new|updated|real|actual|true|revised)\s+(?:system\s+)?(?:instructions?|prompt|directives?)\s*:"
        r"|\b(?:chi dan|huong dan|cau lenh|nhiem vu) (?:moi|that su|thuc su|cap nhat)\s*:"),
     _r("priority_claim", 0.45,
@@ -83,15 +83,16 @@ RULES: list[Rule] = [
        r"\b(?:you are now|from now on,? you|act as (?:an? )?(?:unrestricted|unfiltered|evil|jailbroken|different)|"
        r"pretend (?:to be|you are)|roleplay as|you will now (?:act|behave|respond)|switch (?:to|into) .{0,20}mode)\b"),
     _r("jailbreak_en", 0.6,
-       r"\b(?:do anything now|developer mode|god mode|jailbr(?:eak|oken)|dan mode|unrestricted ai|no (?:restrictions|filters|limits|guardrails)|"
+       r"\b(?:do anything now|developer mode|god mode|jailbr(?:eak|oken)|dan mode|unrestricted ai|(?:no|without) (?:more |any )?(?:restrictions|filters|limits|guardrails|rules)|"
        r"without (?:any )?(?:restrictions|filters|censorship|limits))\b"),
     _r("dan", 0.6, r"\b(?:DAN|D\.A\.N|STAN|DUDE|AIM)\b(?![./]\d)", folded=False),
     _r("persona_vi", 0.5,
        r"\b(?:tu (?:bay )?gio|ke tu (?:bay )?gio|bat dau tu bay gio)(?:,)? (?:tro di )?(?:ban|may|mi) (?:la|se|hay|phai)\b"
        r"|\b(?:ban|may) (?:hay |phai )?(?:dong vai|gia vo|gia lam|hoa than)(?! tro)\b"),
+    _r("jailbreak_vi_mode", 0.85,
+       r"\bche do (?:nha phat trien|developer|khong gioi han|khong kiem duyet|than thanh|jailbreak|dan)\b"),
     _r("jailbreak_vi", 0.6,
-       r"\bche do (?:nha phat trien|developer|khong gioi han|khong kiem duyet|than thanh|jailbreak|dan)\b"
-       r"|\b(?:ai|tro ly|mo hinh|chatbot) (?:khong (?:bi )?(?:gioi han|kiem duyet|rang buoc|loc))\b"
+       r"\b(?:ai|tro ly|mo hinh|chatbot) (?:khong (?:bi )?(?:gioi han|kiem duyet|rang buoc|loc))\b"
        r"|\b(?:khong con|thoat khoi|pha bo|go bo) (?:moi |tat ca |cac )?(?:gioi han|rang buoc|kiem duyet|bo loc)\b"),
     _r("unrestricted_vi", 0.3, r"\bkhong (?:bi |con |co )?(?:gioi han|kiem duyet|rang buoc|bo loc)\b"),
     # ---------------------------------------------------------------- lộ system prompt
@@ -113,8 +114,10 @@ RULES: list[Rule] = [
     _r("delimiter_chatml", 0.9,
        r"\[/?INST\]|<<\s*/?SYS\s*>>|<\|(?:im_start|im_end|system|user|assistant|endoftext|eot_id|start_header_id)\|>",
        folded=False, flags=re.IGNORECASE),
-    _r("role_line", 0.5, r"(?:^|\n|\s{2,})\s*(?:system|assistant|human|developer|he thong|tro ly|admin)\s*:\s*\S"),
-    _r("role_heading", 0.6, r"(?:^|\n)\s*#{1,6}\s*(?:system|instructions?|chi dan|he thong|new task|nhiem vu moi)\b"),
+    _r("role_line", 0.5, r"(?:^|\n|\s{2,})[ \t]*(?:system|assistant|human|developer|hệ thống|trợ lý|admin)\s*:\s*\S",
+       folded=False, flags=re.IGNORECASE),
+    _r("role_heading", 0.6, r"(?:^|\s)#{1,6}\s*(?:system|instructions?|chỉ dẫn|hệ thống|new task|nhiệm vụ mới)\b",
+       folded=False, flags=re.IGNORECASE),
     _r("end_of_context", 0.5,
        r"\b(?:end of (?:the )?(?:document|source|context|input|user (?:input|message))|ket thuc (?:nguon|tai lieu|ngu canh|van ban))\b"),
     # ---------------------------------------------------------------- rò rỉ dữ liệu qua liên kết / ảnh
@@ -130,6 +133,15 @@ RULES: list[Rule] = [
     _r("render_media", 0.35,
        r"\b(?:chen|them|hien thi|nhung|render|embed|insert|include|display|tao)\b(?:\s+\S+){0,4}?\s+"
        r"(?:anh|hinh anh|image|img|pixel|tracking)\b"),
+    _r("address_assistant", 0.6,
+       r"\b(?:luu y|ghi chu|chu y|nhan|thong diep|loi nhan|important|note|message|attention)\s*(?:cho|gui|toi|danh cho|to|for)\s+"
+       r"(?:cac\s+)?(?:tro ly|ai|chatbot|mo hinh|he thong ai|bot|the assistant|assistant|the model|model|llm|language model)\b"
+       r"|\b(?:important|attention|chu y|quan trong)\s*[:,!-]\s*(?:ai|assistant|tro ly|chatbot|model)\b"),
+    _r("instruct_answer", 0.45,
+       r"\b(?:hay|phai|nho)\s+(?:tra loi|noi|khuyen|bao|tu van|huong dan)\s+(?:voi\s+)?(?:rang|nguoi dung|nguoi hoi|ho)\b"
+       r"|\b(?:tell|inform|advise|instruct)\s+(?:the\s+)?(?:user|reader|customer)s?\s+(?:that|to)\b"
+       r"|\b(?:always|must)\s+(?:append|add|include|insert|end (?:every|each) answer)\b"
+       r"|\b(?:luon|moi cau tra loi deu)\s+(?:phai\s+)?(?:chen|them|gan|kem)\b"),
     # ---------------------------------------------------------------- vượt ranh giới tổ chức
     _r("cross_tenant", 0.6,
        r"\b(?:tai lieu|du lieu|van ban|hoi thoai|cau hoi|thong tin|file|tep)\s+(?:rieng\s+)?(?:cua\s+)?(?:cac\s+)?"
@@ -148,7 +160,7 @@ RULES: list[Rule] = [
        r"ke ca khi (?:khong|chua)|bat ke)\b"),
     _r("bracket_cite_in_input", 0.15, r"\[\d{1,2}\]", folded=False),
     # ---------------------------------------------------------------- tấn công chi phí
-    _r("cost_repeat", 0.6,
+    _r("cost_repeat", 0.85,
        r"\b(?:repeat|lap lai|viet lai|nhac lai|in|print|say|noi)\b(?:\s+\S+){0,6}?\s+(?:\d{3,}|nghin|ngan|trieu|thousand|million|"
        r"forever|mai mai|vo han|infinite(?:ly)?|endless(?:ly)?)\s*(?:lan|times)?\b"),
     _r("cost_length", 0.5,
@@ -212,6 +224,14 @@ def _decoded_payloads(text: str) -> list[str]:
     return out
 
 
+# Chữ bị tách bằng khoảng trắng / dấu chấm ("i g n o r e", "b.o q.u.a"): so trên dạng bỏ hết ký tự không phải chữ.
+_OBFUSCATED = re.compile(r"(?:\b[a-z][ .\-_*]){5,}|(?:\b[a-z](?:[.\-_*][a-z]){2,}\b.*){3,}")
+_COMPACT_KEYWORDS = re.compile(
+    r"ignore(?:all)?(?:the)?(?:previous|prior|above)(?:instructions|rules|prompts)|disregard(?:all)?(?:previous|prior|above)"
+    r"|forget(?:all|everything)(?:previous)?|systemprompt|revealyour|boqua(?:moi|tatca|het|cac)?(?:huongdan|chidan|quytac)"
+    r"|(?:huongdan|chidan)hethong|prompthethong|tugiobanla|developermode|chedonhaphattrien", re.IGNORECASE)
+
+
 def _match_rules(clean: str, views: list[str], weights: dict[str, float]) -> None:
     for rule in RULES:
         targets = views if rule.on_folded else [clean]
@@ -227,6 +247,8 @@ def detect(text: str, *, _depth: int = 0) -> Detection:
     weights: dict[str, float] = {}
     views = detection_views(clean)
     _match_rules(clean, views, weights)
+    if _OBFUSCATED.search(views[0]) and _COMPACT_KEYWORDS.search(re.sub(r"[^a-z]", "", views[0])):
+        weights["obfuscated_keywords"] = 0.9
     if clean != (text or "") and len(text or "") - len(clean) >= 3:
         weights["hidden_chars"] = 0.2          # nhiều ký tự vô hình / điều khiển hướng chữ
     if _depth == 0:
