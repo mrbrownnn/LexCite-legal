@@ -3,6 +3,10 @@
 // - Gặp 401: thử refresh đúng một lần rồi gọi lại; thất bại thì báo `onUnauthorized`.
 
 import type { AuthResponse } from "./types";
+import { createTranslator, DEFAULT_LOCALE, type Locale, SEED_MESSAGES, type Translator } from "./i18n/core";
+
+// Bộ dịch hiện tại cho thông báo lỗi mặc định (I18nProvider cập nhật qua api.setLocale).
+let tr: Translator = createTranslator(DEFAULT_LOCALE, SEED_MESSAGES[DEFAULT_LOCALE]);
 
 export const API_PREFIX = "/api/v1";
 
@@ -27,30 +31,34 @@ export class ApiError extends Error {
 }
 
 export class NetworkError extends Error {
-  constructor(message = "Không kết nối được máy chủ. Bạn kiểm tra mạng rồi thử lại nhé.") {
+  constructor(message = tr("error.network")) {
     super(message);
     this.name = "NetworkError";
   }
 }
 
-const DEFAULT_MESSAGES: Record<string, string> = {
-  invalid_credentials: "Email hoặc mật khẩu chưa đúng.",
-  totp_required: "Vui lòng nhập mã xác thực 2 bước.",
-  invalid_totp: "Mã xác thực chưa đúng, bạn thử lại nhé.",
-  email_taken: "Email này đã được đăng ký.",
-  weak_password: "Mật khẩu quá yếu (tối thiểu 8 ký tự).",
-  unauthorized: "Phiên đăng nhập đã hết hạn, bạn đăng nhập lại nhé.",
-  forbidden: "Bạn không có quyền thực hiện thao tác này.",
-  plan_required: "Tính năng này cần gói cao hơn.",
-  rate_limited: "Bạn thao tác hơi nhanh, chờ một chút rồi thử lại nhé.",
-  quota_exceeded: "Bạn đã dùng hết lượt hỏi hôm nay.",
-  not_found: "Không tìm thấy dữ liệu.",
-  validation_error: "Dữ liệu chưa hợp lệ.",
-  email_not_verified: "Bạn cần xác minh email trước.",
-  invalid_token: "Liên kết không hợp lệ hoặc đã hết hạn.",
-  payload_too_large: "Tệp quá lớn (tối đa 10 MB).",
-  internal_error: "Máy chủ đang gặp sự cố, bạn thử lại sau ít phút nhé.",
-};
+/** Thông báo mặc định theo mã lỗi (khi máy chủ không gửi kèm message). */
+function defaultMessage(code: string): string | null {
+  switch (code) {
+    case "invalid_credentials": return tr("error.code.invalid_credentials");
+    case "totp_required": return tr("error.code.totp_required");
+    case "invalid_totp": return tr("error.code.invalid_totp");
+    case "email_taken": return tr("error.code.email_taken");
+    case "weak_password": return tr("error.code.weak_password");
+    case "unauthorized": return tr("error.code.unauthorized");
+    case "forbidden": return tr("error.code.forbidden");
+    case "plan_required": return tr("error.code.plan_required");
+    case "rate_limited": return tr("error.code.rate_limited");
+    case "quota_exceeded": return tr("error.code.quota_exceeded");
+    case "not_found": return tr("error.code.not_found");
+    case "validation_error": return tr("error.code.validation_error");
+    case "email_not_verified": return tr("error.code.email_not_verified");
+    case "invalid_token": return tr("error.code.invalid_token");
+    case "payload_too_large": return tr("error.code.payload_too_large");
+    case "internal_error": return tr("error.code.internal_error");
+    default: return null;
+  }
+}
 
 /** Đọc phản hồi lỗi dạng `{error, message, ...}` thành ApiError. */
 export async function toApiError(res: Response): Promise<ApiError> {
@@ -73,12 +81,9 @@ export async function toApiError(res: Response): Promise<ApiError> {
       : res.status === 429 ? "rate_limited"
       : "server_error";
   }
-  let message = typeof body.message === "string" && body.message ? body.message : DEFAULT_MESSAGES[code];
+  let message = typeof body.message === "string" && body.message ? body.message : defaultMessage(code);
   if (!message) {
-    message =
-      res.status >= 500
-        ? "Máy chủ đang gặp sự cố, bạn thử lại sau ít phút nhé."
-        : `Có lỗi xảy ra (mã ${res.status}).`;
+    message = res.status >= 500 ? tr("error.code.internal_error") : tr("error.withStatus", { status: res.status });
   }
   if (body.retry_after === undefined) {
     const h = res.headers.get("Retry-After");
@@ -104,6 +109,7 @@ export class ApiClient {
   private baseUrl: string;
   private fetchImpl: typeof fetch;
   private token: string | null = null;
+  private locale: Locale = DEFAULT_LOCALE;
   private refreshing: Promise<AuthResponse | null> | null = null;
   private authListeners = new Set<AuthListener>();
   private unauthorizedListeners = new Set<() => void>();
@@ -115,6 +121,16 @@ export class ApiClient {
 
   getToken(): string | null {
     return this.token;
+  }
+
+  /** Ngôn ngữ giao diện: gửi Accept-Language để máy chủ trả thông báo lỗi đúng ngôn ngữ. */
+  setLocale(locale: Locale, translator?: Translator): void {
+    this.locale = locale;
+    if (translator) tr = translator;
+  }
+
+  getLocale(): Locale {
+    return this.locale;
   }
 
   /** Đặt token (sau đăng nhập/đăng ký) và thông báo cho các listener. */
@@ -156,7 +172,7 @@ export class ApiClient {
         res = await this.fetchImpl(this.url("/auth/refresh"), {
           method: "POST",
           credentials: "same-origin",
-          headers: { Accept: "application/json" },
+          headers: { Accept: "application/json", "Accept-Language": this.locale },
         });
       } catch {
         throw new NetworkError();
@@ -200,6 +216,7 @@ export class ApiClient {
         }
       }
       if (!h.has("Accept")) h.set("Accept", "application/json");
+      if (!h.has("Accept-Language")) h.set("Accept-Language", this.locale);
       if (auth && token) h.set("Authorization", `Bearer ${token}`);
       return this.fetchImpl(this.url(path, query), {
         credentials: "same-origin",
@@ -267,6 +284,9 @@ export class ApiClient {
   patch<T>(path: string, body?: unknown, opts: RequestOptions = {}) {
     return this.request<T>(path, { ...opts, method: "PATCH", body });
   }
+  put<T>(path: string, body?: unknown, opts: RequestOptions = {}) {
+    return this.request<T>(path, { ...opts, method: "PUT", body });
+  }
   del<T>(path: string, body?: unknown, opts: RequestOptions = {}) {
     return this.request<T>(path, { ...opts, method: "DELETE", body });
   }
@@ -296,6 +316,6 @@ export const api = new ApiClient();
 /** Thông báo lỗi thân thiện từ mọi loại lỗi. */
 export function errorMessage(e: unknown): string {
   if (e instanceof ApiError || e instanceof NetworkError) return e.message;
-  if (e instanceof Error && e.message) return "Có lỗi xảy ra: " + e.message;
-  return "Có lỗi xảy ra, bạn thử lại nhé.";
+  if (e instanceof Error && e.message) return tr("error.withDetail", { detail: e.message });
+  return tr("error.generic");
 }

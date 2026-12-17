@@ -1,0 +1,1348 @@
+// Sinh tự động bởi scripts/gen-i18n.mjs từ db/seed/ui_messages.json. Không sửa tay: npm run i18n:types
+
+export const MESSAGE_KEYS = [
+  "a11y.skipToContent",
+  "account.changePassword",
+  "account.changePasswordDesc",
+  "account.currentPassword",
+  "account.danger.confirmWord",
+  "account.danger.deleteButton",
+  "account.danger.deleteDesc",
+  "account.danger.deleteTitle",
+  "account.danger.exportButton",
+  "account.danger.exportDesc",
+  "account.danger.exportFile",
+  "account.danger.exportTitle",
+  "account.danger.passwordOf",
+  "account.danger.preparing",
+  "account.danger.title",
+  "account.danger.typeToConfirm",
+  "account.displayName",
+  "account.emailUnverified",
+  "account.emailVerified",
+  "account.googleHint",
+  "account.languageHint",
+  "account.nameSaved",
+  "account.nav.billing",
+  "account.nav.documents",
+  "account.nav.label",
+  "account.nav.org",
+  "account.nav.profile",
+  "account.nav.sessions",
+  "account.nav.usage",
+  "account.passwordChanged",
+  "account.profile",
+  "account.repeat",
+  "account.resendVerification",
+  "account.saveChanges",
+  "account.verificationResent",
+  "admin.a",
+  "admin.actions",
+  "admin.addToEval",
+  "admin.addedToEval",
+  "admin.badFeedback",
+  "admin.chart.byDay",
+  "admin.chart.total",
+  "admin.cost",
+  "admin.cost30d",
+  "admin.costByOrg",
+  "admin.costToday",
+  "admin.createdAt",
+  "admin.enable2fa",
+  "admin.evalCandidates",
+  "admin.forbidden",
+  "admin.guest",
+  "admin.leads",
+  "admin.llmCost30",
+  "admin.memo",
+  "admin.need2fa",
+  "admin.need2faBody",
+  "admin.noAccess",
+  "admin.noBadFeedback",
+  "admin.noCandidates",
+  "admin.noLeads",
+  "admin.noResults",
+  "admin.note",
+  "admin.org",
+  "admin.orgs",
+  "admin.payingOrgs",
+  "admin.planSet",
+  "admin.profit",
+  "admin.q",
+  "admin.questions",
+  "admin.questions30",
+  "admin.questions30d",
+  "admin.questionsToday",
+  "admin.revenue",
+  "admin.search",
+  "admin.searchPlaceholder",
+  "admin.searchUsers",
+  "admin.setPlan",
+  "admin.setPlan.current",
+  "admin.setPlan.expires",
+  "admin.setPlan.org",
+  "admin.setPlan.submit",
+  "admin.setPlan.title",
+  "admin.teamSize",
+  "admin.users",
+  "adminI18n.back",
+  "adminI18n.counts",
+  "adminI18n.edit",
+  "adminI18n.edited",
+  "adminI18n.filter.all",
+  "adminI18n.filter.changed",
+  "adminI18n.filter.missing",
+  "adminI18n.filter.untranslated",
+  "adminI18n.filterLabel",
+  "adminI18n.help",
+  "adminI18n.key",
+  "adminI18n.missing",
+  "adminI18n.reset",
+  "adminI18n.search",
+  "adminI18n.title",
+  "adminI18n.tokensMismatch",
+  "apiKeys.confirmRevoke",
+  "apiKeys.copy",
+  "apiKeys.create",
+  "apiKeys.createButton",
+  "apiKeys.empty",
+  "apiKeys.existing",
+  "apiKeys.hide",
+  "apiKeys.meta",
+  "apiKeys.name",
+  "apiKeys.namePlaceholder",
+  "apiKeys.neverUsed",
+  "apiKeys.planNotice",
+  "apiKeys.seeBusiness",
+  "apiKeys.showOnce",
+  "apiKeys.sub",
+  "auth.backToLogin",
+  "auth.callback.failed",
+  "auth.callback.finishing",
+  "auth.callback.title",
+  "auth.email",
+  "auth.forgot.sent",
+  "auth.forgot.submit",
+  "auth.forgot.subtitle",
+  "auth.forgot.title",
+  "auth.google",
+  "auth.loadingSession",
+  "auth.password",
+  "billing.grace",
+  "billing.manage",
+  "billing.mock.back",
+  "billing.mock.badge",
+  "billing.mock.body",
+  "billing.mock.submit",
+  "billing.mock.title",
+  "billing.periodEnd",
+  "billing.provider",
+  "billing.status.active",
+  "billing.status.canceled",
+  "billing.status.incomplete",
+  "billing.status.none",
+  "billing.status.past_due",
+  "billing.status.trialing",
+  "billing.status.unpaid",
+  "billing.statusLabel",
+  "billing.success",
+  "brand.name",
+  "chat.answerError",
+  "chat.asOf",
+  "chat.closeSidebar",
+  "chat.copyAnswer",
+  "chat.copyLink",
+  "chat.details",
+  "chat.disableShare",
+  "chat.editQuestion",
+  "chat.emptyBody",
+  "chat.emptyTitle",
+  "chat.exportDocx",
+  "chat.exportPdf",
+  "chat.feedbackLabel",
+  "chat.feedbackPlaceholder",
+  "chat.followUps",
+  "chat.helpful",
+  "chat.helpfulShort",
+  "chat.interrupted",
+  "chat.langHint",
+  "chat.langHintSwitch",
+  "chat.loading",
+  "chat.metaTitle",
+  "chat.newConversation",
+  "chat.noData",
+  "chat.notFound",
+  "chat.notHelpful",
+  "chat.notHelpfulShort",
+  "chat.openHistory",
+  "chat.phase.searching",
+  "chat.phase.thinking",
+  "chat.phase.writing",
+  "chat.quotaOut",
+  "chat.quotaReset",
+  "chat.regenerate",
+  "chat.regenerateShort",
+  "chat.resend",
+  "chat.sendFeedback",
+  "chat.share",
+  "chat.shareCopied",
+  "chat.shareDisabled",
+  "chat.shareInfo",
+  "chat.shareTitle",
+  "chat.showSources",
+  "chat.sidebar",
+  "chat.sources",
+  "chat.startNew",
+  "chat.starter1",
+  "chat.starter2",
+  "chat.starter3",
+  "chat.starter4",
+  "chat.status.llmUnavailable",
+  "chat.status.noBasis",
+  "chat.status.outOfScope",
+  "chat.status.partial",
+  "chat.status.refused",
+  "chat.status.regenerated",
+  "chat.stopped",
+  "chat.thanks",
+  "chat.tooFast",
+  "chat.understood",
+  "chat.viewSource",
+  "chat.watching",
+  "common.back",
+  "common.cancel",
+  "common.close",
+  "common.copied",
+  "common.copy",
+  "common.delete",
+  "common.deleting",
+  "common.disclaimerShort",
+  "common.done",
+  "common.language",
+  "common.loading",
+  "common.no",
+  "common.noData",
+  "common.opening",
+  "common.or",
+  "common.plan",
+  "common.processing",
+  "common.retry",
+  "common.save",
+  "common.saving",
+  "common.seePlans",
+  "common.sending",
+  "common.unlimited",
+  "common.yes",
+  "composer.asOfLabel",
+  "composer.clearDate",
+  "composer.dateButton",
+  "composer.dateTitle",
+  "composer.disclaimer",
+  "composer.inputLabel",
+  "composer.placeholder",
+  "composer.send",
+  "composer.stop",
+  "documents.badType",
+  "documents.choose",
+  "documents.confirmDelete",
+  "documents.delete",
+  "documents.drop",
+  "documents.empty",
+  "documents.inputLabel",
+  "documents.meta",
+  "documents.planNotice",
+  "documents.quota",
+  "documents.sub",
+  "documents.supported",
+  "documents.tooLarge",
+  "documents.upload",
+  "documents.uploaded",
+  "documents.uploading",
+  "documents.yours",
+  "email.friend",
+  "email.invite.body",
+  "email.invite.subject",
+  "email.lead.body",
+  "email.lead.subject",
+  "email.reset.body",
+  "email.reset.subject",
+  "email.verify.body",
+  "email.verify.subject",
+  "email.watch.body",
+  "email.watch.subject",
+  "err.accountGone",
+  "err.admin2faRequired",
+  "err.adminOnly",
+  "err.answerFailed",
+  "err.answerNotFound",
+  "err.apiKeyInvalid",
+  "err.apiKeyMissing",
+  "err.apiKeyNoChatScope",
+  "err.apiKeyNotFound",
+  "err.apiKeyPublicOnly",
+  "err.billingUnavailable",
+  "err.conversationNotFound",
+  "err.currentPasswordWrong",
+  "err.documentNotFound",
+  "err.emailTaken",
+  "err.expiryInPast",
+  "err.fileNoText",
+  "err.fileTooLarge",
+  "err.fileTypeUnsupported",
+  "err.fileUnreadable",
+  "err.forbidden",
+  "err.googleNotConfigured",
+  "err.i18nEmpty",
+  "err.i18nKeyNotFound",
+  "err.i18nPlaceholders",
+  "err.internal",
+  "err.invalidCredentials",
+  "err.inviteInvalid",
+  "err.inviteOtherEmail",
+  "err.leadRateLimited",
+  "err.localeNotFound",
+  "err.loginLocked",
+  "err.loginRequired",
+  "err.memberNotFound",
+  "err.methodNotAllowed",
+  "err.noBillingInfo",
+  "err.notFound",
+  "err.nothingToRegenerate",
+  "err.orgNotFound",
+  "err.ownerNotRemovable",
+  "err.ownerRoleLocked",
+  "err.passwordSameAsEmail",
+  "err.passwordTooLong",
+  "err.passwordTooShort",
+  "err.passwordTooSimple",
+  "err.passwordWrong",
+  "err.planApiKeys",
+  "err.planExport",
+  "err.planInvalid",
+  "err.planMembers",
+  "err.planNotPurchasable",
+  "err.planPrivateDocs",
+  "err.planPrivateDocsLimit",
+  "err.planPublicApi",
+  "err.planRequired",
+  "err.planWatches",
+  "err.provisionNotFound",
+  "err.questionEmpty",
+  "err.questionNotFound",
+  "err.questionTooLong",
+  "err.quotaExceeded",
+  "err.rateLimited",
+  "err.resendWait",
+  "err.resetLinkInvalid",
+  "err.sessionExpired",
+  "err.sessionNotFound",
+  "err.sessionRevoked",
+  "err.shareDisabled",
+  "err.shareNotFound",
+  "err.totpAlreadyEnabled",
+  "err.totpInvalid",
+  "err.totpInvalidOrUsed",
+  "err.totpRequired",
+  "err.unauthorized",
+  "err.validation",
+  "err.verifyLinkInvalid",
+  "error.code.email_not_verified",
+  "error.code.email_taken",
+  "error.code.forbidden",
+  "error.code.internal_error",
+  "error.code.invalid_credentials",
+  "error.code.invalid_token",
+  "error.code.invalid_totp",
+  "error.code.not_found",
+  "error.code.payload_too_large",
+  "error.code.plan_required",
+  "error.code.quota_exceeded",
+  "error.code.rate_limited",
+  "error.code.totp_required",
+  "error.code.unauthorized",
+  "error.code.validation_error",
+  "error.code.weak_password",
+  "error.generic",
+  "error.network",
+  "error.withDetail",
+  "error.withStatus",
+  "export.answer",
+  "export.docTitle",
+  "export.exportedAt",
+  "export.filename",
+  "export.heading",
+  "export.myDataFilename",
+  "export.question",
+  "export.sources",
+  "faq.a1",
+  "faq.a2",
+  "faq.a3",
+  "faq.a4",
+  "faq.a5",
+  "faq.a6",
+  "faq.a7",
+  "faq.q1",
+  "faq.q2",
+  "faq.q3",
+  "faq.q4",
+  "faq.q5",
+  "faq.q6",
+  "faq.q7",
+  "footer.copyright",
+  "footer.navLabel",
+  "footer.privacy",
+  "footer.status",
+  "footer.terms",
+  "invite.doneBody",
+  "invite.doneTitle",
+  "invite.invalid",
+  "invite.join",
+  "invite.joining",
+  "invite.signedInAs",
+  "invite.subtitle",
+  "invite.theOrg",
+  "invite.title",
+  "invite.viewMembers",
+  "landing.badge",
+  "landing.ctaBody",
+  "landing.ctaTitle",
+  "landing.demo.answer",
+  "landing.demo.label",
+  "landing.demo.question",
+  "landing.demoCaption",
+  "landing.headline",
+  "landing.lead",
+  "landing.principles",
+  "landing.seePricing",
+  "landing.startFree",
+  "landing.step1.body",
+  "landing.step1.title",
+  "landing.step2.body",
+  "landing.step2.title",
+  "landing.step3.body",
+  "landing.step3.title",
+  "legal.draftNotice",
+  "login.forgot",
+  "login.noAccount",
+  "login.registerFree",
+  "login.submitting",
+  "login.subtitle",
+  "login.title",
+  "login.tooMany",
+  "login.totpInfo",
+  "login.totpLabel",
+  "meta.description",
+  "meta.title",
+  "meta.titleTemplate",
+  "nav.account",
+  "nav.admin",
+  "nav.closeMenu",
+  "nav.faq",
+  "nav.howItWorks",
+  "nav.login",
+  "nav.logout",
+  "nav.mainLabel",
+  "nav.mobileLabel",
+  "nav.openChat",
+  "nav.openMenu",
+  "nav.pricing",
+  "nav.tryFree",
+  "offline.body",
+  "offline.title",
+  "org.confirmRemove",
+  "org.copyInvite",
+  "org.invite",
+  "org.inviteCreated",
+  "org.inviteDesc",
+  "org.name",
+  "org.planNotice",
+  "org.remove",
+  "org.role",
+  "org.role.admin",
+  "org.role.member",
+  "org.role.owner",
+  "org.roleOf",
+  "org.sendInvite",
+  "org.sub",
+  "password.min8",
+  "password.mismatch",
+  "password.new",
+  "password.newRepeat",
+  "plan.business.name",
+  "plan.business.tagline",
+  "plan.free.name",
+  "plan.free.tagline",
+  "plan.pro.name",
+  "plan.pro.tagline",
+  "plan.row.apiKeys",
+  "plan.row.export",
+  "plan.row.fallbackModel",
+  "plan.row.history",
+  "plan.row.members",
+  "plan.row.privateDocs",
+  "plan.row.questionsPerDay",
+  "plan.row.rate",
+  "plan.row.watch",
+  "plan.value.days",
+  "plan.value.documents",
+  "plan.value.forever",
+  "plan.value.people",
+  "plan.value.perMinute",
+  "pricing.benefit",
+  "pricing.compare",
+  "pricing.contact",
+  "pricing.contactBody",
+  "pricing.contactSales",
+  "pricing.contactTitle",
+  "pricing.current",
+  "pricing.fallback",
+  "pricing.footnote",
+  "pricing.perMonth",
+  "pricing.popular",
+  "pricing.redirecting",
+  "pricing.subtitle",
+  "pricing.title",
+  "pricing.upgradeTo",
+  "pricing.useFree",
+  "privacy.metaTitle",
+  "privacy.s1.i1",
+  "privacy.s1.i2",
+  "privacy.s1.i3",
+  "privacy.s1.title",
+  "privacy.s2.i1",
+  "privacy.s2.i2",
+  "privacy.s2.i3",
+  "privacy.s2.title",
+  "privacy.s3.p",
+  "privacy.s3.title",
+  "privacy.s4.i1",
+  "privacy.s4.i2",
+  "privacy.s4.i3",
+  "privacy.s4.title",
+  "privacy.s5.p",
+  "privacy.s5.title",
+  "privacy.s6.p",
+  "privacy.s6.title",
+  "quota.exhausted",
+  "quota.upgrade",
+  "quota.used",
+  "register.agree",
+  "register.haveAccount",
+  "register.name",
+  "register.pwHint",
+  "register.submit",
+  "register.submitting",
+  "register.subtitle",
+  "register.title",
+  "reset.done",
+  "reset.invalid",
+  "reset.resend",
+  "reset.subtitle",
+  "reset.title",
+  "sales.company",
+  "sales.email",
+  "sales.message",
+  "sales.name",
+  "sales.sentBody",
+  "sales.sentTitle",
+  "sales.submit",
+  "sales.teamSize",
+  "sessions.active",
+  "sessions.browser",
+  "sessions.browserOn",
+  "sessions.confirmAll",
+  "sessions.meta",
+  "sessions.revoke",
+  "sessions.revokeAll",
+  "sessions.sub",
+  "sessions.thisDevice",
+  "sessions.unknownDevice",
+  "share.badge",
+  "share.ctaBody",
+  "share.ctaTitle",
+  "share.metaTitle",
+  "share.notFound",
+  "share.untitled",
+  "sidebar.confirmDelete",
+  "sidebar.delete",
+  "sidebar.empty",
+  "sidebar.history",
+  "sidebar.recent",
+  "sidebar.rename",
+  "sidebar.renameLabel",
+  "sidebar.saveName",
+  "sidebar.untitled",
+  "sources.cardLabel",
+  "sources.close",
+  "sources.collapse",
+  "sources.empty",
+  "sources.expand",
+  "sources.noFullText",
+  "sources.ocrBadge",
+  "sources.ocrHint",
+  "sources.openOriginal",
+  "sources.title",
+  "sources.watch",
+  "status.allOk",
+  "status.api",
+  "status.apiDesc",
+  "status.checkedAt",
+  "status.checking",
+  "status.degraded",
+  "status.error",
+  "status.ready",
+  "status.readyDesc",
+  "status.recheck",
+  "status.subtitle",
+  "status.unreachable",
+  "status.up",
+  "status.web",
+  "status.webDesc",
+  "terms.metaTitle",
+  "terms.s1.p",
+  "terms.s1.title",
+  "terms.s2.p",
+  "terms.s2.title",
+  "terms.s3.i1",
+  "terms.s3.i2",
+  "terms.s3.title",
+  "terms.s4.i1",
+  "terms.s4.i2",
+  "terms.s4.title",
+  "terms.s5.p",
+  "terms.s5.title",
+  "terms.s6.p",
+  "terms.s6.title",
+  "terms.s7.p",
+  "terms.s7.title",
+  "twofa.confirmCode",
+  "twofa.copySecret",
+  "twofa.desc",
+  "twofa.disable",
+  "twofa.enable",
+  "twofa.on",
+  "twofa.qrAlt",
+  "twofa.qrLoading",
+  "twofa.setup",
+  "twofa.step1",
+  "twofa.step2",
+  "twofa.step3",
+  "twofa.title",
+  "twofa.turnOff",
+  "twofa.turnedOff",
+  "twofa.turnedOn",
+  "upgrade.feature.export",
+  "upgrade.feature.members",
+  "upgrade.feature.privateDocs",
+  "upgrade.feature.questions",
+  "upgrade.feature.watch",
+  "upgrade.featureIn",
+  "upgrade.generic",
+  "upgrade.later",
+  "upgrade.title",
+  "usage.cost",
+  "usage.currentPlan",
+  "usage.entitlements",
+  "usage.questionsToday",
+  "usage.rate",
+  "usage.today",
+  "usage.unlimited",
+  "usage.upgrade",
+  "usage.watch",
+  "validity.amended",
+  "validity.expired",
+  "validity.unknown",
+  "validity.valid",
+  "validity.validUntil",
+  "verify.expired",
+  "verify.invalid",
+  "verify.loading",
+  "verify.ok",
+  "verify.resendHint",
+  "verify.startChat",
+  "verify.title",
+  "watches.changed",
+  "watches.empty",
+  "watches.listDesc",
+  "watches.listTitle",
+  "watches.planNotice",
+  "watches.since",
+  "watches.sub",
+  "watches.title",
+  "watches.unwatch",
+] as const;
+
+export type MessageKey = (typeof MESSAGE_KEYS)[number];
+
+/** Tham số {tên} của từng key (null = không có tham số). */
+export type MessageParams = {
+  "a11y.skipToContent": null;
+  "account.changePassword": null;
+  "account.changePasswordDesc": null;
+  "account.currentPassword": null;
+  "account.danger.confirmWord": null;
+  "account.danger.deleteButton": null;
+  "account.danger.deleteDesc": null;
+  "account.danger.deleteTitle": null;
+  "account.danger.exportButton": null;
+  "account.danger.exportDesc": null;
+  "account.danger.exportFile": null;
+  "account.danger.exportTitle": null;
+  "account.danger.passwordOf": { email: string | number };
+  "account.danger.preparing": null;
+  "account.danger.title": null;
+  "account.danger.typeToConfirm": { word: string | number };
+  "account.displayName": null;
+  "account.emailUnverified": null;
+  "account.emailVerified": { email: string | number };
+  "account.googleHint": null;
+  "account.languageHint": null;
+  "account.nameSaved": null;
+  "account.nav.billing": null;
+  "account.nav.documents": null;
+  "account.nav.label": null;
+  "account.nav.org": null;
+  "account.nav.profile": null;
+  "account.nav.sessions": null;
+  "account.nav.usage": null;
+  "account.passwordChanged": null;
+  "account.profile": null;
+  "account.repeat": null;
+  "account.resendVerification": null;
+  "account.saveChanges": null;
+  "account.verificationResent": null;
+  "admin.a": { text: string | number };
+  "admin.actions": null;
+  "admin.addToEval": null;
+  "admin.addedToEval": null;
+  "admin.badFeedback": null;
+  "admin.chart.byDay": { label: string | number };
+  "admin.chart.total": { value: string | number };
+  "admin.cost": null;
+  "admin.cost30d": null;
+  "admin.costByOrg": null;
+  "admin.costToday": null;
+  "admin.createdAt": null;
+  "admin.enable2fa": null;
+  "admin.evalCandidates": null;
+  "admin.forbidden": null;
+  "admin.guest": null;
+  "admin.leads": null;
+  "admin.llmCost30": null;
+  "admin.memo": { text: string | number };
+  "admin.need2fa": null;
+  "admin.need2faBody": null;
+  "admin.noAccess": null;
+  "admin.noBadFeedback": null;
+  "admin.noCandidates": null;
+  "admin.noLeads": null;
+  "admin.noResults": null;
+  "admin.note": { text: string | number };
+  "admin.org": null;
+  "admin.orgs": null;
+  "admin.payingOrgs": null;
+  "admin.planSet": { org: string | number; plan: string | number };
+  "admin.profit": null;
+  "admin.q": { text: string | number };
+  "admin.questions": null;
+  "admin.questions30": null;
+  "admin.questions30d": null;
+  "admin.questionsToday": null;
+  "admin.revenue": null;
+  "admin.search": null;
+  "admin.searchPlaceholder": null;
+  "admin.searchUsers": null;
+  "admin.setPlan": null;
+  "admin.setPlan.current": { plan: string | number };
+  "admin.setPlan.expires": null;
+  "admin.setPlan.org": null;
+  "admin.setPlan.submit": null;
+  "admin.setPlan.title": null;
+  "admin.teamSize": { n: string | number };
+  "admin.users": null;
+  "adminI18n.back": null;
+  "adminI18n.counts": { missing: string | number; total: string | number };
+  "adminI18n.edit": { key: string | number; locale: string | number };
+  "adminI18n.edited": null;
+  "adminI18n.filter.all": null;
+  "adminI18n.filter.changed": null;
+  "adminI18n.filter.missing": null;
+  "adminI18n.filter.untranslated": null;
+  "adminI18n.filterLabel": null;
+  "adminI18n.help": null;
+  "adminI18n.key": null;
+  "adminI18n.missing": null;
+  "adminI18n.reset": null;
+  "adminI18n.search": null;
+  "adminI18n.title": null;
+  "adminI18n.tokensMismatch": { expected: string | number };
+  "apiKeys.confirmRevoke": { name: string | number };
+  "apiKeys.copy": null;
+  "apiKeys.create": null;
+  "apiKeys.createButton": null;
+  "apiKeys.empty": null;
+  "apiKeys.existing": null;
+  "apiKeys.hide": null;
+  "apiKeys.meta": { created: string | number; used: string | number };
+  "apiKeys.name": null;
+  "apiKeys.namePlaceholder": null;
+  "apiKeys.neverUsed": null;
+  "apiKeys.planNotice": null;
+  "apiKeys.seeBusiness": null;
+  "apiKeys.showOnce": { name: string | number };
+  "apiKeys.sub": null;
+  "auth.backToLogin": null;
+  "auth.callback.failed": null;
+  "auth.callback.finishing": null;
+  "auth.callback.title": null;
+  "auth.email": null;
+  "auth.forgot.sent": null;
+  "auth.forgot.submit": null;
+  "auth.forgot.subtitle": null;
+  "auth.forgot.title": null;
+  "auth.google": null;
+  "auth.loadingSession": null;
+  "auth.password": null;
+  "billing.grace": { date: string | number };
+  "billing.manage": null;
+  "billing.mock.back": null;
+  "billing.mock.badge": null;
+  "billing.mock.body": null;
+  "billing.mock.submit": null;
+  "billing.mock.title": null;
+  "billing.periodEnd": null;
+  "billing.provider": null;
+  "billing.status.active": null;
+  "billing.status.canceled": null;
+  "billing.status.incomplete": null;
+  "billing.status.none": null;
+  "billing.status.past_due": null;
+  "billing.status.trialing": null;
+  "billing.status.unpaid": null;
+  "billing.statusLabel": null;
+  "billing.success": null;
+  "brand.name": null;
+  "chat.answerError": null;
+  "chat.asOf": { date: string | number };
+  "chat.closeSidebar": null;
+  "chat.copyAnswer": null;
+  "chat.copyLink": null;
+  "chat.details": null;
+  "chat.disableShare": null;
+  "chat.editQuestion": null;
+  "chat.emptyBody": null;
+  "chat.emptyTitle": null;
+  "chat.exportDocx": null;
+  "chat.exportPdf": null;
+  "chat.feedbackLabel": null;
+  "chat.feedbackPlaceholder": null;
+  "chat.followUps": null;
+  "chat.helpful": null;
+  "chat.helpfulShort": null;
+  "chat.interrupted": null;
+  "chat.langHint": null;
+  "chat.langHintSwitch": null;
+  "chat.loading": null;
+  "chat.metaTitle": null;
+  "chat.newConversation": null;
+  "chat.noData": null;
+  "chat.notFound": null;
+  "chat.notHelpful": null;
+  "chat.notHelpfulShort": null;
+  "chat.openHistory": null;
+  "chat.phase.searching": null;
+  "chat.phase.thinking": null;
+  "chat.phase.writing": null;
+  "chat.quotaOut": null;
+  "chat.quotaReset": { time: string | number };
+  "chat.regenerate": null;
+  "chat.regenerateShort": null;
+  "chat.resend": null;
+  "chat.sendFeedback": null;
+  "chat.share": null;
+  "chat.shareCopied": null;
+  "chat.shareDisabled": null;
+  "chat.shareInfo": null;
+  "chat.shareTitle": null;
+  "chat.showSources": { count: string | number };
+  "chat.sidebar": null;
+  "chat.sources": null;
+  "chat.startNew": null;
+  "chat.starter1": null;
+  "chat.starter2": null;
+  "chat.starter3": null;
+  "chat.starter4": null;
+  "chat.status.llmUnavailable": null;
+  "chat.status.noBasis": null;
+  "chat.status.outOfScope": null;
+  "chat.status.partial": null;
+  "chat.status.refused": null;
+  "chat.status.regenerated": null;
+  "chat.stopped": null;
+  "chat.thanks": null;
+  "chat.tooFast": { seconds: string | number };
+  "chat.understood": null;
+  "chat.viewSource": { n: string | number };
+  "chat.watching": { citation: string | number };
+  "common.back": null;
+  "common.cancel": null;
+  "common.close": null;
+  "common.copied": null;
+  "common.copy": null;
+  "common.delete": null;
+  "common.deleting": null;
+  "common.disclaimerShort": null;
+  "common.done": null;
+  "common.language": null;
+  "common.loading": null;
+  "common.no": null;
+  "common.noData": null;
+  "common.opening": null;
+  "common.or": null;
+  "common.plan": null;
+  "common.processing": null;
+  "common.retry": null;
+  "common.save": null;
+  "common.saving": null;
+  "common.seePlans": null;
+  "common.sending": null;
+  "common.unlimited": null;
+  "common.yes": null;
+  "composer.asOfLabel": null;
+  "composer.clearDate": null;
+  "composer.dateButton": null;
+  "composer.dateTitle": null;
+  "composer.disclaimer": null;
+  "composer.inputLabel": null;
+  "composer.placeholder": null;
+  "composer.send": null;
+  "composer.stop": null;
+  "documents.badType": { name: string | number; types: string | number };
+  "documents.choose": null;
+  "documents.confirmDelete": null;
+  "documents.delete": { title: string | number };
+  "documents.drop": null;
+  "documents.empty": null;
+  "documents.inputLabel": null;
+  "documents.meta": { chunks: string | number; date: string | number };
+  "documents.planNotice": null;
+  "documents.quota": { count: string | number; limit: string | number };
+  "documents.sub": null;
+  "documents.supported": null;
+  "documents.tooLarge": { name: string | number };
+  "documents.upload": null;
+  "documents.uploaded": { chunks: string | number; title: string | number };
+  "documents.uploading": { name: string | number };
+  "documents.yours": null;
+  "email.friend": null;
+  "email.invite.body": { link: string | number; org: string | number };
+  "email.invite.subject": { org: string | number };
+  "email.lead.body": { company: string | number; email: string | number; lang: string | number; link: string | number; message: string | number; name: string | number; team_size: string | number };
+  "email.lead.subject": { company: string | number };
+  "email.reset.body": { link: string | number };
+  "email.reset.subject": null;
+  "email.verify.body": { link: string | number; name: string | number };
+  "email.verify.subject": null;
+  "email.watch.body": { items: string | number; link: string | number };
+  "email.watch.subject": null;
+  "err.accountGone": null;
+  "err.admin2faRequired": null;
+  "err.adminOnly": null;
+  "err.answerFailed": null;
+  "err.answerNotFound": null;
+  "err.apiKeyInvalid": null;
+  "err.apiKeyMissing": null;
+  "err.apiKeyNoChatScope": null;
+  "err.apiKeyNotFound": null;
+  "err.apiKeyPublicOnly": null;
+  "err.billingUnavailable": null;
+  "err.conversationNotFound": null;
+  "err.currentPasswordWrong": null;
+  "err.documentNotFound": null;
+  "err.emailTaken": null;
+  "err.expiryInPast": null;
+  "err.fileNoText": null;
+  "err.fileTooLarge": { mb: string | number };
+  "err.fileTypeUnsupported": null;
+  "err.fileUnreadable": null;
+  "err.forbidden": null;
+  "err.googleNotConfigured": null;
+  "err.i18nEmpty": null;
+  "err.i18nKeyNotFound": null;
+  "err.i18nPlaceholders": { expected: string | number };
+  "err.internal": null;
+  "err.invalidCredentials": null;
+  "err.inviteInvalid": null;
+  "err.inviteOtherEmail": null;
+  "err.leadRateLimited": null;
+  "err.localeNotFound": null;
+  "err.loginLocked": { minutes: string | number };
+  "err.loginRequired": null;
+  "err.memberNotFound": null;
+  "err.methodNotAllowed": null;
+  "err.noBillingInfo": null;
+  "err.notFound": null;
+  "err.nothingToRegenerate": null;
+  "err.orgNotFound": null;
+  "err.ownerNotRemovable": null;
+  "err.ownerRoleLocked": null;
+  "err.passwordSameAsEmail": null;
+  "err.passwordTooLong": null;
+  "err.passwordTooShort": { min: string | number };
+  "err.passwordTooSimple": null;
+  "err.passwordWrong": null;
+  "err.planApiKeys": null;
+  "err.planExport": null;
+  "err.planInvalid": null;
+  "err.planMembers": null;
+  "err.planNotPurchasable": null;
+  "err.planPrivateDocs": null;
+  "err.planPrivateDocsLimit": { max: string | number };
+  "err.planPublicApi": null;
+  "err.planRequired": null;
+  "err.planWatches": null;
+  "err.provisionNotFound": null;
+  "err.questionEmpty": null;
+  "err.questionNotFound": null;
+  "err.questionTooLong": { max: string | number };
+  "err.quotaExceeded": { limit: string | number };
+  "err.rateLimited": { seconds: string | number };
+  "err.resendWait": null;
+  "err.resetLinkInvalid": null;
+  "err.sessionExpired": null;
+  "err.sessionNotFound": null;
+  "err.sessionRevoked": null;
+  "err.shareDisabled": null;
+  "err.shareNotFound": null;
+  "err.totpAlreadyEnabled": null;
+  "err.totpInvalid": null;
+  "err.totpInvalidOrUsed": null;
+  "err.totpRequired": null;
+  "err.unauthorized": null;
+  "err.validation": null;
+  "err.verifyLinkInvalid": null;
+  "error.code.email_not_verified": null;
+  "error.code.email_taken": null;
+  "error.code.forbidden": null;
+  "error.code.internal_error": null;
+  "error.code.invalid_credentials": null;
+  "error.code.invalid_token": null;
+  "error.code.invalid_totp": null;
+  "error.code.not_found": null;
+  "error.code.payload_too_large": null;
+  "error.code.plan_required": null;
+  "error.code.quota_exceeded": null;
+  "error.code.rate_limited": null;
+  "error.code.totp_required": null;
+  "error.code.unauthorized": null;
+  "error.code.validation_error": null;
+  "error.code.weak_password": null;
+  "error.generic": null;
+  "error.network": null;
+  "error.withDetail": { detail: string | number };
+  "error.withStatus": { status: string | number };
+  "export.answer": null;
+  "export.docTitle": null;
+  "export.exportedAt": { time: string | number };
+  "export.filename": null;
+  "export.heading": null;
+  "export.myDataFilename": null;
+  "export.question": null;
+  "export.sources": null;
+  "faq.a1": null;
+  "faq.a2": null;
+  "faq.a3": null;
+  "faq.a4": null;
+  "faq.a5": null;
+  "faq.a6": null;
+  "faq.a7": null;
+  "faq.q1": null;
+  "faq.q2": null;
+  "faq.q3": null;
+  "faq.q4": null;
+  "faq.q5": null;
+  "faq.q6": null;
+  "faq.q7": null;
+  "footer.copyright": { year: string | number };
+  "footer.navLabel": null;
+  "footer.privacy": null;
+  "footer.status": null;
+  "footer.terms": null;
+  "invite.doneBody": { org: string | number };
+  "invite.doneTitle": null;
+  "invite.invalid": null;
+  "invite.join": null;
+  "invite.joining": null;
+  "invite.signedInAs": { email: string | number };
+  "invite.subtitle": null;
+  "invite.theOrg": null;
+  "invite.title": null;
+  "invite.viewMembers": null;
+  "landing.badge": null;
+  "landing.ctaBody": null;
+  "landing.ctaTitle": null;
+  "landing.demo.answer": null;
+  "landing.demo.label": null;
+  "landing.demo.question": null;
+  "landing.demoCaption": null;
+  "landing.headline": null;
+  "landing.lead": null;
+  "landing.principles": null;
+  "landing.seePricing": null;
+  "landing.startFree": null;
+  "landing.step1.body": null;
+  "landing.step1.title": null;
+  "landing.step2.body": null;
+  "landing.step2.title": null;
+  "landing.step3.body": null;
+  "landing.step3.title": null;
+  "legal.draftNotice": null;
+  "login.forgot": null;
+  "login.noAccount": null;
+  "login.registerFree": null;
+  "login.submitting": null;
+  "login.subtitle": null;
+  "login.title": null;
+  "login.tooMany": { seconds: string | number };
+  "login.totpInfo": null;
+  "login.totpLabel": null;
+  "meta.description": null;
+  "meta.title": null;
+  "meta.titleTemplate": null;
+  "nav.account": null;
+  "nav.admin": null;
+  "nav.closeMenu": null;
+  "nav.faq": null;
+  "nav.howItWorks": null;
+  "nav.login": null;
+  "nav.logout": null;
+  "nav.mainLabel": null;
+  "nav.mobileLabel": null;
+  "nav.openChat": null;
+  "nav.openMenu": null;
+  "nav.pricing": null;
+  "nav.tryFree": null;
+  "offline.body": null;
+  "offline.title": null;
+  "org.confirmRemove": { email: string | number };
+  "org.copyInvite": null;
+  "org.invite": null;
+  "org.inviteCreated": null;
+  "org.inviteDesc": null;
+  "org.name": null;
+  "org.planNotice": null;
+  "org.remove": { email: string | number };
+  "org.role": null;
+  "org.role.admin": null;
+  "org.role.member": null;
+  "org.role.owner": null;
+  "org.roleOf": { email: string | number };
+  "org.sendInvite": null;
+  "org.sub": { max: string | number; org: string | number };
+  "password.min8": null;
+  "password.mismatch": null;
+  "password.new": null;
+  "password.newRepeat": null;
+  "plan.business.name": null;
+  "plan.business.tagline": null;
+  "plan.free.name": null;
+  "plan.free.tagline": null;
+  "plan.pro.name": null;
+  "plan.pro.tagline": null;
+  "plan.row.apiKeys": null;
+  "plan.row.export": null;
+  "plan.row.fallbackModel": null;
+  "plan.row.history": null;
+  "plan.row.members": null;
+  "plan.row.privateDocs": null;
+  "plan.row.questionsPerDay": null;
+  "plan.row.rate": null;
+  "plan.row.watch": null;
+  "plan.value.days": { n: string | number };
+  "plan.value.documents": { n: string | number };
+  "plan.value.forever": null;
+  "plan.value.people": { n: string | number };
+  "plan.value.perMinute": { n: string | number };
+  "pricing.benefit": null;
+  "pricing.compare": null;
+  "pricing.contact": null;
+  "pricing.contactBody": null;
+  "pricing.contactSales": null;
+  "pricing.contactTitle": null;
+  "pricing.current": null;
+  "pricing.fallback": null;
+  "pricing.footnote": null;
+  "pricing.perMonth": null;
+  "pricing.popular": null;
+  "pricing.redirecting": null;
+  "pricing.subtitle": null;
+  "pricing.title": null;
+  "pricing.upgradeTo": { plan: string | number };
+  "pricing.useFree": null;
+  "privacy.metaTitle": null;
+  "privacy.s1.i1": null;
+  "privacy.s1.i2": null;
+  "privacy.s1.i3": null;
+  "privacy.s1.title": null;
+  "privacy.s2.i1": null;
+  "privacy.s2.i2": null;
+  "privacy.s2.i3": null;
+  "privacy.s2.title": null;
+  "privacy.s3.p": null;
+  "privacy.s3.title": null;
+  "privacy.s4.i1": null;
+  "privacy.s4.i2": null;
+  "privacy.s4.i3": null;
+  "privacy.s4.title": null;
+  "privacy.s5.p": null;
+  "privacy.s5.title": null;
+  "privacy.s6.p": null;
+  "privacy.s6.title": null;
+  "quota.exhausted": { limit: string | number };
+  "quota.upgrade": null;
+  "quota.used": { limit: string | number; used: string | number };
+  "register.agree": null;
+  "register.haveAccount": null;
+  "register.name": null;
+  "register.pwHint": null;
+  "register.submit": null;
+  "register.submitting": null;
+  "register.subtitle": null;
+  "register.title": null;
+  "reset.done": null;
+  "reset.invalid": null;
+  "reset.resend": null;
+  "reset.subtitle": null;
+  "reset.title": null;
+  "sales.company": null;
+  "sales.email": null;
+  "sales.message": null;
+  "sales.name": null;
+  "sales.sentBody": null;
+  "sales.sentTitle": null;
+  "sales.submit": null;
+  "sales.teamSize": null;
+  "sessions.active": null;
+  "sessions.browser": null;
+  "sessions.browserOn": { browser: string | number; os: string | number };
+  "sessions.confirmAll": null;
+  "sessions.meta": { active: string | number; created: string | number; ip: string | number };
+  "sessions.revoke": null;
+  "sessions.revokeAll": null;
+  "sessions.sub": null;
+  "sessions.thisDevice": null;
+  "sessions.unknownDevice": null;
+  "share.badge": null;
+  "share.ctaBody": null;
+  "share.ctaTitle": null;
+  "share.metaTitle": null;
+  "share.notFound": null;
+  "share.untitled": null;
+  "sidebar.confirmDelete": { title: string | number };
+  "sidebar.delete": { title: string | number };
+  "sidebar.empty": null;
+  "sidebar.history": null;
+  "sidebar.recent": null;
+  "sidebar.rename": { title: string | number };
+  "sidebar.renameLabel": null;
+  "sidebar.saveName": null;
+  "sidebar.untitled": null;
+  "sources.cardLabel": { citation: string | number; n: string | number };
+  "sources.close": null;
+  "sources.collapse": null;
+  "sources.empty": null;
+  "sources.expand": null;
+  "sources.noFullText": null;
+  "sources.ocrBadge": null;
+  "sources.ocrHint": null;
+  "sources.openOriginal": null;
+  "sources.title": null;
+  "sources.watch": null;
+  "status.allOk": null;
+  "status.api": null;
+  "status.apiDesc": null;
+  "status.checkedAt": { time: string | number };
+  "status.checking": null;
+  "status.degraded": null;
+  "status.error": { status: string | number };
+  "status.ready": null;
+  "status.readyDesc": null;
+  "status.recheck": null;
+  "status.subtitle": null;
+  "status.unreachable": null;
+  "status.up": null;
+  "status.web": null;
+  "status.webDesc": null;
+  "terms.metaTitle": null;
+  "terms.s1.p": null;
+  "terms.s1.title": null;
+  "terms.s2.p": null;
+  "terms.s2.title": null;
+  "terms.s3.i1": null;
+  "terms.s3.i2": null;
+  "terms.s3.title": null;
+  "terms.s4.i1": null;
+  "terms.s4.i2": null;
+  "terms.s4.title": null;
+  "terms.s5.p": null;
+  "terms.s5.title": null;
+  "terms.s6.p": null;
+  "terms.s6.title": null;
+  "terms.s7.p": null;
+  "terms.s7.title": null;
+  "twofa.confirmCode": null;
+  "twofa.copySecret": null;
+  "twofa.desc": null;
+  "twofa.disable": null;
+  "twofa.enable": null;
+  "twofa.on": null;
+  "twofa.qrAlt": null;
+  "twofa.qrLoading": null;
+  "twofa.setup": null;
+  "twofa.step1": null;
+  "twofa.step2": null;
+  "twofa.step3": null;
+  "twofa.title": null;
+  "twofa.turnOff": null;
+  "twofa.turnedOff": null;
+  "twofa.turnedOn": null;
+  "upgrade.feature.export": null;
+  "upgrade.feature.members": null;
+  "upgrade.feature.privateDocs": null;
+  "upgrade.feature.questions": null;
+  "upgrade.feature.watch": null;
+  "upgrade.featureIn": { feature: string | number };
+  "upgrade.generic": null;
+  "upgrade.later": null;
+  "upgrade.title": null;
+  "usage.cost": { cost: string | number };
+  "usage.currentPlan": { plan: string | number };
+  "usage.entitlements": null;
+  "usage.questionsToday": null;
+  "usage.rate": { n: string | number };
+  "usage.today": null;
+  "usage.unlimited": null;
+  "usage.upgrade": null;
+  "usage.watch": null;
+  "validity.amended": null;
+  "validity.expired": null;
+  "validity.unknown": null;
+  "validity.valid": null;
+  "validity.validUntil": null;
+  "verify.expired": null;
+  "verify.invalid": null;
+  "verify.loading": null;
+  "verify.ok": null;
+  "verify.resendHint": null;
+  "verify.startChat": null;
+  "verify.title": null;
+  "watches.changed": null;
+  "watches.empty": null;
+  "watches.listDesc": null;
+  "watches.listTitle": null;
+  "watches.planNotice": null;
+  "watches.since": { date: string | number };
+  "watches.sub": null;
+  "watches.title": null;
+  "watches.unwatch": { citation: string | number };
+};

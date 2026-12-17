@@ -1,11 +1,12 @@
 import type { Entitlements, Plan } from "./types";
 import { formatLimit } from "./format";
+import type { Locale, PlainKey, Translator } from "./i18n/core";
 
 /** Bảng giá dự phòng khi không gọi được GET /plans (chỉ để hiển thị). */
 export const FALLBACK_PLANS: Plan[] = [
   {
     id: "free",
-    name: "Miễn phí",
+    name: "Free",
     price_vnd: 0,
     price_usd_cents: 0,
     entitlements: {
@@ -56,22 +57,38 @@ export const FALLBACK_PLANS: Plan[] = [
   },
 ];
 
-export const PLAN_TAGLINES: Record<string, string> = {
-  free: "Dùng thử, hỏi nhanh các tình huống thường gặp.",
-  pro: "Cho người làm nghề cần tra cứu thường xuyên.",
-  business: "Cho văn phòng luật, doanh nghiệp và tích hợp API.",
-};
+export function planTagline(t: Translator, id: string): string {
+  switch (id) {
+    case "free":
+      return t("plan.free.tagline");
+    case "pro":
+      return t("plan.pro.tagline");
+    case "business":
+      return t("plan.business.tagline");
+    default:
+      return "";
+  }
+}
 
-type Row = { label: string; value: (e: Entitlements) => string | boolean };
+type Row = { label: PlainKey; value: (e: Entitlements, t: Translator, locale: Locale) => string | boolean };
 
 export const ENTITLEMENT_ROWS: Row[] = [
-  { label: "Lượt hỏi mỗi ngày", value: (e) => formatLimit(e.questions_per_day) },
-  { label: "Tốc độ tối đa", value: (e) => `${e.rate_per_minute} câu/phút` },
-  { label: "Lưu lịch sử", value: (e) => (e.history_days === null ? "Vĩnh viễn" : `${e.history_days} ngày`) },
-  { label: "Kiểm tra lại bằng mô hình mạnh hơn", value: (e) => e.fallback_model },
-  { label: "Tài liệu riêng", value: (e) => (e.private_docs > 0 ? `${e.private_docs} tài liệu` : false) },
-  { label: "Xuất PDF/DOCX", value: (e) => e.export },
-  { label: "Theo dõi thay đổi điều khoản", value: (e) => e.watch_provisions },
-  { label: "Thành viên", value: (e) => formatLimit(e.members, " người") },
-  { label: "Khóa API", value: (e) => e.api_keys },
+  { label: "plan.row.questionsPerDay", value: (e, t, l) => formatLimit(t, l, e.questions_per_day) },
+  { label: "plan.row.rate", value: (e, t) => t("plan.value.perMinute", { n: e.rate_per_minute }) },
+  {
+    label: "plan.row.history",
+    value: (e, t) => (e.history_days === null ? t("plan.value.forever") : t("plan.value.days", { n: e.history_days })),
+  },
+  { label: "plan.row.fallbackModel", value: (e) => e.fallback_model },
+  {
+    label: "plan.row.privateDocs",
+    value: (e, t) => (e.private_docs > 0 ? t("plan.value.documents", { n: e.private_docs }) : false),
+  },
+  { label: "plan.row.export", value: (e) => e.export },
+  { label: "plan.row.watch", value: (e) => e.watch_provisions },
+  {
+    label: "plan.row.members",
+    value: (e, t, l) => (e.members === null ? t("common.unlimited") : t("plan.value.people", { n: formatLimit(t, l, e.members) })),
+  },
+  { label: "plan.row.apiKeys", value: (e) => e.api_keys },
 ];

@@ -4,6 +4,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { usePathname, useRouter } from "next/navigation";
 import { api, ApiError, NetworkError } from "@/lib/api";
 import type { AuthResponse, MeResponse, User } from "@/lib/types";
+import { useI18n } from "@/lib/i18n/I18nProvider";
+import { isLocale } from "@/lib/i18n/core";
 
 export type AuthStatus = "loading" | "authenticated" | "anonymous" | "offline";
 
@@ -33,6 +35,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [me, setMe] = useState<MeResponse | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pathRef = useRef(pathname);
+  const { locale, setLocale } = useI18n();
+  const profileLocale = useRef<string | null>(null);
   useEffect(() => {
     pathRef.current = pathname;
   }, [pathname]);
@@ -123,6 +127,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [],
   );
 
+  // Ngôn ngữ trong hồ sơ được ưu tiên hơn cookie: áp dụng khi giá trị trong hồ sơ thay đổi (đăng nhập, tải /me).
+  useEffect(() => {
+    const pl = user?.locale ?? null;
+    if (!pl || pl === profileLocale.current) return;
+    profileLocale.current = pl;
+    if (isLocale(pl) && pl !== locale) void setLocale(pl, { persist: false });
+  }, [user?.locale, locale, setLocale]);
+
   const signIn = useCallback(
     (auth: AuthResponse) => {
       api.setAuth(auth);
@@ -151,6 +163,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
 export function useAuth(): AuthContextValue {
   const ctx = useContext(AuthContext);
-  if (!ctx) throw new Error("useAuth phải nằm trong AuthProvider");
+  if (!ctx) throw new Error("useAuth must be used inside AuthProvider");
   return ctx;
 }

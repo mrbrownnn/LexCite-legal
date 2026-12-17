@@ -1,15 +1,16 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { AuthProvider } from "@/components/auth/AuthProvider";
+import { I18nProvider } from "@/lib/i18n/I18nProvider";
+import { getServerI18n } from "@/lib/i18n/server";
 
-export const metadata: Metadata = {
-  title: {
-    default: "Luật Dẫn Nguồn — Hỏi đáp pháp luật có dẫn nguồn",
-    template: "%s · Luật Dẫn Nguồn",
-  },
-  description:
-    "Hỏi đáp pháp luật Việt Nam bằng tiếng Việt, mỗi câu trả lời đều dẫn nguồn tới Điều, Khoản, Điểm và kiểm tra hiệu lực văn bản.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getServerI18n();
+  return {
+    title: { default: t("meta.title"), template: t("meta.titleTemplate") },
+    description: t("meta.description"),
+  };
+}
 
 export const viewport: Viewport = {
   themeColor: [
@@ -18,17 +19,20 @@ export const viewport: Viewport = {
   ],
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const { locale, messages, t } = await getServerI18n();
   return (
-    <html lang="vi" className="h-full">
+    <html lang={locale} className="h-full">
       <body className="flex min-h-full flex-col">
         <a
           href="#main"
           className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:rounded-md focus:bg-brand focus:px-3 focus:py-2 focus:text-brand-fg"
         >
-          Bỏ qua tới nội dung chính
+          {t("a11y.skipToContent")}
         </a>
-        <AuthProvider>{children}</AuthProvider>
+        <I18nProvider locale={locale} messages={messages}>
+          <AuthProvider>{children}</AuthProvider>
+        </I18nProvider>
       </body>
     </html>
   );

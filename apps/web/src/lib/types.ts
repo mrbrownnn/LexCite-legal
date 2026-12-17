@@ -7,6 +7,7 @@ export type User = {
   email_verified: boolean;
   totp_enabled: boolean;
   is_admin: boolean;
+  locale?: "vi" | "en";
 };
 
 export type PlanId = "free" | "pro" | "business";
@@ -47,8 +48,12 @@ export type Source = {
   dieu_id: string;
   doc_id: string;
   citation: string;
+  /** Trích dẫn kèm tên tiếng Anh, ví dụ "Article 35.1, Labour Code … (Khoản 1 Điều 35 …)". */
+  citation_en?: string;
   doc_title: string;
   validity: string;
+  /** Mã hiệu lực không phụ thuộc ngôn ngữ: valid | amended | valid_until | expired. */
+  validity_code?: string;
   url: string;
   highlights: string[];
   provision_ids: string[];
@@ -80,6 +85,10 @@ export type FinalEvent = {
   cost_usd: number;
   latency_ms: number;
   cached?: boolean;
+  /** Ngôn ngữ của câu trả lời. */
+  lang?: "vi" | "en";
+  /** Ngôn ngữ người dùng đã viết câu hỏi (có thể khác ngôn ngữ giao diện). */
+  detected_lang?: "vi" | "en";
 };
 
 export type Message = {
@@ -100,6 +109,8 @@ export type Understanding = {
   intent: string;
   as_of_date: string | null;
   user_facts: unknown;
+  lang?: "vi" | "en";
+  detected_lang?: "vi" | "en";
 };
 
 export type SessionInfo = {
@@ -194,3 +205,21 @@ export type AdminOrgPlan = {
   provider: string;
 };
 export type EvalCandidate = { id: string; question: string; answer: string; note: string | null; status: string };
+
+export type AdminTranslation = {
+  key: string;
+  values: Record<"vi" | "en", string | null>;
+  seed: Record<"vi" | "en", string | null>;
+  source: Record<"vi" | "en", "seed" | "admin" | null>;
+  missing: ("vi" | "en")[];
+  changed: ("vi" | "en")[];
+  untranslated: boolean;
+  placeholders: Record<"vi" | "en", string[]>;
+  updated_at: string | null;
+};
+
+export type AdminTranslationList = {
+  locales: ("vi" | "en")[];
+  counts: { total: number; missing: number };
+  items: AdminTranslation[];
+};

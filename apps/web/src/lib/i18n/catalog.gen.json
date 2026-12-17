@@ -1,0 +1,2678 @@
+{
+  "a11y.skipToContent": {
+    "en": "Skip to main content",
+    "vi": "Bỏ qua tới nội dung chính"
+  },
+  "account.changePassword": {
+    "en": "Change password",
+    "vi": "Đổi mật khẩu"
+  },
+  "account.changePasswordDesc": {
+    "en": "Other devices will be signed out after the change.",
+    "vi": "Sau khi đổi, các thiết bị khác sẽ bị đăng xuất."
+  },
+  "account.currentPassword": {
+    "en": "Current password",
+    "vi": "Mật khẩu hiện tại"
+  },
+  "account.danger.confirmWord": {
+    "en": "DELETE",
+    "vi": "XÓA"
+  },
+  "account.danger.deleteButton": {
+    "en": "Permanently delete account",
+    "vi": "Xóa vĩnh viễn tài khoản"
+  },
+  "account.danger.deleteDesc": {
+    "en": "Your account, personal organization and all history will be permanently deleted and can't be recovered. Any paid plan will be cancelled.",
+    "vi": "Tài khoản, tổ chức cá nhân và toàn bộ lịch sử sẽ bị xóa vĩnh viễn, không khôi phục được. Gói trả phí (nếu có) sẽ bị hủy."
+  },
+  "account.danger.deleteTitle": {
+    "en": "Delete account",
+    "vi": "Xóa tài khoản"
+  },
+  "account.danger.exportButton": {
+    "en": "Download data (JSON)",
+    "vi": "Tải dữ liệu (JSON)"
+  },
+  "account.danger.exportDesc": {
+    "en": "Get a JSON file with your profile, chat history, ratings and other data.",
+    "vi": "Nhận một tệp JSON chứa hồ sơ, lịch sử trò chuyện, đánh giá và các dữ liệu khác của bạn."
+  },
+  "account.danger.exportFile": {
+    "en": "my-data.json",
+    "vi": "du-lieu-cua-toi.json"
+  },
+  "account.danger.exportTitle": {
+    "en": "Download your data",
+    "vi": "Tải dữ liệu của bạn"
+  },
+  "account.danger.passwordOf": {
+    "en": "Password for {email}",
+    "vi": "Mật khẩu của {email}"
+  },
+  "account.danger.preparing": {
+    "en": "Preparing…",
+    "vi": "Đang chuẩn bị…"
+  },
+  "account.danger.title": {
+    "en": "Data & account deletion",
+    "vi": "Dữ liệu & xóa tài khoản"
+  },
+  "account.danger.typeToConfirm": {
+    "en": "Type “{word}” to confirm",
+    "vi": "Gõ “{word}” để xác nhận"
+  },
+  "account.displayName": {
+    "en": "Display name",
+    "vi": "Tên hiển thị"
+  },
+  "account.emailUnverified": {
+    "en": "Your email isn't verified yet. Some features may be limited.",
+    "vi": "Email chưa được xác minh. Một số tính năng có thể bị hạn chế."
+  },
+  "account.emailVerified": {
+    "en": "{email} has been verified.",
+    "vi": "Email {email} đã được xác minh."
+  },
+  "account.googleHint": {
+    "en": "If you signed up with Google and have no password yet, use “Forgot password” to create one.",
+    "vi": "Nếu bạn đăng ký bằng Google và chưa có mật khẩu, hãy dùng “Quên mật khẩu” để tạo."
+  },
+  "account.languageHint": {
+    "en": "Language for the interface and the AI's answers.",
+    "vi": "Ngôn ngữ giao diện và ngôn ngữ AI trả lời."
+  },
+  "account.nameSaved": {
+    "en": "Your name has been saved.",
+    "vi": "Đã lưu tên của bạn."
+  },
+  "account.nav.billing": {
+    "en": "Plan & billing",
+    "vi": "Gói & thanh toán"
+  },
+  "account.nav.documents": {
+    "en": "Private documents",
+    "vi": "Tài liệu riêng"
+  },
+  "account.nav.label": {
+    "en": "Account sections",
+    "vi": "Mục tài khoản"
+  },
+  "account.nav.org": {
+    "en": "Organization",
+    "vi": "Tổ chức"
+  },
+  "account.nav.profile": {
+    "en": "Profile & security",
+    "vi": "Hồ sơ & bảo mật"
+  },
+  "account.nav.sessions": {
+    "en": "Signed-in devices",
+    "vi": "Thiết bị đăng nhập"
+  },
+  "account.nav.usage": {
+    "en": "Usage",
+    "vi": "Mức sử dụng"
+  },
+  "account.passwordChanged": {
+    "en": "Your password has been changed.",
+    "vi": "Đã đổi mật khẩu."
+  },
+  "account.profile": {
+    "en": "Profile",
+    "vi": "Hồ sơ"
+  },
+  "account.repeat": {
+    "en": "Repeat",
+    "vi": "Nhập lại"
+  },
+  "account.resendVerification": {
+    "en": "Resend verification email",
+    "vi": "Gửi lại email xác minh"
+  },
+  "account.saveChanges": {
+    "en": "Save changes",
+    "vi": "Lưu thay đổi"
+  },
+  "account.verificationResent": {
+    "en": "Verification email sent again. Check your inbox (and spam folder).",
+    "vi": "Đã gửi lại email xác minh. Bạn kiểm tra hộp thư (cả mục spam) nhé."
+  },
+  "admin.a": {
+    "en": "A: {text}",
+    "vi": "Đáp: {text}"
+  },
+  "admin.actions": {
+    "en": "Actions",
+    "vi": "Thao tác"
+  },
+  "admin.addToEval": {
+    "en": "Add to the eval set",
+    "vi": "Đưa vào bộ đánh giá"
+  },
+  "admin.addedToEval": {
+    "en": "Added to the eval set",
+    "vi": "Đã đưa vào bộ đánh giá"
+  },
+  "admin.badFeedback": {
+    "en": "Negative feedback",
+    "vi": "Phản hồi chưa tốt"
+  },
+  "admin.chart.byDay": {
+    "en": "{label} by day",
+    "vi": "{label} theo ngày"
+  },
+  "admin.chart.total": {
+    "en": "Total: {value}",
+    "vi": "Tổng: {value}"
+  },
+  "admin.cost": {
+    "en": "Cost",
+    "vi": "Chi phí"
+  },
+  "admin.cost30d": {
+    "en": "Cost (30d)",
+    "vi": "Chi phí 30 ngày"
+  },
+  "admin.costByOrg": {
+    "en": "Cost by organization (30 days)",
+    "vi": "Chi phí theo tổ chức (30 ngày)"
+  },
+  "admin.costToday": {
+    "en": "Cost today",
+    "vi": "Chi phí hôm nay"
+  },
+  "admin.createdAt": {
+    "en": "Created",
+    "vi": "Tạo lúc"
+  },
+  "admin.enable2fa": {
+    "en": "Enable 2FA on the Account page",
+    "vi": "Bật 2FA trong trang Tài khoản"
+  },
+  "admin.evalCandidates": {
+    "en": "Eval set candidates",
+    "vi": "Ứng viên bộ đánh giá"
+  },
+  "admin.forbidden": {
+    "en": "Access denied",
+    "vi": "Không có quyền truy cập"
+  },
+  "admin.guest": {
+    "en": "Not signed in",
+    "vi": "Khách chưa đăng nhập"
+  },
+  "admin.leads": {
+    "en": "Business plan inquiries",
+    "vi": "Yêu cầu tư vấn gói Business"
+  },
+  "admin.llmCost30": {
+    "en": "LLM cost (30 days)",
+    "vi": "Chi phí LLM (30 ngày)"
+  },
+  "admin.memo": {
+    "en": "Note: {text}",
+    "vi": "Ghi chú: {text}"
+  },
+  "admin.need2fa": {
+    "en": "Two-factor authentication required",
+    "vi": "Cần bật xác thực 2 bước"
+  },
+  "admin.need2faBody": {
+    "en": "The admin area is only available to accounts with two-factor authentication (2FA) enabled.",
+    "vi": "Trang quản trị chỉ mở cho tài khoản đã bật xác thực 2 bước (2FA)."
+  },
+  "admin.noAccess": {
+    "en": "You don't have access to the admin area.",
+    "vi": "Bạn không có quyền truy cập trang quản trị."
+  },
+  "admin.noBadFeedback": {
+    "en": "No negative feedback yet.",
+    "vi": "Chưa có phản hồi tiêu cực nào."
+  },
+  "admin.noCandidates": {
+    "en": "No candidates yet.",
+    "vi": "Chưa có ứng viên."
+  },
+  "admin.noLeads": {
+    "en": "No inquiries yet.",
+    "vi": "Chưa có yêu cầu nào."
+  },
+  "admin.noResults": {
+    "en": "No results.",
+    "vi": "Không có kết quả."
+  },
+  "admin.note": {
+    "en": "Comment: “{text}”",
+    "vi": "Góp ý: “{text}”"
+  },
+  "admin.org": {
+    "en": "Organization",
+    "vi": "Tổ chức"
+  },
+  "admin.orgs": {
+    "en": "Organizations",
+    "vi": "Tổ chức"
+  },
+  "admin.payingOrgs": {
+    "en": "Paying organizations",
+    "vi": "Tổ chức trả phí"
+  },
+  "admin.planSet": {
+    "en": "Set the {plan} plan for {org}.",
+    "vi": "Đã đặt gói {plan} cho {org}."
+  },
+  "admin.profit": {
+    "en": "Profit / loss",
+    "vi": "Lời / lỗ"
+  },
+  "admin.q": {
+    "en": "Q: {text}",
+    "vi": "Hỏi: {text}"
+  },
+  "admin.questions": {
+    "en": "Questions",
+    "vi": "Câu hỏi"
+  },
+  "admin.questions30": {
+    "en": "Questions (30 days)",
+    "vi": "Câu hỏi (30 ngày)"
+  },
+  "admin.questions30d": {
+    "en": "Questions (30d)",
+    "vi": "Câu hỏi 30 ngày"
+  },
+  "admin.questionsToday": {
+    "en": "Questions today",
+    "vi": "Câu hỏi hôm nay"
+  },
+  "admin.revenue": {
+    "en": "Revenue",
+    "vi": "Doanh thu"
+  },
+  "admin.search": {
+    "en": "Search",
+    "vi": "Tìm"
+  },
+  "admin.searchPlaceholder": {
+    "en": "Email or name…",
+    "vi": "Email hoặc tên…"
+  },
+  "admin.searchUsers": {
+    "en": "Search users",
+    "vi": "Tìm người dùng"
+  },
+  "admin.setPlan": {
+    "en": "Set plan",
+    "vi": "Đặt gói"
+  },
+  "admin.setPlan.current": {
+    "en": "currently on {plan}",
+    "vi": "đang dùng {plan}"
+  },
+  "admin.setPlan.expires": {
+    "en": "Expires (optional)",
+    "vi": "Hết hạn (không bắt buộc)"
+  },
+  "admin.setPlan.org": {
+    "en": "Organization:",
+    "vi": "Tổ chức:"
+  },
+  "admin.setPlan.submit": {
+    "en": "Assign plan",
+    "vi": "Xác nhận đặt gói"
+  },
+  "admin.setPlan.title": {
+    "en": "Assign a plan to an organization",
+    "vi": "Đặt gói cho tổ chức"
+  },
+  "admin.teamSize": {
+    "en": "{n} members",
+    "vi": "{n} thành viên"
+  },
+  "admin.users": {
+    "en": "Users",
+    "vi": "Người dùng"
+  },
+  "adminI18n.back": {
+    "en": "Back to admin",
+    "vi": "Quay lại trang quản trị"
+  },
+  "adminI18n.counts": {
+    "en": "{total} keys · {missing} missing",
+    "vi": "{total} key · thiếu {missing}"
+  },
+  "adminI18n.edit": {
+    "en": "Edit “{key}” ({locale})",
+    "vi": "Sửa “{key}” ({locale})"
+  },
+  "adminI18n.edited": {
+    "en": "edited",
+    "vi": "đã sửa"
+  },
+  "adminI18n.filter.all": {
+    "en": "All",
+    "vi": "Tất cả"
+  },
+  "adminI18n.filter.changed": {
+    "en": "Edited",
+    "vi": "Đã sửa"
+  },
+  "adminI18n.filter.missing": {
+    "en": "Missing",
+    "vi": "Thiếu bản dịch"
+  },
+  "adminI18n.filter.untranslated": {
+    "en": "Untranslated",
+    "vi": "Chưa dịch"
+  },
+  "adminI18n.filterLabel": {
+    "en": "Filter translations",
+    "vi": "Lọc bản dịch"
+  },
+  "adminI18n.help": {
+    "en": "Click a cell to edit it. Changes take effect for all users immediately and are recorded in the audit log. Keep every parameter in curly braces and every formatting tag (listed under each key) intact.",
+    "vi": "Bấm vào một ô để sửa. Thay đổi có hiệu lực ngay cho mọi người dùng và được ghi vào nhật ký. Giữ nguyên các tham số trong ngoặc nhọn và thẻ định dạng (liệt kê dưới mỗi key)."
+  },
+  "adminI18n.key": {
+    "en": "Key",
+    "vi": "Key"
+  },
+  "adminI18n.missing": {
+    "en": "(missing)",
+    "vi": "(thiếu)"
+  },
+  "adminI18n.reset": {
+    "en": "Restore original",
+    "vi": "Khôi phục bản gốc"
+  },
+  "adminI18n.search": {
+    "en": "Search by key or text…",
+    "vi": "Tìm theo key hoặc nội dung…"
+  },
+  "adminI18n.title": {
+    "en": "UI translations",
+    "vi": "Bản dịch giao diện"
+  },
+  "adminI18n.tokensMismatch": {
+    "en": "The translation must keep exactly these tokens: {expected}",
+    "vi": "Bản dịch phải giữ đúng các token: {expected}"
+  },
+  "apiKeys.confirmRevoke": {
+    "en": "Revoke the key “{name}”? Systems using this key will stop working.",
+    "vi": "Thu hồi khóa “{name}”? Các hệ thống đang dùng khóa này sẽ ngừng hoạt động."
+  },
+  "apiKeys.copy": {
+    "en": "Copy API key",
+    "vi": "Sao chép khóa API"
+  },
+  "apiKeys.create": {
+    "en": "Create a new key",
+    "vi": "Tạo khóa mới"
+  },
+  "apiKeys.createButton": {
+    "en": "Create key",
+    "vi": "Tạo khóa"
+  },
+  "apiKeys.empty": {
+    "en": "No keys yet.",
+    "vi": "Chưa có khóa nào."
+  },
+  "apiKeys.existing": {
+    "en": "Existing keys",
+    "vi": "Khóa hiện có"
+  },
+  "apiKeys.hide": {
+    "en": "I've saved it, hide the key",
+    "vi": "Mình đã lưu, ẩn khóa"
+  },
+  "apiKeys.meta": {
+    "en": "created {created} · last used {used}",
+    "vi": "tạo {created} · dùng lần cuối {used}"
+  },
+  "apiKeys.name": {
+    "en": "Name",
+    "vi": "Tên gợi nhớ"
+  },
+  "apiKeys.namePlaceholder": {
+    "en": "e.g. CRM system",
+    "vi": "Ví dụ: Hệ thống CRM"
+  },
+  "apiKeys.neverUsed": {
+    "en": "never",
+    "vi": "chưa dùng"
+  },
+  "apiKeys.planNotice": {
+    "en": "Integrating Q&A into your own systems via the API is available on the Business plan.",
+    "vi": "Tích hợp hỏi đáp vào hệ thống của bạn qua API có trong gói Business."
+  },
+  "apiKeys.seeBusiness": {
+    "en": "See the Business plan",
+    "vi": "Xem gói Business"
+  },
+  "apiKeys.showOnce": {
+    "en": "The key “{name}” is shown only once. Copy it and store it somewhere safe.",
+    "vi": "Khóa “{name}” chỉ hiện một lần. Hãy sao chép và lưu ở nơi an toàn."
+  },
+  "apiKeys.sub": {
+    "en": "Use with POST /api/v1/ask and the header Authorization: Bearer lq_live_…",
+    "vi": "Dùng với POST /api/v1/ask, header Authorization: Bearer lq_live_…"
+  },
+  "auth.backToLogin": {
+    "en": "Back to sign in",
+    "vi": "Quay lại đăng nhập"
+  },
+  "auth.callback.failed": {
+    "en": "Google sign-in didn't work. Please try again.",
+    "vi": "Đăng nhập bằng Google chưa thành công. Bạn thử lại nhé."
+  },
+  "auth.callback.finishing": {
+    "en": "Finishing Google sign-in…",
+    "vi": "Đang hoàn tất đăng nhập với Google…"
+  },
+  "auth.callback.title": {
+    "en": "Signing you in…",
+    "vi": "Đang đăng nhập…"
+  },
+  "auth.email": {
+    "en": "Email",
+    "vi": "Email"
+  },
+  "auth.forgot.sent": {
+    "en": "If this email is registered, a reset link will arrive within a few minutes. Remember to check your spam folder.",
+    "vi": "Nếu email này đã đăng ký, bạn sẽ nhận được liên kết đặt lại mật khẩu trong vài phút. Nhớ kiểm tra cả thư mục spam nhé."
+  },
+  "auth.forgot.submit": {
+    "en": "Send link",
+    "vi": "Gửi liên kết"
+  },
+  "auth.forgot.subtitle": {
+    "en": "Enter the email you signed up with and we'll send you a reset link.",
+    "vi": "Nhập email đăng ký, mình sẽ gửi liên kết đặt lại mật khẩu."
+  },
+  "auth.forgot.title": {
+    "en": "Forgot your password?",
+    "vi": "Quên mật khẩu"
+  },
+  "auth.google": {
+    "en": "Continue with Google",
+    "vi": "Đăng nhập với Google"
+  },
+  "auth.loadingSession": {
+    "en": "Loading your session…",
+    "vi": "Đang tải phiên đăng nhập…"
+  },
+  "auth.password": {
+    "en": "Password",
+    "vi": "Mật khẩu"
+  },
+  "billing.grace": {
+    "en": "Your last payment failed. You can keep using your current plan until {date}; please update your payment method to avoid interruption.",
+    "vi": "Thanh toán gần nhất chưa thành công. Bạn vẫn dùng được gói hiện tại đến {date}; vui lòng cập nhật phương thức thanh toán để không bị gián đoạn."
+  },
+  "billing.manage": {
+    "en": "Manage billing / cancel plan",
+    "vi": "Quản lý thanh toán / hủy gói"
+  },
+  "billing.mock.back": {
+    "en": "Back to pricing",
+    "vi": "Quay lại bảng giá"
+  },
+  "billing.mock.badge": {
+    "en": "Demo mode",
+    "vi": "Chế độ demo"
+  },
+  "billing.mock.body": {
+    "en": "This is a simulated checkout used when the server runs with <code>BILLING_PROVIDER=mock</code>. No real money is charged.",
+    "vi": "Đây là trang thanh toán giả lập dùng khi máy chủ chạy với <code>BILLING_PROVIDER=mock</code>. Không có khoản tiền thật nào bị trừ."
+  },
+  "billing.mock.submit": {
+    "en": "Complete test payment",
+    "vi": "Hoàn tất thanh toán thử"
+  },
+  "billing.mock.title": {
+    "en": "Test checkout",
+    "vi": "Thanh toán thử nghiệm"
+  },
+  "billing.periodEnd": {
+    "en": "Current period ends",
+    "vi": "Kỳ hiện tại kết thúc"
+  },
+  "billing.provider": {
+    "en": "Payment provider",
+    "vi": "Nhà cung cấp thanh toán"
+  },
+  "billing.status.active": {
+    "en": "Active",
+    "vi": "Đang hoạt động"
+  },
+  "billing.status.canceled": {
+    "en": "Cancelled",
+    "vi": "Đã hủy"
+  },
+  "billing.status.incomplete": {
+    "en": "Incomplete",
+    "vi": "Chưa hoàn tất"
+  },
+  "billing.status.none": {
+    "en": "Not subscribed",
+    "vi": "Chưa đăng ký"
+  },
+  "billing.status.past_due": {
+    "en": "Payment overdue",
+    "vi": "Quá hạn thanh toán"
+  },
+  "billing.status.trialing": {
+    "en": "Trial",
+    "vi": "Đang dùng thử"
+  },
+  "billing.status.unpaid": {
+    "en": "Unpaid",
+    "vi": "Chưa thanh toán"
+  },
+  "billing.statusLabel": {
+    "en": "Status",
+    "vi": "Trạng thái"
+  },
+  "billing.success": {
+    "en": "Payment successful! Your new plan is active. Thanks for your support.",
+    "vi": "Thanh toán thành công! Gói mới đã được kích hoạt. Cảm ơn bạn đã ủng hộ."
+  },
+  "brand.name": {
+    "en": "Luật Dẫn Nguồn",
+    "vi": "Luật Dẫn Nguồn"
+  },
+  "chat.answerError": {
+    "en": "Something went wrong while generating the answer. Please try again.",
+    "vi": "Có lỗi khi tạo câu trả lời, bạn thử lại nhé."
+  },
+  "chat.asOf": {
+    "en": "as of {date}",
+    "vi": "áp dụng tại ngày {date}"
+  },
+  "chat.closeSidebar": {
+    "en": "Close sidebar",
+    "vi": "Đóng thanh bên"
+  },
+  "chat.copyAnswer": {
+    "en": "Copy answer",
+    "vi": "Sao chép câu trả lời"
+  },
+  "chat.copyLink": {
+    "en": "Copy link",
+    "vi": "Sao chép liên kết"
+  },
+  "chat.details": {
+    "en": "Show details",
+    "vi": "Xem chi tiết"
+  },
+  "chat.disableShare": {
+    "en": "Disable share link",
+    "vi": "Tắt liên kết chia sẻ"
+  },
+  "chat.editQuestion": {
+    "en": "Edit question",
+    "vi": "Sửa câu hỏi"
+  },
+  "chat.emptyBody": {
+    "en": "Answers are based on legal documents in force and always cite the exact Article, Clause and Point so you can check for yourself.",
+    "vi": "Mình trả lời dựa trên văn bản pháp luật còn hiệu lực và luôn dẫn nguồn tới Điều, Khoản, Điểm để bạn tự kiểm tra."
+  },
+  "chat.emptyTitle": {
+    "en": "What would you like to know about the law?",
+    "vi": "Bạn cần tìm hiểu quy định nào?"
+  },
+  "chat.exportDocx": {
+    "en": "Export DOCX",
+    "vi": "Xuất DOCX"
+  },
+  "chat.exportPdf": {
+    "en": "Export PDF",
+    "vi": "Xuất PDF"
+  },
+  "chat.feedbackLabel": {
+    "en": "What was wrong with the answer? (optional)",
+    "vi": "Câu trả lời chưa ổn ở đâu? (không bắt buộc)"
+  },
+  "chat.feedbackPlaceholder": {
+    "en": "e.g. wrong provision cited, document no longer in force, a case is missing…",
+    "vi": "Ví dụ: dẫn sai điều khoản, văn bản đã hết hiệu lực, thiếu trường hợp…"
+  },
+  "chat.followUps": {
+    "en": "You could also ask",
+    "vi": "Bạn có thể hỏi tiếp"
+  },
+  "chat.helpful": {
+    "en": "Helpful answer",
+    "vi": "Câu trả lời hữu ích"
+  },
+  "chat.helpfulShort": {
+    "en": "Helpful",
+    "vi": "Hữu ích"
+  },
+  "chat.interrupted": {
+    "en": "The connection dropped before the answer was complete.",
+    "vi": "Kết nối bị gián đoạn trước khi câu trả lời hoàn tất."
+  },
+  "chat.langHint": {
+    "en": "You're asking in English. Switch the interface and answers to English?",
+    "vi": "Bạn đang hỏi bằng tiếng Việt. Chuyển giao diện và câu trả lời sang tiếng Việt?"
+  },
+  "chat.langHintSwitch": {
+    "en": "Switch to English",
+    "vi": "Chuyển sang Tiếng Việt"
+  },
+  "chat.loading": {
+    "en": "Loading conversation…",
+    "vi": "Đang tải cuộc trò chuyện…"
+  },
+  "chat.metaTitle": {
+    "en": "Chat",
+    "vi": "Hỏi đáp"
+  },
+  "chat.newConversation": {
+    "en": "New conversation",
+    "vi": "Cuộc trò chuyện mới"
+  },
+  "chat.noData": {
+    "en": "No answer data was received.",
+    "vi": "Không nhận được dữ liệu trả lời."
+  },
+  "chat.notFound": {
+    "en": "This conversation wasn't found. It may have been deleted or be older than your plan's history retention.",
+    "vi": "Không tìm thấy cuộc trò chuyện này. Có thể nó đã bị xóa hoặc đã quá thời hạn lưu lịch sử của gói."
+  },
+  "chat.notHelpful": {
+    "en": "Unhelpful answer",
+    "vi": "Câu trả lời chưa tốt"
+  },
+  "chat.notHelpfulShort": {
+    "en": "Not helpful",
+    "vi": "Chưa tốt"
+  },
+  "chat.openHistory": {
+    "en": "Open chat history",
+    "vi": "Mở lịch sử trò chuyện"
+  },
+  "chat.phase.searching": {
+    "en": "Searching for relevant Articles and Clauses…",
+    "vi": "Đang tìm Điều, Khoản liên quan…"
+  },
+  "chat.phase.thinking": {
+    "en": "Reading your question…",
+    "vi": "Mình đang đọc câu hỏi…"
+  },
+  "chat.phase.writing": {
+    "en": "Writing the answer…",
+    "vi": "Đang soạn câu trả lời…"
+  },
+  "chat.quotaOut": {
+    "en": "You've used all of today's questions. Upgrade your plan to keep asking.",
+    "vi": "Bạn đã hết lượt hỏi hôm nay. Nâng cấp gói để hỏi tiếp."
+  },
+  "chat.quotaReset": {
+    "en": "Your quota resets at {time}.",
+    "vi": "Lượt hỏi sẽ được làm mới lúc {time}."
+  },
+  "chat.regenerate": {
+    "en": "Regenerate answer",
+    "vi": "Tạo lại câu trả lời"
+  },
+  "chat.regenerateShort": {
+    "en": "Regenerate",
+    "vi": "Tạo lại"
+  },
+  "chat.resend": {
+    "en": "Resend",
+    "vi": "Gửi lại"
+  },
+  "chat.sendFeedback": {
+    "en": "Send feedback",
+    "vi": "Gửi góp ý"
+  },
+  "chat.share": {
+    "en": "Share",
+    "vi": "Chia sẻ"
+  },
+  "chat.shareCopied": {
+    "en": "Share link copied.",
+    "vi": "Đã sao chép liên kết chia sẻ."
+  },
+  "chat.shareDisabled": {
+    "en": "Share link disabled.",
+    "vi": "Đã tắt liên kết chia sẻ."
+  },
+  "chat.shareInfo": {
+    "en": "Anyone with the link can view this conversation (read-only, no sign-in needed).",
+    "vi": "Ai có liên kết đều xem được cuộc trò chuyện này (chỉ xem, không cần đăng nhập)."
+  },
+  "chat.shareTitle": {
+    "en": "Share conversation",
+    "vi": "Chia sẻ cuộc trò chuyện"
+  },
+  "chat.showSources": {
+    "en": "View {count} cited sources",
+    "vi": "Xem {count} nguồn trích dẫn"
+  },
+  "chat.sidebar": {
+    "en": "Sidebar",
+    "vi": "Thanh bên"
+  },
+  "chat.sources": {
+    "en": "Sources",
+    "vi": "Nguồn"
+  },
+  "chat.startNew": {
+    "en": "Start a new conversation",
+    "vi": "Bắt đầu cuộc trò chuyện mới"
+  },
+  "chat.starter1": {
+    "en": "How many days' notice must an employee give before quitting?",
+    "vi": "Người lao động nghỉ việc phải báo trước bao nhiêu ngày?"
+  },
+  "chat.starter2": {
+    "en": "What is the fine for not wearing a helmet?",
+    "vi": "Mức phạt khi không đội mũ bảo hiểm là bao nhiêu?"
+  },
+  "chat.starter3": {
+    "en": "What documents are needed to register a marriage?",
+    "vi": "Thủ tục đăng ký kết hôn cần những giấy tờ gì?"
+  },
+  "chat.starter4": {
+    "en": "Does a house rental contract have to be notarized?",
+    "vi": "Hợp đồng thuê nhà có bắt buộc công chứng không?"
+  },
+  "chat.status.llmUnavailable": {
+    "en": "The answer model is temporarily unavailable, so only the relevant sources are shown. This question doesn't count toward your quota; please try again in a few minutes.",
+    "vi": "Mô hình trả lời đang tạm gián đoạn nên mình chỉ gửi kèm các nguồn liên quan. Lượt hỏi này không bị tính vào hạn mức; bạn thử lại sau ít phút nhé."
+  },
+  "chat.status.noBasis": {
+    "en": "No sufficiently reliable legal basis was found in the available data, so no conclusion is given. Try rephrasing or adding details about your situation.",
+    "vi": "Mình chưa tìm thấy căn cứ pháp lý đủ chắc chắn trong dữ liệu hiện có, nên không đưa ra kết luận. Bạn thử diễn đạt lại hoặc bổ sung tình huống cụ thể nhé."
+  },
+  "chat.status.outOfScope": {
+    "en": "This question seems to fall outside the Vietnamese law we cover.",
+    "vi": "Câu hỏi này có vẻ nằm ngoài phạm vi pháp luật Việt Nam mà mình hỗ trợ."
+  },
+  "chat.status.partial": {
+    "en": "A few sentences (marked ⚠️) couldn't be fully verified against the sources. Please check the original documents carefully.",
+    "vi": "Một vài câu (đánh dấu ⚠️) chưa được kiểm chứng đầy đủ với nguồn. Bạn nên đối chiếu kỹ văn bản gốc nhé."
+  },
+  "chat.status.refused": {
+    "en": "This request can't be answered. You can refer to the sources below (if any). This question doesn't count toward your quota.",
+    "vi": "Mình không thể trả lời yêu cầu này. Bạn có thể tham khảo các nguồn bên dưới (nếu có). Lượt hỏi này không bị tính vào hạn mức."
+  },
+  "chat.status.regenerated": {
+    "en": "This answer was rewritten by a stronger model to stay close to the sources.",
+    "vi": "Câu trả lời đã được soạn lại bằng mô hình mạnh hơn để đảm bảo bám sát nguồn."
+  },
+  "chat.stopped": {
+    "en": "Answer generation stopped.",
+    "vi": "Đã dừng tạo câu trả lời."
+  },
+  "chat.thanks": {
+    "en": "Thanks for your feedback!",
+    "vi": "Cảm ơn bạn đã góp ý!"
+  },
+  "chat.tooFast": {
+    "en": "You're asking a bit fast. Try again in {seconds} seconds.",
+    "vi": "Bạn hỏi hơi nhanh. Thử lại sau {seconds} giây nhé."
+  },
+  "chat.understood": {
+    "en": "Understood as:",
+    "vi": "Mình hiểu câu hỏi là:"
+  },
+  "chat.viewSource": {
+    "en": "View source {n}",
+    "vi": "Xem nguồn số {n}"
+  },
+  "chat.watching": {
+    "en": "Now watching {citation}. We'll let you know when it changes.",
+    "vi": "Đã theo dõi {citation}. Mình sẽ báo khi điều khoản thay đổi."
+  },
+  "common.back": {
+    "en": "Back",
+    "vi": "Quay lại"
+  },
+  "common.cancel": {
+    "en": "Cancel",
+    "vi": "Hủy"
+  },
+  "common.close": {
+    "en": "Close",
+    "vi": "Đóng"
+  },
+  "common.copied": {
+    "en": "Copied",
+    "vi": "Đã sao chép"
+  },
+  "common.copy": {
+    "en": "Copy",
+    "vi": "Sao chép"
+  },
+  "common.delete": {
+    "en": "Delete",
+    "vi": "Xóa"
+  },
+  "common.deleting": {
+    "en": "Deleting…",
+    "vi": "Đang xóa…"
+  },
+  "common.disclaimerShort": {
+    "en": "For reference only; not a substitute for legal advice.",
+    "vi": "Thông tin tham khảo, không thay thế tư vấn pháp lý."
+  },
+  "common.done": {
+    "en": "Done",
+    "vi": "Xong"
+  },
+  "common.language": {
+    "en": "Language",
+    "vi": "Ngôn ngữ"
+  },
+  "common.loading": {
+    "en": "Loading…",
+    "vi": "Đang tải…"
+  },
+  "common.no": {
+    "en": "No",
+    "vi": "Không"
+  },
+  "common.noData": {
+    "en": "No data yet.",
+    "vi": "Chưa có dữ liệu."
+  },
+  "common.opening": {
+    "en": "Opening…",
+    "vi": "Đang mở…"
+  },
+  "common.or": {
+    "en": "or",
+    "vi": "hoặc"
+  },
+  "common.plan": {
+    "en": "Plan",
+    "vi": "Gói"
+  },
+  "common.processing": {
+    "en": "Processing…",
+    "vi": "Đang xử lý…"
+  },
+  "common.retry": {
+    "en": "Try again",
+    "vi": "Thử lại"
+  },
+  "common.save": {
+    "en": "Save",
+    "vi": "Lưu"
+  },
+  "common.saving": {
+    "en": "Saving…",
+    "vi": "Đang lưu…"
+  },
+  "common.seePlans": {
+    "en": "See plans",
+    "vi": "Xem các gói"
+  },
+  "common.sending": {
+    "en": "Sending…",
+    "vi": "Đang gửi…"
+  },
+  "common.unlimited": {
+    "en": "Unlimited",
+    "vi": "Không giới hạn"
+  },
+  "common.yes": {
+    "en": "Yes",
+    "vi": "Có"
+  },
+  "composer.asOfLabel": {
+    "en": "Law as of:",
+    "vi": "Ngày áp dụng pháp luật:"
+  },
+  "composer.clearDate": {
+    "en": "Clear",
+    "vi": "Bỏ chọn"
+  },
+  "composer.dateButton": {
+    "en": "Pick a date (ask about the law as it stood at a point in time)",
+    "vi": "Chọn ngày áp dụng (hỏi theo pháp luật tại một thời điểm)"
+  },
+  "composer.dateTitle": {
+    "en": "As-of date",
+    "vi": "Ngày áp dụng"
+  },
+  "composer.disclaimer": {
+    "en": "For reference only, not legal advice. Check the sources before relying on it.",
+    "vi": "Thông tin tham khảo, không thay thế tư vấn pháp lý. Hãy kiểm tra nguồn trước khi sử dụng."
+  },
+  "composer.inputLabel": {
+    "en": "Your legal question",
+    "vi": "Câu hỏi pháp luật của bạn"
+  },
+  "composer.placeholder": {
+    "en": "Ask about Vietnamese law… (Enter to send, Shift+Enter for a new line)",
+    "vi": "Hỏi mình về pháp luật Việt Nam… (Enter để gửi, Shift+Enter xuống dòng)"
+  },
+  "composer.send": {
+    "en": "Send question",
+    "vi": "Gửi câu hỏi"
+  },
+  "composer.stop": {
+    "en": "Stop generating",
+    "vi": "Dừng tạo câu trả lời"
+  },
+  "documents.badType": {
+    "en": "“{name}” isn't a supported format. Supported: {types}.",
+    "vi": "“{name}” không đúng định dạng. Hỗ trợ: {types}."
+  },
+  "documents.choose": {
+    "en": "Choose files",
+    "vi": "Chọn tệp từ máy"
+  },
+  "documents.confirmDelete": {
+    "en": "Delete this document? Future answers will no longer use it.",
+    "vi": "Xóa tài liệu này? Câu trả lời sau này sẽ không dùng tài liệu này nữa."
+  },
+  "documents.delete": {
+    "en": "Delete {title}",
+    "vi": "Xóa {title}"
+  },
+  "documents.drop": {
+    "en": "Drag and drop files here, or",
+    "vi": "Kéo thả tệp vào đây, hoặc"
+  },
+  "documents.empty": {
+    "en": "No documents yet.",
+    "vi": "Chưa có tài liệu nào."
+  },
+  "documents.inputLabel": {
+    "en": "Choose document files to upload",
+    "vi": "Chọn tệp tài liệu để tải lên"
+  },
+  "documents.meta": {
+    "en": "{chunks} passages · uploaded {date}",
+    "vi": "{chunks} đoạn · tải lên {date}"
+  },
+  "documents.planNotice": {
+    "en": "Your current plan doesn't include private documents. <link>Upgrade to Pro</link> to use them.",
+    "vi": "Gói hiện tại chưa hỗ trợ tài liệu riêng. <link>Nâng cấp lên Pro</link> để sử dụng."
+  },
+  "documents.quota": {
+    "en": "{count}/{limit} documents used. Up to 10 MB per file.",
+    "vi": "Đã dùng {count}/{limit} tài liệu. Tối đa 10 MB mỗi tệp."
+  },
+  "documents.sub": {
+    "en": "Upload contracts, internal rules, policies… so answers can draw on your own documents too. Only you (and your organization) can see them.",
+    "vi": "Tải lên hợp đồng, nội quy, quy chế… để mình trả lời dựa trên cả tài liệu riêng của bạn. Chỉ bạn (và tổ chức của bạn) thấy được."
+  },
+  "documents.supported": {
+    "en": "Supported: TXT, MD, HTML, PDF, DOCX",
+    "vi": "Hỗ trợ: TXT, MD, HTML, PDF, DOCX"
+  },
+  "documents.tooLarge": {
+    "en": "“{name}” is larger than 10 MB.",
+    "vi": "“{name}” lớn hơn 10 MB."
+  },
+  "documents.upload": {
+    "en": "Upload",
+    "vi": "Tải lên"
+  },
+  "documents.uploaded": {
+    "en": "Uploaded “{title}” ({chunks} passages).",
+    "vi": "Đã tải lên “{title}” ({chunks} đoạn)."
+  },
+  "documents.uploading": {
+    "en": "Uploading and processing “{name}”…",
+    "vi": "Đang tải lên và xử lý “{name}”…"
+  },
+  "documents.yours": {
+    "en": "Your documents",
+    "vi": "Tài liệu của bạn"
+  },
+  "email.friend": {
+    "en": "there",
+    "vi": "bạn"
+  },
+  "email.invite.body": {
+    "en": "You've been invited to join the organization {org}. Open this link to accept (valid for 7 days):\n{link}",
+    "vi": "Bạn được mời tham gia tổ chức {org}. Bấm vào liên kết (hiệu lực 7 ngày):\n{link}"
+  },
+  "email.invite.subject": {
+    "en": "You're invited to join {org}",
+    "vi": "Lời mời tham gia {org}"
+  },
+  "email.lead.body": {
+    "en": "New Business plan enquiry:\n\nName: {name}\nEmail: {email}\nCompany: {company}\nTeam size: {team_size}\nLanguage: {lang}\n\n{message}\n\nReview it and assign a plan at {link}",
+    "vi": "Yêu cầu tư vấn gói Business mới:\n\nHọ tên: {name}\nEmail: {email}\nCông ty: {company}\nSố thành viên: {team_size}\nNgôn ngữ: {lang}\n\n{message}\n\nXem và đặt gói tại {link}"
+  },
+  "email.lead.subject": {
+    "en": "Business plan enquiry: {company}",
+    "vi": "Liên hệ gói Business: {company}"
+  },
+  "email.reset.body": {
+    "en": "Click the link below to reset your password (valid for 1 hour, single use):\n{link}\n\nIf you didn't request this, you can ignore this email.",
+    "vi": "Bấm vào liên kết sau để đặt lại mật khẩu (hiệu lực 1 giờ, dùng một lần):\n{link}\n\nNếu bạn không yêu cầu, hãy bỏ qua email này."
+  },
+  "email.reset.subject": {
+    "en": "Reset your password",
+    "vi": "Đặt lại mật khẩu"
+  },
+  "email.verify.body": {
+    "en": "Hi {name},\n\nClick the link below to verify your email:\n{link}\n\nThe link is valid for 48 hours. If you didn't sign up, you can ignore this email.",
+    "vi": "Chào {name},\n\nBấm vào liên kết sau để xác minh email:\n{link}\n\nLiên kết có hiệu lực trong 48 giờ. Nếu bạn không đăng ký, hãy bỏ qua email này."
+  },
+  "email.verify.subject": {
+    "en": "Verify your email",
+    "vi": "Xác minh email của bạn"
+  },
+  "email.watch.body": {
+    "en": "The following provisions have been amended, supplemented or have a new version:\n{items}\n\nSee the details at {link}",
+    "vi": "Các điều khoản sau đã được sửa đổi, bổ sung hoặc có phiên bản mới:\n{items}\n\nXem chi tiết tại {link}"
+  },
+  "email.watch.subject": {
+    "en": "A provision you're watching has changed",
+    "vi": "Điều khoản bạn theo dõi đã thay đổi"
+  },
+  "err.accountGone": {
+    "en": "This account no longer exists.",
+    "vi": "Tài khoản không còn tồn tại."
+  },
+  "err.admin2faRequired": {
+    "en": "The admin area requires two-factor authentication (2FA).",
+    "vi": "Trang quản trị yêu cầu bật xác thực hai lớp (2FA)."
+  },
+  "err.adminOnly": {
+    "en": "Only administrators can access this.",
+    "vi": "Chỉ quản trị viên mới truy cập được."
+  },
+  "err.answerFailed": {
+    "en": "Something went wrong while generating the answer. Please try again.",
+    "vi": "Đã có lỗi khi tạo câu trả lời. Vui lòng thử lại."
+  },
+  "err.answerNotFound": {
+    "en": "Answer not found.",
+    "vi": "Không tìm thấy câu trả lời."
+  },
+  "err.apiKeyInvalid": {
+    "en": "The API key is invalid or has been revoked.",
+    "vi": "API key không hợp lệ hoặc đã bị thu hồi."
+  },
+  "err.apiKeyMissing": {
+    "en": "Missing API key.",
+    "vi": "Thiếu API key."
+  },
+  "err.apiKeyNoChatScope": {
+    "en": "This API key does not have the 'chat' scope.",
+    "vi": "API key không có quyền 'chat'."
+  },
+  "err.apiKeyNotFound": {
+    "en": "API key not found.",
+    "vi": "Không tìm thấy API key."
+  },
+  "err.apiKeyPublicOnly": {
+    "en": "API keys only work with the public API (/api/v1/ask).",
+    "vi": "API key chỉ dùng cho API công khai (/api/v1/ask)."
+  },
+  "err.billingUnavailable": {
+    "en": "Payments are not configured.",
+    "vi": "Thanh toán chưa được cấu hình."
+  },
+  "err.conversationNotFound": {
+    "en": "Conversation not found.",
+    "vi": "Không tìm thấy cuộc trò chuyện."
+  },
+  "err.currentPasswordWrong": {
+    "en": "Your current password is incorrect.",
+    "vi": "Mật khẩu hiện tại không đúng."
+  },
+  "err.documentNotFound": {
+    "en": "Document not found.",
+    "vi": "Không tìm thấy tài liệu."
+  },
+  "err.emailTaken": {
+    "en": "This email is already registered.",
+    "vi": "Email này đã được đăng ký."
+  },
+  "err.expiryInPast": {
+    "en": "The expiry date must be in the future.",
+    "vi": "Ngày hết hạn phải ở tương lai."
+  },
+  "err.fileNoText": {
+    "en": "The file has no text content (scanned files need OCR first).",
+    "vi": "Tệp không có nội dung văn bản (tệp scan cần OCR trước)."
+  },
+  "err.fileTooLarge": {
+    "en": "The file is larger than {mb} MB.",
+    "vi": "Tệp vượt quá {mb} MB."
+  },
+  "err.fileTypeUnsupported": {
+    "en": "Only .txt, .md, .html, .pdf and .docx files are supported.",
+    "vi": "Chỉ hỗ trợ tệp .txt, .md, .html, .pdf, .docx."
+  },
+  "err.fileUnreadable": {
+    "en": "The file's contents couldn't be read.",
+    "vi": "Không đọc được nội dung tệp."
+  },
+  "err.forbidden": {
+    "en": "You don't have permission to do this.",
+    "vi": "Bạn không có quyền thực hiện thao tác này."
+  },
+  "err.googleNotConfigured": {
+    "en": "Google sign-in is not configured.",
+    "vi": "Đăng nhập Google chưa được cấu hình."
+  },
+  "err.i18nEmpty": {
+    "en": "The translation can't be empty.",
+    "vi": "Bản dịch không được để trống."
+  },
+  "err.i18nKeyNotFound": {
+    "en": "Translation key not found.",
+    "vi": "Không tìm thấy key bản dịch."
+  },
+  "err.i18nPlaceholders": {
+    "en": "The translation must contain exactly the placeholders {expected}, like the other language.",
+    "vi": "Bản dịch phải có đúng các tham số {expected} như ngôn ngữ còn lại."
+  },
+  "err.internal": {
+    "en": "Something went wrong. Please try again later.",
+    "vi": "Đã có lỗi xảy ra. Vui lòng thử lại sau."
+  },
+  "err.invalidCredentials": {
+    "en": "Incorrect email or password.",
+    "vi": "Email hoặc mật khẩu không đúng."
+  },
+  "err.inviteInvalid": {
+    "en": "This invitation is invalid or has expired.",
+    "vi": "Lời mời không hợp lệ hoặc đã hết hạn."
+  },
+  "err.inviteOtherEmail": {
+    "en": "This invitation was sent to a different email address.",
+    "vi": "Lời mời này dành cho một email khác."
+  },
+  "err.leadRateLimited": {
+    "en": "You have sent too many requests. Please try again later.",
+    "vi": "Bạn đã gửi nhiều yêu cầu. Vui lòng thử lại sau."
+  },
+  "err.localeNotFound": {
+    "en": "Unsupported language.",
+    "vi": "Ngôn ngữ không được hỗ trợ."
+  },
+  "err.loginLocked": {
+    "en": "Too many failed attempts. Please try again in {minutes} minutes.",
+    "vi": "Bạn đã nhập sai quá nhiều lần. Vui lòng thử lại sau {minutes} phút."
+  },
+  "err.loginRequired": {
+    "en": "You need to sign in.",
+    "vi": "Bạn cần đăng nhập."
+  },
+  "err.memberNotFound": {
+    "en": "Member not found.",
+    "vi": "Không tìm thấy thành viên."
+  },
+  "err.methodNotAllowed": {
+    "en": "Method not allowed.",
+    "vi": "Phương thức không được hỗ trợ."
+  },
+  "err.noBillingInfo": {
+    "en": "This organization has no billing details yet.",
+    "vi": "Tổ chức chưa có thông tin thanh toán."
+  },
+  "err.notFound": {
+    "en": "Not found.",
+    "vi": "Không tìm thấy."
+  },
+  "err.nothingToRegenerate": {
+    "en": "There is no question to regenerate an answer for yet.",
+    "vi": "Chưa có câu hỏi nào để tạo lại câu trả lời."
+  },
+  "err.orgNotFound": {
+    "en": "Organization not found.",
+    "vi": "Không tìm thấy tổ chức."
+  },
+  "err.ownerNotRemovable": {
+    "en": "The owner can't be removed.",
+    "vi": "Không thể xóa chủ sở hữu."
+  },
+  "err.ownerRoleLocked": {
+    "en": "The owner's role can't be changed.",
+    "vi": "Không thể đổi vai trò của chủ sở hữu."
+  },
+  "err.passwordSameAsEmail": {
+    "en": "The password must not be the same as your email.",
+    "vi": "Mật khẩu không được trùng email."
+  },
+  "err.passwordTooLong": {
+    "en": "The password is too long.",
+    "vi": "Mật khẩu quá dài."
+  },
+  "err.passwordTooShort": {
+    "en": "The password must be at least {min} characters.",
+    "vi": "Mật khẩu cần ít nhất {min} ký tự."
+  },
+  "err.passwordTooSimple": {
+    "en": "The password is too simple.",
+    "vi": "Mật khẩu quá đơn giản."
+  },
+  "err.passwordWrong": {
+    "en": "Incorrect password.",
+    "vi": "Mật khẩu không đúng."
+  },
+  "err.planApiKeys": {
+    "en": "API keys are available on the Business plan.",
+    "vi": "API key có trong gói Business."
+  },
+  "err.planExport": {
+    "en": "PDF/DOCX export is available on Pro and above.",
+    "vi": "Xuất PDF/DOCX có trong gói Pro trở lên."
+  },
+  "err.planInvalid": {
+    "en": "Invalid plan.",
+    "vi": "Gói không hợp lệ."
+  },
+  "err.planMembers": {
+    "en": "Your current plan can't add more members. Upgrade to Business.",
+    "vi": "Gói hiện tại không cho thêm thành viên. Nâng cấp lên Business."
+  },
+  "err.planNotPurchasable": {
+    "en": "This plan can't be bought online. Please contact us for a quote.",
+    "vi": "Gói này không mua trực tuyến được. Vui lòng liên hệ để được tư vấn."
+  },
+  "err.planPrivateDocs": {
+    "en": "Uploading private documents is available on Pro and above.",
+    "vi": "Tải tài liệu riêng có trong gói Pro trở lên."
+  },
+  "err.planPrivateDocsLimit": {
+    "en": "Your current plan allows at most {max} private documents.",
+    "vi": "Gói hiện tại cho phép tối đa {max} tài liệu riêng."
+  },
+  "err.planPublicApi": {
+    "en": "The public API is available on the Business plan.",
+    "vi": "API công khai có trong gói Business."
+  },
+  "err.planRequired": {
+    "en": "This feature requires a plan upgrade.",
+    "vi": "Tính năng này cần nâng cấp gói dịch vụ."
+  },
+  "err.planWatches": {
+    "en": "Watching provisions is available on Pro and above.",
+    "vi": "Theo dõi văn bản có trong gói Pro trở lên."
+  },
+  "err.provisionNotFound": {
+    "en": "Provision not found.",
+    "vi": "Không tìm thấy điều khoản."
+  },
+  "err.questionEmpty": {
+    "en": "The question can't be empty.",
+    "vi": "Câu hỏi không được để trống."
+  },
+  "err.questionNotFound": {
+    "en": "The question to edit was not found.",
+    "vi": "Không tìm thấy câu hỏi cần sửa."
+  },
+  "err.questionTooLong": {
+    "en": "The question is too long (at most {max} characters).",
+    "vi": "Câu hỏi quá dài (tối đa {max} ký tự)."
+  },
+  "err.quotaExceeded": {
+    "en": "You've used all {limit} questions for today. Your quota resets at midnight (Vietnam time), or upgrade your plan to ask more.",
+    "vi": "Bạn đã dùng hết {limit} câu hỏi hôm nay. Hạn mức được làm mới lúc 0 giờ, hoặc nâng cấp gói để hỏi thêm."
+  },
+  "err.rateLimited": {
+    "en": "You're asking too fast. Please try again in {seconds} seconds.",
+    "vi": "Bạn gửi câu hỏi quá nhanh. Vui lòng thử lại sau {seconds} giây."
+  },
+  "err.resendWait": {
+    "en": "Please wait a minute before sending again.",
+    "vi": "Vui lòng đợi một phút trước khi gửi lại."
+  },
+  "err.resetLinkInvalid": {
+    "en": "This password reset link is invalid or has expired.",
+    "vi": "Liên kết đặt lại mật khẩu không hợp lệ hoặc đã hết hạn."
+  },
+  "err.sessionExpired": {
+    "en": "Your session has expired. Please sign in again.",
+    "vi": "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
+  },
+  "err.sessionNotFound": {
+    "en": "Session not found.",
+    "vi": "Không tìm thấy phiên đăng nhập."
+  },
+  "err.sessionRevoked": {
+    "en": "This session has been revoked. Please sign in again.",
+    "vi": "Phiên đăng nhập đã bị thu hồi. Vui lòng đăng nhập lại."
+  },
+  "err.shareDisabled": {
+    "en": "This share link doesn't exist or has been turned off.",
+    "vi": "Link chia sẻ không tồn tại hoặc đã bị tắt."
+  },
+  "err.shareNotFound": {
+    "en": "This share link doesn't exist.",
+    "vi": "Link chia sẻ không tồn tại."
+  },
+  "err.totpAlreadyEnabled": {
+    "en": "Two-factor authentication is already enabled.",
+    "vi": "Xác thực hai lớp đã được bật."
+  },
+  "err.totpInvalid": {
+    "en": "The verification code is incorrect.",
+    "vi": "Mã xác thực không đúng."
+  },
+  "err.totpInvalidOrUsed": {
+    "en": "The verification code is wrong or has already been used.",
+    "vi": "Mã xác thực không đúng hoặc đã được dùng."
+  },
+  "err.totpRequired": {
+    "en": "Enter the 6-digit code from your authenticator app.",
+    "vi": "Nhập mã xác thực 6 số từ ứng dụng Authenticator."
+  },
+  "err.unauthorized": {
+    "en": "Your session is invalid or has expired. Please sign in again.",
+    "vi": "Phiên đăng nhập không hợp lệ hoặc đã hết hạn. Vui lòng đăng nhập lại."
+  },
+  "err.validation": {
+    "en": "The submitted data is invalid.",
+    "vi": "Dữ liệu gửi lên không hợp lệ."
+  },
+  "err.verifyLinkInvalid": {
+    "en": "This verification link is invalid or has expired.",
+    "vi": "Liên kết xác minh không hợp lệ hoặc đã hết hạn."
+  },
+  "error.code.email_not_verified": {
+    "en": "Please verify your email first.",
+    "vi": "Bạn cần xác minh email trước."
+  },
+  "error.code.email_taken": {
+    "en": "This email is already registered.",
+    "vi": "Email này đã được đăng ký."
+  },
+  "error.code.forbidden": {
+    "en": "You don't have permission to do this.",
+    "vi": "Bạn không có quyền thực hiện thao tác này."
+  },
+  "error.code.internal_error": {
+    "en": "The server is having trouble. Please try again in a few minutes.",
+    "vi": "Máy chủ đang gặp sự cố, bạn thử lại sau ít phút nhé."
+  },
+  "error.code.invalid_credentials": {
+    "en": "Incorrect email or password.",
+    "vi": "Email hoặc mật khẩu chưa đúng."
+  },
+  "error.code.invalid_token": {
+    "en": "This link is invalid or has expired.",
+    "vi": "Liên kết không hợp lệ hoặc đã hết hạn."
+  },
+  "error.code.invalid_totp": {
+    "en": "That code is incorrect. Please try again.",
+    "vi": "Mã xác thực chưa đúng, bạn thử lại nhé."
+  },
+  "error.code.not_found": {
+    "en": "Not found.",
+    "vi": "Không tìm thấy dữ liệu."
+  },
+  "error.code.payload_too_large": {
+    "en": "The file is too large (10 MB max).",
+    "vi": "Tệp quá lớn (tối đa 10 MB)."
+  },
+  "error.code.plan_required": {
+    "en": "This feature requires a higher plan.",
+    "vi": "Tính năng này cần gói cao hơn."
+  },
+  "error.code.quota_exceeded": {
+    "en": "You've used all your questions for today.",
+    "vi": "Bạn đã dùng hết lượt hỏi hôm nay."
+  },
+  "error.code.rate_limited": {
+    "en": "You're going a bit fast. Wait a moment and try again.",
+    "vi": "Bạn thao tác hơi nhanh, chờ một chút rồi thử lại nhé."
+  },
+  "error.code.totp_required": {
+    "en": "Please enter your two-factor code.",
+    "vi": "Vui lòng nhập mã xác thực 2 bước."
+  },
+  "error.code.unauthorized": {
+    "en": "Your session has expired. Please sign in again.",
+    "vi": "Phiên đăng nhập đã hết hạn, bạn đăng nhập lại nhé."
+  },
+  "error.code.validation_error": {
+    "en": "Some of the data is invalid.",
+    "vi": "Dữ liệu chưa hợp lệ."
+  },
+  "error.code.weak_password": {
+    "en": "The password is too weak (at least 8 characters).",
+    "vi": "Mật khẩu quá yếu (tối thiểu 8 ký tự)."
+  },
+  "error.generic": {
+    "en": "Something went wrong. Please try again.",
+    "vi": "Có lỗi xảy ra, bạn thử lại nhé."
+  },
+  "error.network": {
+    "en": "Can't reach the server. Please check your connection and try again.",
+    "vi": "Không kết nối được máy chủ. Bạn kiểm tra mạng rồi thử lại nhé."
+  },
+  "error.withDetail": {
+    "en": "Something went wrong: {detail}",
+    "vi": "Có lỗi xảy ra: {detail}"
+  },
+  "error.withStatus": {
+    "en": "Something went wrong (code {status}).",
+    "vi": "Có lỗi xảy ra (mã {status})."
+  },
+  "export.answer": {
+    "en": "Answer",
+    "vi": "Trả lời"
+  },
+  "export.docTitle": {
+    "en": "Legal answer",
+    "vi": "Câu trả lời pháp luật"
+  },
+  "export.exportedAt": {
+    "en": "Exported at {time}",
+    "vi": "Xuất lúc {time}"
+  },
+  "export.filename": {
+    "en": "answer",
+    "vi": "tra-loi"
+  },
+  "export.heading": {
+    "en": "Legal Q&A",
+    "vi": "Hỏi đáp pháp luật"
+  },
+  "export.myDataFilename": {
+    "en": "my-data",
+    "vi": "du-lieu-cua-toi"
+  },
+  "export.question": {
+    "en": "Question",
+    "vi": "Câu hỏi"
+  },
+  "export.sources": {
+    "en": "Cited sources",
+    "vi": "Nguồn trích dẫn"
+  },
+  "faq.a1": {
+    "en": "No. This is a research tool that gives reference information with sources. For a specific case, a dispute or anything with high stakes, consult a lawyer or the competent authority.",
+    "vi": "Không. Đây là công cụ tra cứu, cung cấp thông tin tham khảo kèm nguồn. Với vụ việc cụ thể, có tranh chấp hoặc giá trị lớn, bạn nên hỏi ý kiến luật sư hoặc cơ quan có thẩm quyền."
+  },
+  "faq.a2": {
+    "en": "Each point in an answer has a number [1], [2]… pointing to a specific Article, Clause and Point. Click the number to see the full Article with the relevant passage highlighted and a link to the original document.",
+    "vi": "Mỗi ý trong câu trả lời có số [1], [2]… trỏ tới Điều, Khoản, Điểm cụ thể. Bấm vào số đó để xem toàn văn Điều với đoạn liên quan được tô sáng và liên kết tới văn bản gốc."
+  },
+  "faq.a3": {
+    "en": "Each source has a validity label: green means in force, yellow means amended and red means expired. You can also pick an “As-of date” to ask about the law at a point in the past.",
+    "vi": "Mỗi nguồn có nhãn hiệu lực: xanh là còn hiệu lực, vàng là đã được sửa đổi, đỏ là hết hiệu lực. Bạn cũng có thể chọn “Ngày áp dụng” để hỏi theo pháp luật tại một thời điểm trong quá khứ."
+  },
+  "faq.a4": {
+    "en": "It marks a sentence the system couldn't fully verify against the sources. Check the original document carefully before relying on it.",
+    "vi": "Đó là câu mà hệ thống chưa kiểm chứng được đầy đủ với nguồn. Bạn nên đối chiếu kỹ văn bản gốc trước khi sử dụng thông tin đó."
+  },
+  "faq.a5": {
+    "en": "The text was recognized from a scan, so it may contain spelling or number errors. Open the original document to compare.",
+    "vi": "Văn bản được nhận dạng từ bản scan nên có thể sai chính tả hoặc số liệu. Hãy mở văn bản gốc để đối chiếu."
+  },
+  "faq.a6": {
+    "en": "Your questions are only used to answer you and to improve the service, as described in the <privacy>Privacy policy</privacy>. You can download all your data or delete your account at any time from the Account page.",
+    "vi": "Câu hỏi chỉ dùng để trả lời và cải thiện chất lượng dịch vụ theo <privacy>Chính sách quyền riêng tư</privacy>. Bạn có thể tải toàn bộ dữ liệu hoặc xóa tài khoản bất cứ lúc nào trong trang Tài khoản."
+  },
+  "faq.a7": {
+    "en": "Your quota resets every day. If you need more, you can <pricing>upgrade your plan</pricing>.",
+    "vi": "Lượt hỏi được làm mới mỗi ngày. Nếu cần hỏi nhiều hơn, bạn có thể <pricing>nâng cấp gói</pricing>."
+  },
+  "faq.q1": {
+    "en": "Can the answers replace a lawyer?",
+    "vi": "Câu trả lời có thay thế được luật sư không?"
+  },
+  "faq.q2": {
+    "en": "How do citations work?",
+    "vi": "Dẫn nguồn hoạt động thế nào?"
+  },
+  "faq.q3": {
+    "en": "How do I know a document is still in force?",
+    "vi": "Làm sao biết văn bản còn hiệu lực?"
+  },
+  "faq.q4": {
+    "en": "What does the ⚠️ symbol in an answer mean?",
+    "vi": "Ký hiệu ⚠️ trong câu trả lời nghĩa là gì?"
+  },
+  "faq.q5": {
+    "en": "What is the “OCR text” label?",
+    "vi": "Nhãn “Bản OCR” là gì?"
+  },
+  "faq.q6": {
+    "en": "Are my questions kept private?",
+    "vi": "Dữ liệu câu hỏi của mình có được bảo mật không?"
+  },
+  "faq.q7": {
+    "en": "What happens when I run out of questions for the day?",
+    "vi": "Mình hết lượt hỏi trong ngày thì sao?"
+  },
+  "footer.copyright": {
+    "en": "© {year} Luật Dẫn Nguồn. For reference only; not a substitute for legal advice.",
+    "vi": "© {year} Luật Dẫn Nguồn. Thông tin tham khảo, không thay thế tư vấn pháp lý."
+  },
+  "footer.navLabel": {
+    "en": "Footer links",
+    "vi": "Liên kết chân trang"
+  },
+  "footer.privacy": {
+    "en": "Privacy policy",
+    "vi": "Chính sách quyền riêng tư"
+  },
+  "footer.status": {
+    "en": "System status",
+    "vi": "Trạng thái hệ thống"
+  },
+  "footer.terms": {
+    "en": "Terms of use",
+    "vi": "Điều khoản sử dụng"
+  },
+  "invite.doneBody": {
+    "en": "You've joined <b>{org}</b>. From now on you get the organization's plan benefits.",
+    "vi": "Bạn đã tham gia <b>{org}</b>. Từ giờ bạn dùng quyền lợi của gói tổ chức."
+  },
+  "invite.doneTitle": {
+    "en": "You've joined the organization",
+    "vi": "Đã tham gia tổ chức"
+  },
+  "invite.invalid": {
+    "en": "This invitation link is invalid or incomplete. Ask the person who invited you to send it again.",
+    "vi": "Liên kết mời không hợp lệ hoặc thiếu mã. Bạn nhờ người mời gửi lại liên kết nhé."
+  },
+  "invite.join": {
+    "en": "Join organization",
+    "vi": "Tham gia tổ chức"
+  },
+  "invite.joining": {
+    "en": "Joining…",
+    "vi": "Đang tham gia…"
+  },
+  "invite.signedInAs": {
+    "en": "You're signed in as <b>{email}</b>. The invitation only works with the email address it was sent to.",
+    "vi": "Bạn đang đăng nhập bằng <b>{email}</b>. Lời mời chỉ dùng được với đúng email đã được mời."
+  },
+  "invite.subtitle": {
+    "en": "You've been invited to join an organization to share its plan, private documents and work history.",
+    "vi": "Bạn được mời tham gia một tổ chức trên Hỏi Luật để dùng chung gói, tài liệu riêng và lịch sử làm việc."
+  },
+  "invite.theOrg": {
+    "en": "the organization",
+    "vi": "tổ chức"
+  },
+  "invite.title": {
+    "en": "Organization invitation",
+    "vi": "Lời mời tham gia tổ chức"
+  },
+  "invite.viewMembers": {
+    "en": "View members",
+    "vi": "Xem thành viên"
+  },
+  "landing.badge": {
+    "en": "Vietnamese legal Q&A with citations",
+    "vi": "Hỏi đáp pháp luật Việt Nam có dẫn nguồn"
+  },
+  "landing.ctaBody": {
+    "en": "The free plan includes daily questions, no credit card required. For reference only; not a substitute for legal advice.",
+    "vi": "Gói miễn phí có sẵn lượt hỏi mỗi ngày, không cần thẻ thanh toán. Thông tin tham khảo, không thay thế tư vấn pháp lý."
+  },
+  "landing.ctaTitle": {
+    "en": "Try it with your own question",
+    "vi": "Thử ngay với câu hỏi của bạn"
+  },
+  "landing.demo.answer": {
+    "en": "If you work under an **indefinite-term contract**, you must give your employer **at least 45 days' notice** [1].\n\nIn some special cases (for example, you aren't paid in full or are mistreated) you may quit **without notice** [2].",
+    "vi": "Nếu bạn làm việc theo **hợp đồng không xác định thời hạn**, bạn phải báo trước cho công ty **ít nhất 45 ngày** [1].\n\nMột số trường hợp đặc biệt (ví dụ không được trả lương đủ, bị ngược đãi…) thì bạn được nghỉ **không cần báo trước** [2]."
+  },
+  "landing.demo.label": {
+    "en": "Preview of the chat interface",
+    "vi": "Ảnh minh họa giao diện hỏi đáp"
+  },
+  "landing.demo.question": {
+    "en": "How much notice do I have to give my employer if I want to quit?",
+    "vi": "Mình muốn nghỉ việc thì phải báo trước cho công ty bao lâu?"
+  },
+  "landing.demoCaption": {
+    "en": "Illustrative preview. Click [1] or [2] to see the source.",
+    "vi": "Giao diện minh họa. Bấm vào số [1], [2] để xem nguồn."
+  },
+  "landing.headline": {
+    "en": "Ask about Vietnamese law, get answers <em>backed by clear sources</em>",
+    "vi": "Hỏi luật bằng tiếng Việt, nhận câu trả lời <em>có căn cứ rõ ràng</em>"
+  },
+  "landing.lead": {
+    "en": "Ask the way you'd ask a person. We find the right provisions, check they're still in force and cite the exact Article, Clause and Point so you can verify everything.",
+    "vi": "Đặt câu hỏi như đang trò chuyện. Mình tìm đúng điều khoản, kiểm tra hiệu lực và trích dẫn tận Điều, Khoản, Điểm để bạn yên tâm kiểm chứng."
+  },
+  "landing.principles": {
+    "en": "Three principles that make answers more trustworthy than a typical chatbot.",
+    "vi": "Ba nguyên tắc giúp câu trả lời đáng tin hơn một chatbot thông thường."
+  },
+  "landing.seePricing": {
+    "en": "See pricing",
+    "vi": "Xem bảng giá"
+  },
+  "landing.startFree": {
+    "en": "Get started free",
+    "vi": "Bắt đầu miễn phí"
+  },
+  "landing.step1.body": {
+    "en": "Every point in an answer carries a number [1], [2]… Click it to see the original legal text highlighted, with a link to the document.",
+    "vi": "Mỗi ý trong câu trả lời đều gắn số [1], [2]… Bấm vào là thấy ngay đoạn luật gốc được tô sáng, kèm liên kết tới văn bản."
+  },
+  "landing.step1.title": {
+    "en": "Cited down to Article, Clause and Point",
+    "vi": "Dẫn nguồn đến Điều, Khoản, Điểm"
+  },
+  "landing.step2.body": {
+    "en": "We check whether a document is in force, amended or expired. You can even ask about the law as of a specific date.",
+    "vi": "Mình kiểm tra văn bản còn hiệu lực, đã bị sửa đổi hay hết hiệu lực. Bạn còn có thể hỏi theo một ngày áp dụng cụ thể."
+  },
+  "landing.step2.title": {
+    "en": "Up-to-date validity",
+    "vi": "Đúng hiệu lực"
+  },
+  "landing.step3.body": {
+    "en": "Any sentence that can't be verified against a source is flagged ⚠️. If there's no legal basis, we say so plainly.",
+    "vi": "Câu nào không kiểm chứng được với nguồn sẽ được đánh dấu ⚠️. Không có căn cứ thì mình nói thẳng là không có."
+  },
+  "landing.step3.title": {
+    "en": "No made-up answers",
+    "vi": "Không bịa"
+  },
+  "legal.draftNotice": {
+    "en": "<b>DRAFT – NOT YET IN EFFECT.</b> The content below is a template for reference only and <b>must be reviewed by a lawyer</b> (including against the Law on Consumer Rights Protection, Decree 13/2023/ND-CP on personal data protection and related regulations) before charging real users.",
+    "vi": "<b>BẢN NHÁP – CHƯA CÓ HIỆU LỰC.</b> Nội dung dưới đây là bản mẫu để tham khảo và <b>phải được luật sư rà soát</b> (bao gồm theo Luật Bảo vệ quyền lợi người tiêu dùng, Nghị định 13/2023/NĐ-CP về bảo vệ dữ liệu cá nhân và các quy định liên quan) trước khi thu phí người dùng thật."
+  },
+  "login.forgot": {
+    "en": "Forgot password?",
+    "vi": "Quên mật khẩu?"
+  },
+  "login.noAccount": {
+    "en": "Don't have an account?",
+    "vi": "Chưa có tài khoản?"
+  },
+  "login.registerFree": {
+    "en": "Sign up free",
+    "vi": "Đăng ký miễn phí"
+  },
+  "login.submitting": {
+    "en": "Signing in…",
+    "vi": "Đang đăng nhập…"
+  },
+  "login.subtitle": {
+    "en": "Sign in to keep asking legal questions.",
+    "vi": "Đăng nhập để tiếp tục hỏi đáp pháp luật."
+  },
+  "login.title": {
+    "en": "Welcome back",
+    "vi": "Chào mừng bạn quay lại"
+  },
+  "login.tooMany": {
+    "en": "Too many attempts. Please wait {seconds} seconds and try again.",
+    "vi": "Bạn đã thử quá nhiều lần. Vui lòng đợi {seconds} giây rồi thử lại."
+  },
+  "login.totpInfo": {
+    "en": "Two-factor authentication is on. Enter the 6-digit code from your authenticator app.",
+    "vi": "Tài khoản đã bật xác thực 2 bước. Nhập mã 6 số trong ứng dụng xác thực của bạn."
+  },
+  "login.totpLabel": {
+    "en": "Verification code",
+    "vi": "Mã xác thực"
+  },
+  "meta.description": {
+    "en": "Ask about Vietnamese law in English or Vietnamese. Every answer cites the exact Article, Clause and Point and checks whether the document is still in force.",
+    "vi": "Hỏi đáp pháp luật Việt Nam bằng tiếng Việt, mỗi câu trả lời đều dẫn nguồn tới Điều, Khoản, Điểm và kiểm tra hiệu lực văn bản."
+  },
+  "meta.title": {
+    "en": "Luật Dẫn Nguồn — Vietnamese legal Q&A with citations",
+    "vi": "Luật Dẫn Nguồn — Hỏi đáp pháp luật có dẫn nguồn"
+  },
+  "meta.titleTemplate": {
+    "en": "%s · Luật Dẫn Nguồn",
+    "vi": "%s · Luật Dẫn Nguồn"
+  },
+  "nav.account": {
+    "en": "Account",
+    "vi": "Tài khoản"
+  },
+  "nav.admin": {
+    "en": "Admin",
+    "vi": "Quản trị"
+  },
+  "nav.closeMenu": {
+    "en": "Close menu",
+    "vi": "Đóng menu"
+  },
+  "nav.faq": {
+    "en": "FAQ",
+    "vi": "Câu hỏi thường gặp"
+  },
+  "nav.howItWorks": {
+    "en": "How it works",
+    "vi": "Cách hoạt động"
+  },
+  "nav.login": {
+    "en": "Sign in",
+    "vi": "Đăng nhập"
+  },
+  "nav.logout": {
+    "en": "Sign out",
+    "vi": "Đăng xuất"
+  },
+  "nav.mainLabel": {
+    "en": "Main navigation",
+    "vi": "Điều hướng chính"
+  },
+  "nav.mobileLabel": {
+    "en": "Mobile navigation",
+    "vi": "Điều hướng di động"
+  },
+  "nav.openChat": {
+    "en": "Open chat",
+    "vi": "Vào hỏi đáp"
+  },
+  "nav.openMenu": {
+    "en": "Open menu",
+    "vi": "Mở menu"
+  },
+  "nav.pricing": {
+    "en": "Pricing",
+    "vi": "Bảng giá"
+  },
+  "nav.tryFree": {
+    "en": "Try it free",
+    "vi": "Dùng thử miễn phí"
+  },
+  "offline.body": {
+    "en": "The service may be under maintenance or your connection may be unstable. Please try again in a few minutes.",
+    "vi": "Có thể dịch vụ đang bảo trì hoặc mạng của bạn đang chập chờn. Bạn thử lại sau ít phút nhé."
+  },
+  "offline.title": {
+    "en": "Can't reach the server",
+    "vi": "Chưa kết nối được máy chủ"
+  },
+  "org.confirmRemove": {
+    "en": "Remove {email} from the organization?",
+    "vi": "Xóa {email} khỏi tổ chức?"
+  },
+  "org.copyInvite": {
+    "en": "Copy invitation link",
+    "vi": "Sao chép liên kết mời"
+  },
+  "org.invite": {
+    "en": "Invite members",
+    "vi": "Mời thành viên"
+  },
+  "org.inviteCreated": {
+    "en": "Invitation created. Link:",
+    "vi": "Đã tạo lời mời. Liên kết:"
+  },
+  "org.inviteDesc": {
+    "en": "Invitees receive a link to join the organization.",
+    "vi": "Người được mời sẽ nhận liên kết để tham gia tổ chức."
+  },
+  "org.name": {
+    "en": "Name",
+    "vi": "Tên"
+  },
+  "org.planNotice": {
+    "en": "Teamwork (inviting members, roles, shared documents) is available on the Business plan.",
+    "vi": "Làm việc theo nhóm (mời thành viên, phân quyền, dùng chung tài liệu) có trong gói Business."
+  },
+  "org.remove": {
+    "en": "Remove {email} from the organization",
+    "vi": "Xóa {email} khỏi tổ chức"
+  },
+  "org.role": {
+    "en": "Role",
+    "vi": "Vai trò"
+  },
+  "org.role.admin": {
+    "en": "Admin",
+    "vi": "Quản trị viên"
+  },
+  "org.role.member": {
+    "en": "Member",
+    "vi": "Thành viên"
+  },
+  "org.role.owner": {
+    "en": "Owner",
+    "vi": "Chủ sở hữu"
+  },
+  "org.roleOf": {
+    "en": "Role of {email}",
+    "vi": "Vai trò của {email}"
+  },
+  "org.sendInvite": {
+    "en": "Send invitation",
+    "vi": "Gửi lời mời"
+  },
+  "org.sub": {
+    "en": "{org} · up to {max} members",
+    "vi": "{org} · tối đa {max} thành viên"
+  },
+  "password.min8": {
+    "en": "The password must be at least 8 characters.",
+    "vi": "Mật khẩu cần tối thiểu 8 ký tự."
+  },
+  "password.mismatch": {
+    "en": "The passwords don't match.",
+    "vi": "Hai mật khẩu chưa khớp."
+  },
+  "password.new": {
+    "en": "New password",
+    "vi": "Mật khẩu mới"
+  },
+  "password.newRepeat": {
+    "en": "Repeat new password",
+    "vi": "Nhập lại mật khẩu mới"
+  },
+  "plan.business.name": {
+    "en": "Business",
+    "vi": "Business"
+  },
+  "plan.business.tagline": {
+    "en": "For law firms, companies and API integrations.",
+    "vi": "Cho văn phòng luật, doanh nghiệp và tích hợp API."
+  },
+  "plan.free.name": {
+    "en": "Free",
+    "vi": "Miễn phí"
+  },
+  "plan.free.tagline": {
+    "en": "Try it out with quick questions about common situations.",
+    "vi": "Dùng thử, hỏi nhanh các tình huống thường gặp."
+  },
+  "plan.pro.name": {
+    "en": "Pro",
+    "vi": "Pro"
+  },
+  "plan.pro.tagline": {
+    "en": "For professionals who look things up every day.",
+    "vi": "Cho người làm nghề cần tra cứu thường xuyên."
+  },
+  "plan.row.apiKeys": {
+    "en": "API keys",
+    "vi": "Khóa API"
+  },
+  "plan.row.export": {
+    "en": "PDF/DOCX export",
+    "vi": "Xuất PDF/DOCX"
+  },
+  "plan.row.fallbackModel": {
+    "en": "Re-check with a stronger model",
+    "vi": "Kiểm tra lại bằng mô hình mạnh hơn"
+  },
+  "plan.row.history": {
+    "en": "History retention",
+    "vi": "Lưu lịch sử"
+  },
+  "plan.row.members": {
+    "en": "Members",
+    "vi": "Thành viên"
+  },
+  "plan.row.privateDocs": {
+    "en": "Private documents",
+    "vi": "Tài liệu riêng"
+  },
+  "plan.row.questionsPerDay": {
+    "en": "Questions per day",
+    "vi": "Lượt hỏi mỗi ngày"
+  },
+  "plan.row.rate": {
+    "en": "Maximum rate",
+    "vi": "Tốc độ tối đa"
+  },
+  "plan.row.watch": {
+    "en": "Provision change alerts",
+    "vi": "Theo dõi thay đổi điều khoản"
+  },
+  "plan.value.days": {
+    "en": "{n} days",
+    "vi": "{n} ngày"
+  },
+  "plan.value.documents": {
+    "en": "{n} documents",
+    "vi": "{n} tài liệu"
+  },
+  "plan.value.forever": {
+    "en": "Forever",
+    "vi": "Vĩnh viễn"
+  },
+  "plan.value.people": {
+    "en": "{n} people",
+    "vi": "{n} người"
+  },
+  "plan.value.perMinute": {
+    "en": "{n} questions/min",
+    "vi": "{n} câu/phút"
+  },
+  "pricing.benefit": {
+    "en": "Benefit",
+    "vi": "Quyền lợi"
+  },
+  "pricing.compare": {
+    "en": "Compare plans",
+    "vi": "So sánh quyền lợi"
+  },
+  "pricing.contact": {
+    "en": "Contact us",
+    "vi": "Liên hệ"
+  },
+  "pricing.contactBody": {
+    "en": "Business is priced by team size. Leave your details and our sales team will get in touch and activate the plan for your organization.",
+    "vi": "Gói Business được báo giá riêng theo số thành viên. Để lại thông tin, bộ phận kinh doanh sẽ liên hệ và kích hoạt gói cho tổ chức của bạn."
+  },
+  "pricing.contactSales": {
+    "en": "Contact sales",
+    "vi": "Liên hệ tư vấn"
+  },
+  "pricing.contactTitle": {
+    "en": "Talk to sales about Business",
+    "vi": "Liên hệ tư vấn gói Business"
+  },
+  "pricing.current": {
+    "en": "Current plan",
+    "vi": "Gói hiện tại"
+  },
+  "pricing.fallback": {
+    "en": "Couldn't load the latest prices from the server; showing reference prices.",
+    "vi": "Chưa tải được bảng giá mới nhất từ máy chủ, đang hiển thị bảng giá tham khảo."
+  },
+  "pricing.footnote": {
+    "en": "Prices may change; the price that applies is shown at checkout. You can cancel at any time.",
+    "vi": "Giá có thể thay đổi; giá áp dụng được hiển thị ở bước thanh toán. Bạn có thể hủy bất cứ lúc nào."
+  },
+  "pricing.perMonth": {
+    "en": "/ month",
+    "vi": "/ tháng"
+  },
+  "pricing.popular": {
+    "en": "Most popular",
+    "vi": "Phổ biến nhất"
+  },
+  "pricing.redirecting": {
+    "en": "Redirecting to checkout…",
+    "vi": "Đang chuyển tới thanh toán…"
+  },
+  "pricing.subtitle": {
+    "en": "Start for free. Upgrade when you need more questions or want to work as a team.",
+    "vi": "Bắt đầu miễn phí. Nâng cấp khi bạn cần hỏi nhiều hơn hoặc làm việc theo nhóm."
+  },
+  "pricing.title": {
+    "en": "Simple, transparent pricing",
+    "vi": "Bảng giá đơn giản, minh bạch"
+  },
+  "pricing.upgradeTo": {
+    "en": "Upgrade to {plan}",
+    "vi": "Nâng cấp lên {plan}"
+  },
+  "pricing.useFree": {
+    "en": "Use for free",
+    "vi": "Dùng miễn phí"
+  },
+  "privacy.metaTitle": {
+    "en": "Privacy policy (draft)",
+    "vi": "Chính sách quyền riêng tư (bản nháp)"
+  },
+  "privacy.s1.i1": {
+    "en": "Account information: name, email, password (hashed), two-factor settings, interface language.",
+    "vi": "Thông tin tài khoản: tên, email, mật khẩu (được băm), cài đặt xác thực 2 bước, ngôn ngữ giao diện."
+  },
+  "privacy.s1.i2": {
+    "en": "Content you submit: questions, ratings and private documents you upload.",
+    "vi": "Nội dung bạn gửi: câu hỏi, đánh giá, tài liệu riêng bạn tải lên."
+  },
+  "privacy.s1.i3": {
+    "en": "Technical data: IP addresses and browsers of sign-in sessions, usage logs to prevent abuse.",
+    "vi": "Dữ liệu kỹ thuật: địa chỉ IP, trình duyệt của các phiên đăng nhập, nhật ký sử dụng để chống lạm dụng."
+  },
+  "privacy.s1.title": {
+    "en": "1. Data we collect",
+    "vi": "1. Dữ liệu chúng tôi thu thập"
+  },
+  "privacy.s2.i1": {
+    "en": "To answer your questions and keep your chat history according to your plan.",
+    "vi": "Cung cấp câu trả lời và lưu lịch sử trò chuyện theo gói của bạn."
+  },
+  "privacy.s2.i2": {
+    "en": "For account security, rate limiting and billing.",
+    "vi": "Bảo mật tài khoản, giới hạn tốc độ, tính phí."
+  },
+  "privacy.s2.i3": {
+    "en": "To improve answer quality (for example, poorly rated answers may be reviewed for quality evaluation).",
+    "vi": "Cải thiện chất lượng câu trả lời (ví dụ: câu trả lời bị đánh giá không tốt có thể được xem xét để đánh giá chất lượng)."
+  },
+  "privacy.s2.title": {
+    "en": "2. How we use it",
+    "vi": "2. Mục đích sử dụng"
+  },
+  "privacy.s3.p": {
+    "en": "We don't sell personal data. Data may be processed by infrastructure, language-model and payment providers [list to be added] under data processing agreements. The website uses no advertising trackers.",
+    "vi": "Chúng tôi không bán dữ liệu cá nhân. Dữ liệu có thể được xử lý bởi nhà cung cấp hạ tầng, mô hình ngôn ngữ và cổng thanh toán [danh sách cần bổ sung] theo hợp đồng xử lý dữ liệu. Trang web không dùng mã theo dõi quảng cáo."
+  },
+  "privacy.s3.title": {
+    "en": "3. Sharing",
+    "vi": "3. Chia sẻ dữ liệu"
+  },
+  "privacy.s4.i1": {
+    "en": "Download all your data under Account → Data & account deletion.",
+    "vi": "Tải toàn bộ dữ liệu của bạn tại Tài khoản → Dữ liệu & xóa tài khoản."
+  },
+  "privacy.s4.i2": {
+    "en": "Delete your account and data at any time.",
+    "vi": "Xóa tài khoản và dữ liệu bất cứ lúc nào."
+  },
+  "privacy.s4.i3": {
+    "en": "Request correction or restriction of processing: [contact channel to be added].",
+    "vi": "Yêu cầu chỉnh sửa, hạn chế xử lý: [kênh liên hệ cần bổ sung]."
+  },
+  "privacy.s4.title": {
+    "en": "4. Your rights",
+    "vi": "4. Quyền của bạn"
+  },
+  "privacy.s5.p": {
+    "en": "History is kept according to your plan. The only cookies are the sign-in cookie (HttpOnly) and a cookie remembering your interface language, both necessary for the Service.",
+    "vi": "Thời hạn lưu lịch sử theo gói dịch vụ. Cookie chỉ gồm cookie đăng nhập (HttpOnly) và cookie ghi nhớ ngôn ngữ giao diện, đều cần thiết cho dịch vụ."
+  },
+  "privacy.s5.title": {
+    "en": "5. Retention",
+    "vi": "5. Lưu trữ"
+  },
+  "privacy.s6.p": {
+    "en": "[Data protection contact – to be added.]",
+    "vi": "[Thông tin người phụ trách bảo vệ dữ liệu – cần bổ sung.]"
+  },
+  "privacy.s6.title": {
+    "en": "6. Contact",
+    "vi": "6. Liên hệ"
+  },
+  "quota.exhausted": {
+    "en": "You've used all {limit} questions for today. Your quota resets tomorrow.",
+    "vi": "Bạn đã dùng hết {limit} lượt hỏi hôm nay. Lượt hỏi sẽ được làm mới vào ngày mai."
+  },
+  "quota.upgrade": {
+    "en": "Upgrade to ask more",
+    "vi": "Nâng cấp để hỏi thêm"
+  },
+  "quota.used": {
+    "en": "You've used {used}/{limit} questions today.",
+    "vi": "Bạn đã dùng {used}/{limit} lượt hỏi hôm nay."
+  },
+  "register.agree": {
+    "en": "I agree to the <terms>Terms of use</terms> and the <privacy>Privacy policy</privacy>.",
+    "vi": "Mình đồng ý với <terms>Điều khoản sử dụng</terms> và <privacy>Chính sách quyền riêng tư</privacy>."
+  },
+  "register.haveAccount": {
+    "en": "Already have an account?",
+    "vi": "Đã có tài khoản?"
+  },
+  "register.name": {
+    "en": "Your name",
+    "vi": "Tên của bạn"
+  },
+  "register.pwHint": {
+    "en": "At least 8 characters. Mix letters, numbers and symbols.",
+    "vi": "Tối thiểu 8 ký tự. Nên kết hợp chữ, số và ký hiệu."
+  },
+  "register.submit": {
+    "en": "Sign up",
+    "vi": "Đăng ký"
+  },
+  "register.submitting": {
+    "en": "Creating account…",
+    "vi": "Đang tạo tài khoản…"
+  },
+  "register.subtitle": {
+    "en": "We'll email you to verify your address.",
+    "vi": "Mình sẽ gửi email để bạn xác minh địa chỉ."
+  },
+  "register.title": {
+    "en": "Create a free account",
+    "vi": "Tạo tài khoản miễn phí"
+  },
+  "reset.done": {
+    "en": "Your password has been reset. Sign in with your new password.",
+    "vi": "Đã đặt lại mật khẩu. Bạn đăng nhập bằng mật khẩu mới nhé."
+  },
+  "reset.invalid": {
+    "en": "This link is invalid or incomplete. Please request a new one.",
+    "vi": "Liên kết không hợp lệ hoặc thiếu mã. Bạn yêu cầu liên kết mới nhé."
+  },
+  "reset.resend": {
+    "en": "Send a new link",
+    "vi": "Gửi lại liên kết"
+  },
+  "reset.subtitle": {
+    "en": "After the change, all signed-in devices will be signed out.",
+    "vi": "Sau khi đổi, mọi thiết bị đang đăng nhập sẽ bị đăng xuất."
+  },
+  "reset.title": {
+    "en": "Reset password",
+    "vi": "Đặt lại mật khẩu"
+  },
+  "sales.company": {
+    "en": "Company / organization",
+    "vi": "Công ty / tổ chức"
+  },
+  "sales.email": {
+    "en": "Work email",
+    "vi": "Email công việc"
+  },
+  "sales.message": {
+    "en": "What do you need? (optional)",
+    "vi": "Nhu cầu của bạn (không bắt buộc)"
+  },
+  "sales.name": {
+    "en": "Full name",
+    "vi": "Họ và tên"
+  },
+  "sales.sentBody": {
+    "en": "Our sales team will email you within one business day.",
+    "vi": "Bộ phận kinh doanh sẽ liên hệ với bạn qua email trong 1 ngày làm việc."
+  },
+  "sales.sentTitle": {
+    "en": "Your request has been sent.",
+    "vi": "Đã gửi yêu cầu tư vấn."
+  },
+  "sales.submit": {
+    "en": "Request a quote",
+    "vi": "Gửi yêu cầu tư vấn"
+  },
+  "sales.teamSize": {
+    "en": "Team size",
+    "vi": "Số thành viên"
+  },
+  "sessions.active": {
+    "en": "Active sessions",
+    "vi": "Phiên đang hoạt động"
+  },
+  "sessions.browser": {
+    "en": "Browser",
+    "vi": "Trình duyệt"
+  },
+  "sessions.browserOn": {
+    "en": "{browser} on {os}",
+    "vi": "{browser} trên {os}"
+  },
+  "sessions.confirmAll": {
+    "en": "Sign out of all devices, including this one?",
+    "vi": "Đăng xuất khỏi mọi thiết bị, kể cả thiết bị này?"
+  },
+  "sessions.meta": {
+    "en": "IP {ip} · Signed in {created} · Last active {active}",
+    "vi": "IP {ip} · Đăng nhập {created} · Hoạt động {active}"
+  },
+  "sessions.revoke": {
+    "en": "Revoke",
+    "vi": "Thu hồi"
+  },
+  "sessions.revokeAll": {
+    "en": "Sign out everywhere",
+    "vi": "Đăng xuất mọi thiết bị"
+  },
+  "sessions.sub": {
+    "en": "Devices currently signed in to your account.",
+    "vi": "Các thiết bị đang đăng nhập vào tài khoản của bạn."
+  },
+  "sessions.thisDevice": {
+    "en": "This device",
+    "vi": "Thiết bị này"
+  },
+  "sessions.unknownDevice": {
+    "en": "Unknown device",
+    "vi": "Thiết bị không xác định"
+  },
+  "share.badge": {
+    "en": "Read-only · shared publicly",
+    "vi": "Chỉ xem · được chia sẻ công khai"
+  },
+  "share.ctaBody": {
+    "en": "Ask for free — every answer comes with citations.",
+    "vi": "Hỏi miễn phí, câu trả lời luôn có dẫn nguồn."
+  },
+  "share.ctaTitle": {
+    "en": "Have a legal question too?",
+    "vi": "Bạn cũng có câu hỏi pháp luật?"
+  },
+  "share.metaTitle": {
+    "en": "Shared conversation",
+    "vi": "Cuộc trò chuyện được chia sẻ"
+  },
+  "share.notFound": {
+    "en": "This share link doesn't exist or has been revoked.",
+    "vi": "Liên kết chia sẻ không tồn tại hoặc đã bị thu hồi."
+  },
+  "share.untitled": {
+    "en": "Conversation",
+    "vi": "Cuộc trò chuyện"
+  },
+  "sidebar.confirmDelete": {
+    "en": "Delete “{title}”?",
+    "vi": "Xóa “{title}”?"
+  },
+  "sidebar.delete": {
+    "en": "Delete “{title}”",
+    "vi": "Xóa “{title}”"
+  },
+  "sidebar.empty": {
+    "en": "No conversations yet.",
+    "vi": "Chưa có cuộc trò chuyện nào."
+  },
+  "sidebar.history": {
+    "en": "Chat history",
+    "vi": "Lịch sử trò chuyện"
+  },
+  "sidebar.recent": {
+    "en": "Recent",
+    "vi": "Gần đây"
+  },
+  "sidebar.rename": {
+    "en": "Rename “{title}”",
+    "vi": "Đổi tên “{title}”"
+  },
+  "sidebar.renameLabel": {
+    "en": "Conversation name",
+    "vi": "Tên cuộc trò chuyện"
+  },
+  "sidebar.saveName": {
+    "en": "Save name",
+    "vi": "Lưu tên"
+  },
+  "sidebar.untitled": {
+    "en": "Untitled",
+    "vi": "Không tiêu đề"
+  },
+  "sources.cardLabel": {
+    "en": "Source {n}: {citation}",
+    "vi": "Nguồn {n}: {citation}"
+  },
+  "sources.close": {
+    "en": "Close sources",
+    "vi": "Đóng bảng nguồn"
+  },
+  "sources.collapse": {
+    "en": "Collapse",
+    "vi": "Thu gọn"
+  },
+  "sources.empty": {
+    "en": "No sources for this answer yet.",
+    "vi": "Chưa có nguồn nào cho câu trả lời này."
+  },
+  "sources.expand": {
+    "en": "Show full Article",
+    "vi": "Xem toàn văn Điều"
+  },
+  "sources.noFullText": {
+    "en": "(Full text not available)",
+    "vi": "(Chưa có toàn văn)"
+  },
+  "sources.ocrBadge": {
+    "en": "OCR text – verify against original",
+    "vi": "Bản OCR – nên đối chiếu"
+  },
+  "sources.ocrHint": {
+    "en": "This text was recognized from a scan (OCR) and may contain errors. Please check it against the original.",
+    "vi": "Văn bản được nhận dạng từ bản scan (OCR), có thể sai chính tả. Bạn nên đối chiếu bản gốc."
+  },
+  "sources.openOriginal": {
+    "en": "Open original document",
+    "vi": "Mở văn bản gốc"
+  },
+  "sources.title": {
+    "en": "Sources",
+    "vi": "Nguồn trích dẫn"
+  },
+  "sources.watch": {
+    "en": "Watch this provision",
+    "vi": "Theo dõi điều khoản"
+  },
+  "status.allOk": {
+    "en": "All systems operational.",
+    "vi": "Mọi hệ thống đang hoạt động bình thường."
+  },
+  "status.api": {
+    "en": "API server",
+    "vi": "Máy chủ API"
+  },
+  "status.apiDesc": {
+    "en": "The service is running (healthz)",
+    "vi": "Dịch vụ đang chạy (healthz)"
+  },
+  "status.checkedAt": {
+    "en": "Checked at {time}",
+    "vi": "Kiểm tra lúc {time}"
+  },
+  "status.checking": {
+    "en": "Checking…",
+    "vi": "Đang kiểm tra…"
+  },
+  "status.degraded": {
+    "en": "Some components are having problems. We're working on it.",
+    "vi": "Một số thành phần đang gặp sự cố. Mình đang khắc phục."
+  },
+  "status.error": {
+    "en": "Error {status}",
+    "vi": "Lỗi {status}"
+  },
+  "status.ready": {
+    "en": "Ready to answer",
+    "vi": "Sẵn sàng trả lời"
+  },
+  "status.readyDesc": {
+    "en": "Database, cache and the legal corpus (readyz)",
+    "vi": "Cơ sở dữ liệu, bộ nhớ đệm và kho văn bản luật (readyz)"
+  },
+  "status.recheck": {
+    "en": "Check again",
+    "vi": "Kiểm tra lại"
+  },
+  "status.subtitle": {
+    "en": "Live checks from your browser to our servers.",
+    "vi": "Kiểm tra trực tiếp từ trình duyệt của bạn tới máy chủ dịch vụ."
+  },
+  "status.unreachable": {
+    "en": "Unreachable",
+    "vi": "Không kết nối được"
+  },
+  "status.up": {
+    "en": "Operational",
+    "vi": "Hoạt động"
+  },
+  "status.web": {
+    "en": "Website",
+    "vi": "Trang web"
+  },
+  "status.webDesc": {
+    "en": "The interface you're looking at",
+    "vi": "Giao diện bạn đang xem"
+  },
+  "terms.metaTitle": {
+    "en": "Terms of use (draft)",
+    "vi": "Điều khoản sử dụng (bản nháp)"
+  },
+  "terms.s1.p": {
+    "en": "Luật Dẫn Nguồn (the “Service”) is a tool for researching and asking questions about Vietnamese law, with citations to legal normative documents. The Service does <b>not</b> provide legal services and does not create a lawyer–client relationship.",
+    "vi": "Luật Dẫn Nguồn (“Dịch vụ”) là công cụ tra cứu và hỏi đáp thông tin pháp luật Việt Nam, có trích dẫn tới văn bản quy phạm pháp luật. Dịch vụ <b>không</b> cung cấp dịch vụ pháp lý, không thiết lập quan hệ luật sư – khách hàng."
+  },
+  "terms.s1.title": {
+    "en": "1. Scope of the service",
+    "vi": "1. Phạm vi dịch vụ"
+  },
+  "terms.s2.p": {
+    "en": "All answers are for reference only and may be incomplete, out of date or unsuitable for your specific situation. You are responsible for checking the original documents and seeking professional advice before making decisions.",
+    "vi": "Mọi câu trả lời chỉ là thông tin tham khảo, có thể chưa đầy đủ, chưa cập nhật hoặc không phù hợp với tình huống cụ thể của bạn. Bạn có trách nhiệm đối chiếu với văn bản gốc và tham khảo ý kiến chuyên gia trước khi ra quyết định."
+  },
+  "terms.s2.title": {
+    "en": "2. Reference only",
+    "vi": "2. Tính chất tham khảo"
+  },
+  "terms.s3.i1": {
+    "en": "You are responsible for keeping your sign-in details secure and for all activity on your account.",
+    "vi": "Bạn chịu trách nhiệm bảo mật thông tin đăng nhập và mọi hoạt động trên tài khoản của mình."
+  },
+  "terms.s3.i2": {
+    "en": "Don't share accounts or use automated tools to access the Service other than through the provided API.",
+    "vi": "Không chia sẻ tài khoản, không dùng công cụ tự động để khai thác dịch vụ ngoài API được cung cấp."
+  },
+  "terms.s3.title": {
+    "en": "3. Accounts",
+    "vi": "3. Tài khoản"
+  },
+  "terms.s4.i1": {
+    "en": "The benefits of each plan are described on the Pricing page and may change with prior notice.",
+    "vi": "Quyền lợi của từng gói được mô tả tại trang Bảng giá và có thể thay đổi kèm thông báo trước."
+  },
+  "terms.s4.i2": {
+    "en": "Paid plans renew automatically each billing period until you cancel. Refund policy: [to be added].",
+    "vi": "Gói trả phí tự động gia hạn theo chu kỳ cho đến khi bạn hủy. Chính sách hoàn tiền: [cần bổ sung]."
+  },
+  "terms.s4.title": {
+    "en": "4. Plans and payment",
+    "vi": "4. Gói dịch vụ và thanh toán"
+  },
+  "terms.s5.p": {
+    "en": "Using the Service for unlawful purposes, spreading malware, deliberately overloading the system or infringing the rights of others.",
+    "vi": "Sử dụng dịch vụ cho mục đích trái pháp luật, phát tán mã độc, cố ý làm quá tải hệ thống hoặc vi phạm quyền của người khác."
+  },
+  "terms.s5.title": {
+    "en": "5. Prohibited conduct",
+    "vi": "5. Hành vi bị cấm"
+  },
+  "terms.s6.p": {
+    "en": "[To be drafted by a lawyer in line with Vietnamese law.]",
+    "vi": "[Cần luật sư soạn thảo phù hợp với pháp luật Việt Nam.]"
+  },
+  "terms.s6.title": {
+    "en": "6. Limitation of liability",
+    "vi": "6. Giới hạn trách nhiệm"
+  },
+  "terms.s7.p": {
+    "en": "[Legal entity, address and support email – to be added.]",
+    "vi": "[Thông tin pháp nhân, địa chỉ, email hỗ trợ – cần bổ sung.]"
+  },
+  "terms.s7.title": {
+    "en": "7. Contact",
+    "vi": "7. Liên hệ"
+  },
+  "twofa.confirmCode": {
+    "en": "Enter your current code to confirm",
+    "vi": "Nhập mã hiện tại để xác nhận"
+  },
+  "twofa.copySecret": {
+    "en": "Copy key",
+    "vi": "Sao chép khóa"
+  },
+  "twofa.desc": {
+    "en": "Add an extra layer of protection with a 6-digit code from an app such as Google Authenticator, Microsoft Authenticator or 1Password. Required for admin accounts.",
+    "vi": "Thêm một lớp bảo vệ bằng mã 6 số từ ứng dụng như Google Authenticator, Microsoft Authenticator hoặc 1Password. Bắt buộc với tài khoản quản trị."
+  },
+  "twofa.disable": {
+    "en": "Disable 2FA",
+    "vi": "Tắt 2FA"
+  },
+  "twofa.enable": {
+    "en": "Enable 2FA",
+    "vi": "Bật 2FA"
+  },
+  "twofa.on": {
+    "en": "Two-factor authentication is on.",
+    "vi": "Xác thực 2 bước đang bật."
+  },
+  "twofa.qrAlt": {
+    "en": "QR code to add the account to your authenticator app",
+    "vi": "Mã QR để thêm tài khoản vào ứng dụng xác thực"
+  },
+  "twofa.qrLoading": {
+    "en": "Generating QR code…",
+    "vi": "Đang tạo mã QR…"
+  },
+  "twofa.setup": {
+    "en": "Set up two-factor authentication",
+    "vi": "Thiết lập xác thực 2 bước"
+  },
+  "twofa.step1": {
+    "en": "Open your authenticator app and scan the QR code.",
+    "vi": "Mở ứng dụng xác thực và quét mã QR."
+  },
+  "twofa.step2": {
+    "en": "Can't scan it? Enter this key manually:",
+    "vi": "Không quét được? Nhập khóa thủ công:"
+  },
+  "twofa.step3": {
+    "en": "Enter the 6-digit code shown to finish.",
+    "vi": "Nhập mã 6 số đang hiển thị để hoàn tất."
+  },
+  "twofa.title": {
+    "en": "Two-factor authentication (2FA)",
+    "vi": "Xác thực 2 bước (2FA)"
+  },
+  "twofa.turnOff": {
+    "en": "Turn off two-factor authentication",
+    "vi": "Tắt xác thực 2 bước"
+  },
+  "twofa.turnedOff": {
+    "en": "Two-factor authentication has been turned off.",
+    "vi": "Đã tắt xác thực 2 bước."
+  },
+  "twofa.turnedOn": {
+    "en": "Two-factor authentication is on. You'll need a code the next time you sign in.",
+    "vi": "Đã bật xác thực 2 bước. Lần đăng nhập tới bạn sẽ cần nhập mã."
+  },
+  "upgrade.feature.export": {
+    "en": "Export answers to PDF/DOCX",
+    "vi": "Xuất câu trả lời ra PDF/DOCX"
+  },
+  "upgrade.feature.members": {
+    "en": "Add organization members",
+    "vi": "Thêm thành viên tổ chức"
+  },
+  "upgrade.feature.privateDocs": {
+    "en": "Upload private documents",
+    "vi": "Tải lên tài liệu riêng"
+  },
+  "upgrade.feature.questions": {
+    "en": "More questions per day",
+    "vi": "Thêm lượt hỏi mỗi ngày"
+  },
+  "upgrade.feature.watch": {
+    "en": "Provision change alerts",
+    "vi": "Theo dõi thay đổi của điều khoản"
+  },
+  "upgrade.featureIn": {
+    "en": "“{feature}” is available on Pro/Business.",
+    "vi": "“{feature}” có trong gói Pro/Business."
+  },
+  "upgrade.generic": {
+    "en": "This feature is available on a higher plan.",
+    "vi": "Tính năng này có trong gói cao hơn."
+  },
+  "upgrade.later": {
+    "en": "Not now",
+    "vi": "Để sau"
+  },
+  "upgrade.title": {
+    "en": "Upgrade to use this feature",
+    "vi": "Nâng cấp để dùng tính năng này"
+  },
+  "usage.cost": {
+    "en": "Estimated processing cost today: {cost}",
+    "vi": "Chi phí xử lý ước tính hôm nay: {cost}"
+  },
+  "usage.currentPlan": {
+    "en": "Current plan: {plan}",
+    "vi": "Gói hiện tại: {plan}"
+  },
+  "usage.entitlements": {
+    "en": "Plan benefits",
+    "vi": "Quyền lợi của gói"
+  },
+  "usage.questionsToday": {
+    "en": "Questions today",
+    "vi": "Câu hỏi trong ngày"
+  },
+  "usage.rate": {
+    "en": "Maximum rate: {n} questions/minute.",
+    "vi": "Tốc độ tối đa: {n} câu hỏi/phút."
+  },
+  "usage.today": {
+    "en": "Today",
+    "vi": "Hôm nay"
+  },
+  "usage.unlimited": {
+    "en": "Your plan has no limit for this.",
+    "vi": "Gói của bạn không giới hạn mục này."
+  },
+  "usage.upgrade": {
+    "en": "Upgrade plan",
+    "vi": "Nâng cấp gói"
+  },
+  "usage.watch": {
+    "en": "Provision alerts",
+    "vi": "Theo dõi điều khoản"
+  },
+  "validity.amended": {
+    "en": "Amended",
+    "vi": "Đã được sửa đổi"
+  },
+  "validity.expired": {
+    "en": "Expired",
+    "vi": "Hết hiệu lực"
+  },
+  "validity.unknown": {
+    "en": "Validity unknown",
+    "vi": "Chưa rõ hiệu lực"
+  },
+  "validity.valid": {
+    "en": "In force",
+    "vi": "Còn hiệu lực"
+  },
+  "validity.validUntil": {
+    "en": "In force until a set date",
+    "vi": "Còn hiệu lực có thời hạn"
+  },
+  "verify.expired": {
+    "en": "This link has expired or has already been used.",
+    "vi": "Liên kết đã hết hạn hoặc đã được dùng."
+  },
+  "verify.invalid": {
+    "en": "This verification link is invalid.",
+    "vi": "Liên kết xác minh không hợp lệ."
+  },
+  "verify.loading": {
+    "en": "Verifying…",
+    "vi": "Đang xác minh…"
+  },
+  "verify.ok": {
+    "en": "Your email has been verified. Thank you!",
+    "vi": "Email của bạn đã được xác minh. Cảm ơn bạn!"
+  },
+  "verify.resendHint": {
+    "en": "You can resend the verification email from your <link>Account</link> page.",
+    "vi": "Bạn có thể gửi lại email xác minh trong trang <link>Tài khoản</link>."
+  },
+  "verify.startChat": {
+    "en": "Start asking",
+    "vi": "Bắt đầu hỏi đáp"
+  },
+  "verify.title": {
+    "en": "Verify your email",
+    "vi": "Xác minh email"
+  },
+  "watches.changed": {
+    "en": "Changed",
+    "vi": "Có thay đổi"
+  },
+  "watches.empty": {
+    "en": "You aren't watching any provisions yet.",
+    "vi": "Bạn chưa theo dõi điều khoản nào."
+  },
+  "watches.listDesc": {
+    "en": "Add provisions with the “Watch this provision” button on source cards in the chat.",
+    "vi": "Thêm điều khoản bằng nút “Theo dõi điều khoản” trên thẻ nguồn trong trang hỏi đáp."
+  },
+  "watches.listTitle": {
+    "en": "Watch list",
+    "vi": "Danh sách theo dõi"
+  },
+  "watches.planNotice": {
+    "en": "Provision watching is available on the Pro and Business plans.",
+    "vi": "Tính năng theo dõi điều khoản có trong gói Pro và Business."
+  },
+  "watches.since": {
+    "en": "Watching since {date}",
+    "vi": "Theo dõi từ {date}"
+  },
+  "watches.sub": {
+    "en": "We'll flag provisions you watch when they're amended, replaced or no longer in force.",
+    "vi": "Mình sẽ đánh dấu khi các điều khoản bạn theo dõi bị sửa đổi, thay thế hoặc hết hiệu lực."
+  },
+  "watches.title": {
+    "en": "Watched provisions",
+    "vi": "Điều khoản theo dõi"
+  },
+  "watches.unwatch": {
+    "en": "Stop watching {citation}",
+    "vi": "Bỏ theo dõi {citation}"
+  }
+}

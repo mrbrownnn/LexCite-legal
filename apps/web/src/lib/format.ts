@@ -1,21 +1,21 @@
-export function formatDate(iso: string | null | undefined, withTime = false): string {
-  if (!iso) return "—";
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleString("vi-VN", withTime ? { dateStyle: "short", timeStyle: "short" } : { dateStyle: "medium" });
+import { formatNumber, type Locale, type Translator } from "./i18n/core";
+
+/** Tên gói theo ngôn ngữ giao diện (id lạ: hiện nguyên id). */
+export function planName(t: Translator, id: string | null | undefined): string {
+  switch (id) {
+    case "free":
+      return t("plan.free.name");
+    case "pro":
+      return t("plan.pro.name");
+    case "business":
+      return t("plan.business.name");
+    default:
+      return id ?? "—";
+  }
 }
 
-export function formatVnd(n: number): string {
-  return n === 0 ? "0 ₫" : new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND", maximumFractionDigits: 0 }).format(n);
+/** null/undefined = không giới hạn. */
+export function formatLimit(t: Translator, locale: Locale, n: number | null | undefined): string {
+  if (n === null || n === undefined) return t("common.unlimited");
+  return formatNumber(locale, n);
 }
-
-export function formatUsd(n: number, digits = 2): string {
-  return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: digits, minimumFractionDigits: digits }).format(n);
-}
-
-export function formatLimit(n: number | null | undefined, unit = ""): string {
-  if (n === null || n === undefined) return "Không giới hạn";
-  return `${n.toLocaleString("vi-VN")}${unit}`;
-}
-
-export const PLAN_NAMES: Record<string, string> = { free: "Miễn phí", pro: "Pro", business: "Business" };
