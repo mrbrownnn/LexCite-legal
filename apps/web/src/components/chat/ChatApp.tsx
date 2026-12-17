@@ -6,6 +6,7 @@ import Link from "next/link";
 import { BookOpenText, Menu, Share2, X } from "lucide-react";
 import { api, ApiError, errorMessage } from "@/lib/api";
 import type { ConversationSummary, Source } from "@/lib/types";
+import { applyConvEvent, createConvSync, type ConvEvent, type ConvSync } from "@/lib/convSync";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { ChatSidebar } from "./ChatSidebar";
 import { Composer } from "./Composer";
@@ -41,7 +42,7 @@ export function ChatApp() {
   const pathname = usePathname();
   const router = useRouter();
   const routeId = routeIdFrom(pathname);
-  const { me, reloadMe } = useAuth();
+  const { me, user, reloadMe } = useAuth();
   const toast = useToast();
 
   const [conversations, setConversations] = useState<ConversationSummary[] | null>(null);
@@ -83,9 +84,25 @@ export function ChatApp() {
     };
   }, []);
 
+  // Đồng bộ danh sách hội thoại với các tab khác (tạo/đổi tên/xóa)
+  const syncRef = useRef<ConvSync | null>(null);
+  const onRemoteRef = useRef<(ev: ConvEvent) => void>(() => {});
+  const userId = user?.id;
+  useEffect(() => {
+    if (!userId) return;
+    const sync = createConvSync(userId, (ev) => onRemoteRef.current(ev));
+    syncRef.current = sync;
+    return () => {
+      sync.close();
+      if (syncRef.current === sync) syncRef.current = null;
+    };
+  }, [userId]);
+  const publish = (ev: ConvEvent) => syncRef.current?.publish(ev);
+
   const chat = useChat(routeId, {
     onCreated: (c) => {
       setConversations((list) => [c, ...(list ?? []).filter((x) => x.id !== c.id)]);
+      publish({ type: "created", conv: c });
       // Đổi URL mà không gắn lại trang (giữ luồng đang chạy)
       window.history.replaceState(null, "", `/chat/${c.id}`);
     },
@@ -97,6 +114,17 @@ export function ChatApp() {
       setActiveKey(key);
       if (isDesktop()) setPanelOpen(true);
     },
+  });
+
+  useEffect(() => {
+    onRemoteRef.current = (ev) => {
+      setConversations((l) => applyConvEvent(l, ev));
+      if (ev.type === "renamed" && ev.id === chat.convId) chat.setTitle(ev.title);
+      if (ev.type === "deleted" && ev.id === chat.convId) {
+        if (chat.streaming) chat.stop();
+        router.push("/chat");
+      }
+    };
   });
 
   // Nguồn của câu trả lời đang chọn (mặc định: câu trả lời mới nhất có nguồn)
@@ -232,7 +260,8 @@ export function ChatApp() {
   async function rename(id: string, title: string) {
     try {
       await api.patch(`/conversations/${id}`, { title });
-      setConversations((l) => l?.map((c) => (c.id === id ? { ...c, title } : c)) ?? l);
+      setConversations((l) => applyConvEvent(l, { type: "renamed", id, title }));
+      publish({ type: "renamed", id, title });
       if (id === chat.convId) chat.setTitle(title);
     } catch (e) {
       toast.show(errorMessage(e));
@@ -242,7 +271,8 @@ export function ChatApp() {
   async function remove(id: string) {
     try {
       await api.del(`/conversations/${id}`);
-      setConversations((l) => l?.filter((c) => c.id !== id) ?? l);
+      setConversations((l) => applyConvEvent(l, { type: "deleted", id }));
+      publish({ type: "deleted", id });
       if (id === chat.convId) router.push("/chat");
     } catch (e) {
       toast.show(errorMessage(e));
