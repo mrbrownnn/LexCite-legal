@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 from datetime import datetime
+from typing import Literal
 
 from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, Field
@@ -12,14 +13,16 @@ from apps.api.auth import passwords
 from apps.api.auth.sessions import deny_sids, revoke_user_sessions
 from apps.api.billing import entitlements
 from apps.api.deps import AuthContext, client_ip, get_auth
-from apps.api.errors import ApiError
+from apps.api.errors import ApiError, validation
+from apps.api.i18n import request_locale, tr
 from apps.api.routes.auth import USER_COLS, user_public
 
 router = APIRouter(tags=["account"])
 
 
 class PatchMe(BaseModel):
-    name: str = Field(min_length=1, max_length=120)
+    name: str | None = Field(default=None, min_length=1, max_length=120)
+    locale: Literal["vi", "en"] | None = None
 
 
 class ChangePassword(BaseModel):
@@ -46,7 +49,7 @@ async def me(request: Request, auth: AuthContext = Depends(get_auth)):
     async with st.db.tx() as conn:
         user = await conn.fetchrow(f"SELECT {USER_COLS} FROM users WHERE id = $1 AND disabled_at IS NULL", auth.user_id)
         if user is None:
-            raise ApiError(401, "unauthorized", "Tài khoản không còn tồn tại.")
+            raise ApiError(401, "unauthorized", "err.accountGone")
         org = await org_public(conn, auth.org_id, auth.user_id)
     ents = await entitlements.service().all_for(auth.org_id)
     return {
@@ -59,9 +62,13 @@ async def me(request: Request, auth: AuthContext = Depends(get_auth)):
 
 @router.patch("/me")
 async def patch_me(body: PatchMe, request: Request, auth: AuthContext = Depends(get_auth)):
+    """Đổi tên và/hoặc ngôn ngữ giao diện (locale: vi | en). Trường không gửi giữ nguyên."""
+    name = body.name.strip() if body.name is not None else None
+    if name == "":
+        raise validation("err.validation")
     async with request.app.state.db.tx() as conn:
-        user = await conn.fetchrow(f"UPDATE users SET name = $2 WHERE id = $1 RETURNING {USER_COLS}", auth.user_id,
-                                   body.name.strip())
+        user = await conn.fetchrow(f"UPDATE users SET name = COALESCE($2, name), locale = COALESCE($3, locale) "
+                                   f"WHERE id = $1 RETURNING {USER_COLS}", auth.user_id, name, body.locale)
     return user_public(user)
 
 
@@ -71,7 +78,7 @@ async def change_password(body: ChangePassword, request: Request, auth: AuthCont
     async with st.db.tx() as conn:
         row = await conn.fetchrow("SELECT email, password_hash FROM users WHERE id = $1", auth.user_id)
         if row["password_hash"] and not passwords.verify_password(body.current_password, row["password_hash"]):
-            raise ApiError(401, "invalid_credentials", "Mật khẩu hiện tại không đúng.")
+            raise ApiError(401, "invalid_credentials", "err.currentPasswordWrong")
         passwords.check_strength(body.new_password, row["email"])
         await conn.execute("UPDATE users SET password_hash = $2 WHERE id = $1", auth.user_id,
                            passwords.hash_password(body.new_password))
@@ -108,7 +115,8 @@ async def export_me(request: Request, auth: AuthContext = Depends(get_auth)):
     }
     body = json.dumps(data, ensure_ascii=False, default=str, indent=1)
     return Response(body, media_type="application/json",
-                    headers={"Content-Disposition": 'attachment; filename="du-lieu-cua-toi.json"'})
+                    headers={"Content-Disposition":
+                             f'attachment; filename="{tr("export.myDataFilename", request_locale(request))}.json"'})
 
 
 @router.delete("/me", status_code=204)
@@ -117,7 +125,7 @@ async def delete_me(body: DeleteMe, request: Request, auth: AuthContext = Depend
     async with st.db.tx() as conn:
         row = await conn.fetchrow("SELECT password_hash FROM users WHERE id = $1", auth.user_id)
         if row["password_hash"] and not passwords.verify_password(body.password, row["password_hash"]):
-            raise ApiError(401, "invalid_credentials", "Mật khẩu không đúng.")
+            raise ApiError(401, "invalid_credentials", "err.passwordWrong")
         sids = [str(r["id"]) for r in await conn.fetch("SELECT id FROM sessions WHERE user_id = $1", auth.user_id)]
         owned = await conn.fetch("SELECT o.id FROM orgs o JOIN memberships m ON m.org_id = o.id "
                                  "WHERE m.user_id = $1 AND m.role = 'owner' AND o.personal", auth.user_id)

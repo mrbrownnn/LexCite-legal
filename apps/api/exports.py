@@ -7,6 +7,8 @@ from datetime import datetime
 from functools import lru_cache
 from xml.sax.saxutils import escape
 
+from apps.api.i18n import tr
+
 FONT_CANDIDATES = [
     os.getenv("PDF_FONT_PATH", ""),
     "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
@@ -39,7 +41,11 @@ def _clean_answer(text: str) -> str:
     return text.replace("**", "")
 
 
-def export_pdf(question: str, final: dict) -> bytes:
+def _exported_at(lang: str) -> str:
+    return tr("export.exportedAt", lang, time=f"{datetime.now():%d/%m/%Y %H:%M}")
+
+
+def export_pdf(question: str, final: dict, lang: str = "vi") -> bytes:
     from reportlab.lib.pagesizes import A4
     from reportlab.lib.styles import ParagraphStyle
     from reportlab.lib.units import mm
@@ -56,13 +62,13 @@ def export_pdf(question: str, final: dict) -> bytes:
 
     buf = io.BytesIO()
     doc = SimpleDocTemplate(buf, pagesize=A4, leftMargin=18 * mm, rightMargin=18 * mm, topMargin=16 * mm,
-                            bottomMargin=16 * mm, title="Câu trả lời pháp luật")
-    story = [para("Hỏi đáp pháp luật", h1), para(f"Xuất lúc {datetime.now():%d/%m/%Y %H:%M}", small),
-             Spacer(1, 6), para("Câu hỏi", h2), para(question), para("Trả lời", h2),
+                            bottomMargin=16 * mm, title=tr("export.docTitle", lang))
+    story = [para(tr("export.heading", lang), h1), para(_exported_at(lang), small),
+             Spacer(1, 6), para(tr("export.question", lang), h2), para(question), para(tr("export.answer", lang), h2),
              para(_clean_answer(final.get("answer", "")))]
     sources = final.get("sources") or []
     if sources:
-        story.append(para("Nguồn trích dẫn", h2))
+        story.append(para(tr("export.sources", lang), h2))
         for s in sources:
             story.append(para(f"[{s.get('n')}] {s.get('citation', '')} — {s.get('validity', '')}"))
             if s.get("url"):
@@ -73,20 +79,20 @@ def export_pdf(question: str, final: dict) -> bytes:
     return buf.getvalue()
 
 
-def export_docx(question: str, final: dict) -> bytes:
+def export_docx(question: str, final: dict, lang: str = "vi") -> bytes:
     from docx import Document
 
     d = Document()
-    d.add_heading("Hỏi đáp pháp luật", level=1)
-    d.add_paragraph(f"Xuất lúc {datetime.now():%d/%m/%Y %H:%M}")
-    d.add_heading("Câu hỏi", level=2)
+    d.add_heading(tr("export.heading", lang), level=1)
+    d.add_paragraph(_exported_at(lang))
+    d.add_heading(tr("export.question", lang), level=2)
     d.add_paragraph(question)
-    d.add_heading("Trả lời", level=2)
+    d.add_heading(tr("export.answer", lang), level=2)
     for line in _clean_answer(final.get("answer", "")).split("\n"):
         d.add_paragraph(line)
     sources = final.get("sources") or []
     if sources:
-        d.add_heading("Nguồn trích dẫn", level=2)
+        d.add_heading(tr("export.sources", lang), level=2)
         for s in sources:
             d.add_paragraph(f"[{s.get('n')}] {s.get('citation', '')} — {s.get('validity', '')}"
                             + (f" ({s['url']})" if s.get("url") else ""))

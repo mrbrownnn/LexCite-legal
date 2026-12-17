@@ -18,6 +18,7 @@ from apps.api.audit import audit
 from apps.api.billing.subscriptions import downgrade_to_free
 from apps.api.db import Database
 from apps.api.email import make_email_sender
+from apps.api.i18n import catalog, tr
 from apps.api.routes.watches import provision_info
 from apps.api.settings import Settings, get_settings
 
@@ -67,18 +68,17 @@ async def purge_history(db: Database) -> int:
 async def notify_watches(db: Database, corpus, email, web_url: str) -> int:
     sent = 0
     async with db.system_tx() as conn:
-        rows = await conn.fetch("SELECT w.user_id, w.org_id, w.provision_id, u.email FROM provision_watches w "
+        rows = await conn.fetch("SELECT w.user_id, w.org_id, w.provision_id, u.email, u.locale FROM provision_watches w "
                                 "JOIN users u ON u.id = w.user_id WHERE w.notified_at IS NULL")
         by_user: dict = {}
         for r in rows:
             info = provision_info(corpus, r["provision_id"])
             if info and info[1]:
-                by_user.setdefault((r["user_id"], r["email"]), []).append((r["provision_id"], info[0]))
-        for (user_id, addr), items in by_user.items():
+                by_user.setdefault((r["user_id"], r["email"], r["locale"]), []).append((r["provision_id"], info[0]))
+        for (user_id, addr, loc), items in by_user.items():
             lines = "\n".join(f"- {cit}" for _, cit in items)
-            await email.send(addr, "Điều khoản bạn theo dõi đã thay đổi",
-                             f"Các điều khoản sau đã được sửa đổi, bổ sung hoặc có phiên bản mới:\n{lines}\n\n"
-                             f"Xem chi tiết tại {web_url}/watches")
+            await email.send(addr, tr("email.watch.subject", loc),
+                             tr("email.watch.body", loc, items=lines, link=f"{web_url}/account/watches"))
             await conn.execute("UPDATE provision_watches SET notified_at = now() WHERE user_id = $1 "
                                "AND provision_id = ANY($2::text[])", user_id, [p for p, _ in items])
             sent += 1
@@ -92,6 +92,10 @@ async def daily(db: Database, settings: Settings, email=None, corpus=None) -> di
         path = Path(settings.CORPUS_PATH)
         corpus = Corpus.load(path) if path.exists() else Corpus()
     email = email or make_email_sender(settings)
+    try:
+        await catalog.load(db)   # bản dịch quản trị viên đã sửa (email theo ngôn ngữ người dùng)
+    except Exception as exc:  # noqa: BLE001
+        log.warning("không nạp được bản dịch, dùng seed: %s", exc)
     out = {"grace_expired": await expire_grace(db), "manual_expired": await expire_manual(db),
            "conversations_purged": await purge_history(db),
            "watch_emails": await notify_watches(db, corpus, email, settings.WEB_URL)}

@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 from apps.api.deps import AuthContext, client_ip, get_optional_auth
 from apps.api.errors import ApiError
+from apps.api.i18n import DEFAULT_LOCALE, request_locale, tr
 
 log = logging.getLogger(__name__)
 
@@ -35,7 +36,7 @@ async def _check_limit(request: Request, ip: str | None) -> None:
         await st.redis.expire(key, WINDOW_SECONDS)
     if n > st.settings.SALES_LEADS_PER_HOUR:
         retry = max(1, int(await st.redis.ttl(key)))
-        raise ApiError(429, "rate_limited", "Bạn đã gửi nhiều yêu cầu. Vui lòng thử lại sau.",
+        raise ApiError(429, "rate_limited", "err.leadRateLimited",
                        headers={"Retry-After": str(retry)}, retry_after=retry)
 
 
@@ -51,11 +52,13 @@ async def create_lead(body: LeadIn, request: Request, auth: AuthContext | None =
             body.name, str(body.email).lower(), body.company, body.team_size, body.message,
             auth.user_id if auth else None, auth.org_id if auth else None, ip)
     if st.settings.SALES_EMAIL:
-        text = (f"Yêu cầu tư vấn gói Business mới:\n\nHọ tên: {body.name}\nEmail: {body.email}\n"
-                f"Công ty: {body.company}\nSố thành viên: {body.team_size}\n\n{body.message}\n\n"
-                f"Xem và đặt gói tại {st.settings.WEB_URL}/admin")
+        # Gửi cho đội bán hàng: ngôn ngữ mặc định của hệ thống, kèm ngôn ngữ khách đang dùng.
+        loc = DEFAULT_LOCALE
+        text = tr("email.lead.body", loc, name=body.name, email=str(body.email), company=body.company,
+                  team_size=body.team_size, message=body.message, lang=request_locale(request),
+                  link=f"{st.settings.WEB_URL}/admin")
         try:
-            await st.email.send(st.settings.SALES_EMAIL, f"Liên hệ gói Business: {body.company}", text)
+            await st.email.send(st.settings.SALES_EMAIL, tr("email.lead.subject", loc, company=body.company), text)
         except Exception:  # yêu cầu đã lưu: lỗi gửi email không làm hỏng phản hồi
             log.exception("không gửi được email báo yêu cầu tư vấn %s", lead_id)
     return JSONResponse({"id": str(lead_id)}, status_code=201)

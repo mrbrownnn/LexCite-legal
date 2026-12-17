@@ -14,6 +14,7 @@ from apps.api.audit import audit
 from apps.api.billing import entitlements
 from apps.api.deps import AuthContext, client_ip, get_auth, require_role
 from apps.api.errors import ApiError, forbidden, not_found, plan_required
+from apps.api.i18n import request_locale, tr
 
 router = APIRouter(prefix="/org", tags=["org"])
 org_admin = require_role("owner", "admin")
@@ -53,16 +54,19 @@ async def invite(body: InviteIn, request: Request, auth: AuthContext = Depends(o
                                 "(SELECT count(*) FROM org_invites WHERE org_id = $1 AND accepted_at IS NULL "
                                 "AND expires_at > now())", auth.org_id)
         if max_members is not None and n >= max_members:
-            raise plan_required("members", "Gói hiện tại không cho thêm thành viên. Nâng cấp lên Business.")
+            raise plan_required("members", "err.planMembers")
         token = secrets.token_urlsafe(32)
         await conn.execute("INSERT INTO org_invites (org_id, email, role, token_hash, invited_by, expires_at) "
                            "VALUES ($1, $2, $3, $4, $5, now() + $6::interval)", auth.org_id, body.email.lower(),
                            body.role, _h(token), auth.user_id, timedelta(days=7))
         org_name = await conn.fetchval("SELECT name FROM orgs WHERE id = $1", auth.org_id)
+        # Người được mời đã có tài khoản -> ngôn ngữ của họ; chưa có -> ngôn ngữ người mời đang dùng.
+        loc = await conn.fetchval("SELECT locale FROM users WHERE email = $1", body.email.lower()) \
+            or request_locale(request)
         await audit(conn, "org_invite", user_id=auth.user_id, org_id=auth.org_id, ip=client_ip(request), role=body.role)
     url = f"{st.settings.WEB_URL}/invite?token={token}"
-    await st.email.send(body.email, f"Lời mời tham gia {org_name}",
-                        f"Bạn được mời tham gia tổ chức {org_name}. Bấm vào liên kết (hiệu lực 7 ngày):\n{url}")
+    await st.email.send(body.email, tr("email.invite.subject", loc, org=org_name),
+                        tr("email.invite.body", loc, org=org_name, link=url))
     return {"invite_url": url}
 
 
@@ -72,10 +76,10 @@ async def accept(body: AcceptIn, request: Request, auth: AuthContext = Depends(g
         inv = await conn.fetchrow("SELECT id, org_id, email, role FROM org_invites WHERE token_hash = $1 "
                                   "AND accepted_at IS NULL AND expires_at > now() FOR UPDATE", _h(body.token))
         if inv is None:
-            raise ApiError(400, "invalid_token", "Lời mời không hợp lệ hoặc đã hết hạn.")
+            raise ApiError(400, "invalid_token", "err.inviteInvalid")
         email = await conn.fetchval("SELECT email FROM users WHERE id = $1", auth.user_id)
         if email.lower() != inv["email"].lower():
-            raise forbidden("Lời mời này dành cho một email khác.")
+            raise forbidden("err.inviteOtherEmail")
         await conn.execute("INSERT INTO memberships (org_id, user_id, role) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING",
                            inv["org_id"], auth.user_id, inv["role"])
         await conn.execute("UPDATE org_invites SET accepted_at = now() WHERE id = $1", inv["id"])
@@ -91,9 +95,9 @@ async def set_role(user_id: UUID, body: RoleIn, request: Request, auth: AuthCont
     async with request.app.state.db.tx() as conn:
         cur = await conn.fetchval("SELECT role FROM memberships WHERE org_id = $1 AND user_id = $2", auth.org_id, user_id)
         if cur is None:
-            raise not_found("Không tìm thấy thành viên.")
+            raise not_found("err.memberNotFound")
         if cur == "owner":
-            raise forbidden("Không thể đổi vai trò của chủ sở hữu.")
+            raise forbidden("err.ownerRoleLocked")
         await conn.execute("UPDATE memberships SET role = $3 WHERE org_id = $1 AND user_id = $2", auth.org_id, user_id,
                            body.role)
         await audit(conn, "member_role", user_id=auth.user_id, org_id=auth.org_id, target=str(user_id), role=body.role)
@@ -106,9 +110,9 @@ async def remove_member(user_id: UUID, request: Request, auth: AuthContext = Dep
     async with st.db.tx() as conn:
         cur = await conn.fetchval("SELECT role FROM memberships WHERE org_id = $1 AND user_id = $2", auth.org_id, user_id)
         if cur is None:
-            raise not_found("Không tìm thấy thành viên.")
+            raise not_found("err.memberNotFound")
         if cur == "owner":
-            raise forbidden("Không thể xóa chủ sở hữu.")
+            raise forbidden("err.ownerNotRemovable")
         await conn.execute("DELETE FROM memberships WHERE org_id = $1 AND user_id = $2", auth.org_id, user_id)
         # Phiên của thành viên trong tổ chức này bị thu hồi ngay.
         sids = [str(r["id"]) for r in await conn.fetch(
