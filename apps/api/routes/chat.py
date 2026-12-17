@@ -42,7 +42,7 @@ def default_titles() -> set[str]:
     return {LEGACY_DEFAULT_TITLE} | {catalog.tr(DEFAULT_TITLE_KEY, loc) for loc in LOCALES}
 
 
-CLIENT_HIDDEN = {"type", "trace", "usage", "obs"}  # obs: dữ liệu quan sát nội bộ (rag_traces)
+CLIENT_HIDDEN = {"type", "trace", "usage", "obs", "security"}  # obs: quan sát nội bộ; security: lý do chặn injection
 
 
 class ConvIn(BaseModel):

@@ -18,6 +18,7 @@ from core.i18n_messages import norm_lang
 from core.llm import LLM, QueryUnderstanding, UsageRecord
 from core.retrieval.lookup import RE_DIRECT_EN
 from core.retrieval.synonyms import english_content_words, translate_query
+from core.security.spotlight import escape_tags
 from core.text.lang import detect_lang
 
 log = logging.getLogger(__name__)
@@ -61,9 +62,10 @@ def build_understand_input(state: ConversationState, question: str, fields: list
         parts.append("Dữ kiện người dùng đã cho: " + "; ".join(state.user_facts))
     if state.active_provisions:
         parts.append("Điều khoản đã trích ở lượt trước: " + ", ".join(state.active_provisions))
+    # Lịch sử và câu hỏi là dữ liệu không tin cậy: thoát chuỗi giống thẻ để không giả được </cau_hoi_moi>, <nguon>.
     if state.messages or state.summary:
-        parts.append("<lich_su>\n" + state.history_text() + "\n</lich_su>")
-    parts.append(f"<cau_hoi_moi>\n{question}\n</cau_hoi_moi>")
+        parts.append("<lich_su>\n" + escape_tags(state.history_text()) + "\n</lich_su>")
+    parts.append(f"<cau_hoi_moi>\n{escape_tags(question)}\n</cau_hoi_moi>")
     return "\n\n".join(parts)
 
 

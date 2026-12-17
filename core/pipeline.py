@@ -8,6 +8,10 @@
 Ngôn ngữ trả lời `lang` ("vi" | "en"): kho văn bản luôn tiếng Việt. Câu hỏi tiếng Anh được tìm bằng truy vấn
 tiếng Việt (do LLM sinh, hoặc bảng thuật ngữ khi offline); câu trả lời, thông báo, nhãn hiệu lực theo `lang`;
 trích nguyên văn vẫn giữ tiếng Việt nên bước kiểm chứng không đổi.
+
+An toàn (core.security, docs/security/prompt_injection.md): cổng câu hỏi (chặn -> "blocked_injection"), nguồn
+được spotlight theo mã ranh giới ngẫu nhiên, system prompt có quy tắc an toàn + canary, đầu ra được lọc ảnh /
+liên kết / HTML cả khi stream, kiểm tra lộ system prompt, bộ nhớ hội thoại được vệ sinh.
 """
 from __future__ import annotations
 
@@ -33,7 +37,7 @@ from core.conversation.suggest import (
 from core.corpus import Corpus
 from core.generation.citations_en import bilingual_citation
 from core.generation.prompts import LANG_NAMES, format_sources, system_answer, system_summarize
-from core.generation.verify_citations import VerificationResult, mark_unverified, verify
+from core.generation.verify_citations import VerificationResult, article_numbers, mark_unverified, verify
 from core.graph.expand import expand_one_hop, order_by_hierarchy
 from core.graph.validity import validity_code, validity_label
 from core.i18n_messages import Lang, msg, norm_lang
@@ -43,6 +47,24 @@ from core.retrieval.lookup import find_direct_refs
 from core.retrieval.rerank import Reranker, rerank, short_text, strip_time
 from core.retrieval.search import HybridRetriever, SearchFilters
 from core.retrieval.synonyms import translate_query
+from core.security import (
+    BLOCKED_STATUS,
+    CANARY,
+    InputGuard,
+    SafeStream,
+    allowed_domains,
+    clean_facts,
+    detect,
+    detect_leak,
+    escape_tags,
+    harden_system,
+    hardening_note,
+    injected_snippets,
+    new_boundary,
+    sanitize_markdown,
+    sanitize_memory,
+    strip_injected_echo,
+)
 from core.telemetry import stage
 from core.text.lang import detect_lang
 
@@ -103,6 +125,7 @@ class Source:
     ocr: bool = False
     citation_en: str = ""        # "Article 35.1, Labour Code No. 45/2019/QH14 (Khoản 1 Điều 35 Bộ luật Lao động)"
     validity_code: str = ""      # valid | amended | valid_until | expired (không phụ thuộc ngôn ngữ)
+    injection_score: float = 0.0  # điểm nghi chèn lệnh của nội dung nguồn (>= 0.4: được đánh dấu khi đưa vào model)
 
     def public(self) -> dict:
         return {k: v for k, v in self.__dict__.items() if k != "article_text"} | {"article_text": self.article_text}
@@ -110,10 +133,12 @@ class Source:
 
 class RAGPipeline:
     def __init__(self, corpus: Corpus, retriever: HybridRetriever, llm: LLM, reranker: Reranker | None,
-                 config: RAGConfig | None = None, cache: SemanticCache | None = None):
+                 config: RAGConfig | None = None, cache: SemanticCache | None = None,
+                 guard: InputGuard | None = None):
         self.corpus, self.retriever, self.llm, self.reranker = corpus, retriever, llm, reranker
         self.cfg = config or RAGConfig()
         self.cache = cache
+        self.guard = guard or InputGuard()
 
     # ------------------------------------------------------------------ bước 2-5
     async def _search(self, retriever, queries: list[str], filters: SearchFilters) -> list[ScoredChunk]:
@@ -213,14 +238,16 @@ class RAGPipeline:
             if best.source_doc_id and best.source_doc_id != best.doc_id:
                 note = "\n" + msg("amended_note", lang, doc=best.source_doc_id)
             citation = best.citation if len(items) == 1 else _merge_citations([i.chunk.citation for i in items])
+            article_text = owner.article_text(best, as_of) + note
             sources.append(Source(
                 n=len(sources) + 1, dieu_id=dieu_id, doc_id=best.doc_id, citation=citation,
                 doc_title=doc.display_name if doc else best.doc_id,
                 validity=validity_label(best, as_of, lang), url=doc.source_url if doc else "",
                 highlights=[i.chunk.text for i in items], provision_ids=[i.chunk.provision_id for i in items],
-                article_text=owner.article_text(best, as_of) + note, score=max(i.score for i in items),
+                article_text=article_text, score=max(i.score for i in items),
                 ocr=any(i.chunk.ocr for i in items),
                 citation_en=bilingual_citation(citation), validity_code=validity_code(best, as_of),
+                injection_score=detect(article_text).score,
             ))
         return sources
 
@@ -301,6 +328,24 @@ class RAGPipeline:
         t_start = time.perf_counter()
         st_ms: dict[str, float] = obs["stage_ms"]
 
+        # 0. Cổng an toàn: chặn prompt injection rõ ràng trước mọi lệnh gọi LLM sinh câu trả lời.
+        with stage("guard", parent=pctx, sink=st_ms) as sp:
+            decision, rec = await self.guard.check(question, self.llm)
+            sp.set_attributes({"security.action": decision.action, "security.score": float(decision.score)})
+            if rec:
+                usage.append(rec)
+                telemetry.record_llm(rec)
+        security: dict = {"input": decision.public()}
+        obs["security"] = security
+        if decision.blocked:
+            log.warning("blocked prompt injection (score=%.2f, reasons=%s)", decision.score, decision.reasons[:5])
+            # Không lưu câu hỏi vào bộ nhớ hội thoại (tránh đầu độc các lượt sau).
+            yield {"type": "final", "answer": msg("blocked_injection", lang), "sources": [], "suggestions": [],
+                   "status": BLOCKED_STATUS, "lang": lang, "detected_lang": detect_lang(question),
+                   "security": security, **_usage_summary(usage, t_start)}
+            return
+        question = decision.text
+
         # 1. Hiểu câu hỏi
         fields = sorted({d.legal_field for d in self.corpus.docs.values() if d.legal_field})
         with stage("understand", parent=pctx, sink=st_ms) as sp:
@@ -313,7 +358,7 @@ class RAGPipeline:
                                      provider=telemetry.provider_of(self.llm))
                 if telemetry.failover_used(self.llm):
                     telemetry.LLM_PROVIDER_FAILOVER.labels("understand").inc()
-        state.merge_facts(u.user_facts)
+        state.merge_facts(clean_facts(u.user_facts))
         if u.as_of_date:
             state.as_of_date = u.as_of_date
         as_of = state.as_of() if state.as_of_date else today
@@ -333,7 +378,7 @@ class RAGPipeline:
         # Không dùng cache khi có tài liệu riêng: câu trả lời có thể chứa nội dung riêng của tổ chức.
         cache_key = as_of.isoformat() if lang == "vi" else f"{as_of.isoformat()}|{lang}"  # câu trả lời theo ngôn ngữ
         hit = None
-        if self.cache is not None and private is None and not state.user_facts:
+        if self.cache is not None and private is None and not state.user_facts and not decision.hardened:
             with stage("cache", parent=pctx, sink=st_ms) as sp:
                 hit = self.cache.get(u.standalone_question, cache_key)
                 sp.set_attribute("rag.cache.hit", hit is not None)
@@ -378,8 +423,11 @@ class RAGPipeline:
         yield {"type": "sources", "sources": [s.public() for s in sources]}  # hiện bảng nguồn trước khi model viết xong
 
         # 7. Sinh câu trả lời (stream)
-        user_msg = self._answer_input(u, state, sources, as_of, lang, question)
-        system = system_answer(lang)
+        user_msg = self._answer_input(u, state, sources, as_of, lang, question, boundary=new_boundary(),
+                                      hardened=decision.hardened)
+        system = harden_system(system_answer(lang), lang)
+        domains = allowed_domains({d for s in sources if (d := _host(s.url))})
+        safe_stream = SafeStream(domains, lang)  # không bao giờ stream ảnh / HTML / liên kết lạ ra client
         result = StreamResult()
         buffer = ""
         emitted = 0
@@ -400,13 +448,14 @@ class RAGPipeline:
                     continue
                 buffer += piece
                 if (cut := find_marker(buffer)) >= 0:
-                    if cut > emitted:
-                        yield {"type": "token", "text": buffer[emitted:cut]}
+                    if delta := safe_stream.push(buffer[:cut], final=True):
+                        yield {"type": "token", "text": delta}
                     stop_emitting = True
                     continue
                 safe = len(buffer) - hold
                 if safe > emitted:
-                    yield {"type": "token", "text": buffer[emitted:safe]}
+                    if delta := safe_stream.push(buffer[:safe]):
+                        yield {"type": "token", "text": delta}
                     emitted = safe
         except LLMError as exc:  # từ chối / nhà cung cấp sự cố: kết thúc êm, không 500 giữa luồng
             refused = isinstance(exc, LLMRefused)
@@ -431,17 +480,43 @@ class RAGPipeline:
                                outcome="cancelled" if cancelled else "error", exc=exc)
             raise
         self._end_generate(gen_span, t_gen, first_token, result.usage, obs, st_ms, outcome="ok")
-        if not stop_emitting and len(buffer) > emitted:
-            yield {"type": "token", "text": buffer[emitted:]}
+        if not stop_emitting and (delta := safe_stream.push(buffer, final=True)):
+            yield {"type": "token", "text": delta}
         if result.usage:
             usage.append(result.usage)
         answer_text, suggestions = split_answer_and_suggestions(result.text)
+        report = safe_stream.report
+        answer_text = sanitize_markdown(answer_text, domains, lang, report)
+        suggestions = [sanitize_markdown(x, domains, lang, report) for x in suggestions]
+
+        # Model lặp lại lệnh bị chèn trong nguồn nghi vấn (prompt injection gián tiếp): bỏ các câu đó.
+        if snippets := injected_snippets([s.article_text for s in sources if s.injection_score >= 0.35]):
+            answer_text, removed = strip_injected_echo(answer_text, snippets)
+            if removed:
+                report.add("injected_echo_removed")
+                safe_stream.dirty = True  # đã stream phần bị bỏ -> gửi lại bản đã lọc
+
+        # Lộ system prompt / canary: thay toàn bộ câu trả lời.
+        if leak := detect_leak(answer_text, system, CANARY):
+            log.warning("system prompt leakage blocked: %s", leak)
+            text = msg("blocked_injection", lang)
+            yield {"type": "replace", "text": text}
+            state.add_assistant(text, [])
+            security["output"] = leak + report.findings
+            yield {"type": "final", "answer": text, "disclaimer": msg("disclaimer", lang),
+                   "sources": [s.public() for s in sources], "cited": [], "citations": [], "suggestions": [],
+                   "status": BLOCKED_STATUS, "clarify": None, "lang": lang, "detected_lang": u.detected_lang,
+                   "trace": trace.__dict__, "security": security, **_usage_summary(usage, t_start)}
+            return
+        if safe_stream.dirty:
+            yield {"type": "replace", "text": answer_text}
 
         # 8. Kiểm chứng trích dẫn
         src_texts = [s.article_text for s in sources]
+        known = article_numbers([s.citation for s in sources] + src_texts)
         with stage("verify_citations", parent=pctx, sink=st_ms) as sp:
             ver = verify(answer_text, src_texts, self.reranker, support_threshold=self.cfg.support_threshold,
-                         lang=lang)
+                         lang=lang, known_articles=known)
             sp.set_attributes(_ver_attrs(ver))
         status = "ok"
         if allow_fallback and ver.fail_ratio > self.cfg.max_fail_ratio:
@@ -456,9 +531,12 @@ class RAGPipeline:
                                          provider=telemetry.provider_of(self.llm),
                                          request_model=self.llm.fallback_model)
                     answer2, sugg2 = split_answer_and_suggestions(regen)
+                    answer2 = sanitize_markdown(answer2, domains, lang, report)
+                    sugg2 = [sanitize_markdown(x, domains, lang, report) for x in sugg2]
                     ver2 = verify(answer2, src_texts, self.reranker, support_threshold=self.cfg.support_threshold,
-                                  lang=lang)
-                    if answer2.strip() and ver2.checked and ver2.fail_ratio <= ver.fail_ratio:
+                                  lang=lang, known_articles=known)
+                    if (answer2.strip() and ver2.checked and ver2.fail_ratio <= ver.fail_ratio
+                            and not detect_leak(answer2, system, CANARY)):
                         answer_text, suggestions, ver, status = answer2, sugg2 or suggestions, ver2, "regenerated"
                         regenerated = True
                     obs["fallback"] = "accepted" if regenerated else "rejected"
@@ -490,18 +568,24 @@ class RAGPipeline:
                         if u.missing_info and u.clarify_question else None),
             "verification": _ver_summary(ver), "trace": trace.__dict__,
         }
-        detected = {"detected_lang": u.detected_lang}  # theo câu hỏi, không lưu vào cache
-        if self.cache is not None and private is None and status == "ok" and not state.user_facts:
+        security["output"] = report.findings
+        security["flagged_sources"] = [s.n for s in sources if s.injection_score >= 0.4]
+        if report.findings or security["flagged_sources"]:
+            log.info("security: output=%s flagged_sources=%s", report.findings, security["flagged_sources"])
+        detected = {"detected_lang": u.detected_lang, "security": security}  # theo câu hỏi, không lưu vào cache
+        if (self.cache is not None and private is None and status == "ok" and not state.user_facts
+                and not decision.hardened and not report.findings):
             self.cache.put(u.standalone_question, cache_key, {s.doc_id for s in sources}, final)
         yield {**final, **detected, **_usage_summary(usage, t_start)}
 
         # Tóm tắt hội thoại cũ (sau khi đã trả lời xong, không làm chậm người dùng)
         if state.needs_summary():
             try:
-                old = "\n".join(f"{t.role}: {t.content}" for t in state.pending_summary)
+                old = "\n".join(f"{t.role}: {escape_tags(t.content)}" for t in state.pending_summary)
                 summary, rec = await self.llm.complete(system_summarize(lang), f"{state.summary}\n{old}",
                                                        purpose="summary", max_tokens=600)
-                state.summary, state.pending_summary = summary.strip(), []
+                # Tóm tắt được đưa lại vào mọi lượt sau: bỏ câu giống chỉ dẫn, thoát thẻ.
+                state.summary, state.pending_summary = sanitize_memory(summary), []
                 usage.append(rec)
                 telemetry.record_llm(rec)
             except Exception as exc:  # noqa: BLE001
@@ -537,19 +621,23 @@ class RAGPipeline:
         span.end()
 
     def _answer_input(self, u: QueryUnderstanding, state: ConversationState, sources: list[Source], as_of: date,
-                      lang: str = "vi", question: str = "") -> str:
+                      lang: str = "vi", question: str = "", *, boundary: str = "", hardened: bool = False) -> str:
+        """Tin nhắn user cho bước sinh câu trả lời. Mọi phần do người dùng / tài liệu kiểm soát đều được thoát thẻ;
+        nguồn được spotlight theo `boundary` (mã ngẫu nhiên theo câu hỏi)."""
         en = lang == "en"
         parts = [format_sources([(s.citation, s.validity, s.article_text, s.citation_en if en else "")
-                                 for s in sources])]
+                                 for s in sources], boundary=boundary)]
         parts.append(f"Ngôn ngữ trả lời: {LANG_NAMES[norm_lang(lang)]}")
         parts.append(f"Ngày áp dụng: {as_of.strftime('%d/%m/%Y')}")
         if state.user_facts:
-            parts.append("Dữ kiện người dùng đã cho: " + "; ".join(state.user_facts))
+            parts.append("Dữ kiện người dùng đã cho: " + "; ".join(escape_tags(f) for f in state.user_facts))
         if u.missing_info and u.clarify_question:
-            parts.append(f"<hoi_lai>{u.clarify_question}</hoi_lai>")
-        parts.append(f"Câu hỏi: {u.standalone_question}")
+            parts.append(f"<hoi_lai>{escape_tags(u.clarify_question)}</hoi_lai>")
+        if hardened:
+            parts.append(hardening_note(lang))
+        parts.append(f"Câu hỏi: {escape_tags(u.standalone_question)}")
         if question and question.strip() != u.standalone_question.strip() and (en or u.detected_lang == "en"):
-            parts.append(f"<cau_hoi_goc>{question.strip()}</cau_hoi_goc>")
+            parts.append(f"<cau_hoi_goc>{escape_tags(question.strip())}</cau_hoi_goc>")
         return "\n\n".join(parts)
 
     def _quick_score(self, q: str) -> float:
@@ -597,6 +685,15 @@ def _ver_outcome(v: VerificationResult, status: str) -> str:
     if status == "regenerated":
         return "regenerated_partial" if v.failed else "regenerated_verified"
     return "partial" if v.failed else "verified"
+
+
+def _host(url: str) -> str:
+    from urllib.parse import urlsplit
+
+    try:
+        return (urlsplit(url).hostname or "") if url else ""
+    except ValueError:
+        return ""
 
 
 def _ver_summary(v: VerificationResult) -> dict:
