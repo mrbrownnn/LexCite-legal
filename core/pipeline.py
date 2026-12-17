@@ -4,6 +4,10 @@
 2. Tra đích danh theo id                  6. Kiểm tra đủ căn cứ
 3. Hybrid BM25 + vector -> RRF            7. Sinh câu trả lời (LLM nhỏ, stream)
 4. Mở rộng một bước bằng graph            8. Kiểm chứng trích dẫn (+ sinh lại bằng model lớn nếu cần)
+
+Ngôn ngữ trả lời `lang` ("vi" | "en"): kho văn bản luôn tiếng Việt. Câu hỏi tiếng Anh được tìm bằng truy vấn
+tiếng Việt (do LLM sinh, hoặc bảng thuật ngữ khi offline); câu trả lời, thông báo, nhãn hiệu lực theo `lang`;
+trích nguyên văn vẫn giữ tiếng Việt nên bước kiểm chứng không đổi.
 """
 from __future__ import annotations
 
@@ -18,27 +22,26 @@ from datetime import date
 from core.cache import SemanticCache
 from core.conversation.memory import ConversationState
 from core.conversation.rewrite import understand
-from core.conversation.suggest import SUGGEST_MARKER, filter_answerable, split_answer_and_suggestions
-from core.corpus import Corpus
-from core.generation.prompts import (
-    DISCLAIMER,
-    GREETING_MESSAGE,
-    LLM_UNAVAILABLE_MESSAGE,
-    NO_BASIS_MESSAGE,
-    OUT_OF_SCOPE_MESSAGE,
-    REFUSED_MESSAGE,
-    SYSTEM_ANSWER,
-    SYSTEM_SUMMARIZE,
-    format_sources,
+from core.conversation.suggest import (
+    MARKER_HOLD,
+    filter_answerable,
+    find_marker,
+    split_answer_and_suggestions,
 )
+from core.corpus import Corpus
+from core.generation.citations_en import bilingual_citation
+from core.generation.prompts import LANG_NAMES, format_sources, system_answer, system_summarize
 from core.generation.verify_citations import VerificationResult, mark_unverified, verify
 from core.graph.expand import expand_one_hop, order_by_hierarchy
-from core.graph.validity import validity_label
+from core.graph.validity import validity_code, validity_label
+from core.i18n_messages import Lang, msg, norm_lang
 from core.llm import LLM, LLMError, LLMRefused, QueryUnderstanding, StreamResult, UsageRecord
 from core.models import ScoredChunk
 from core.retrieval.lookup import find_direct_refs
 from core.retrieval.rerank import Reranker, rerank, short_text, strip_time
 from core.retrieval.search import HybridRetriever, SearchFilters
+from core.retrieval.synonyms import translate_query
+from core.text.lang import detect_lang
 
 log = logging.getLogger(__name__)
 
@@ -95,6 +98,8 @@ class Source:
     article_text: str
     score: float
     ocr: bool = False
+    citation_en: str = ""        # "Article 35.1, Labour Code No. 45/2019/QH14 (Khoản 1 Điều 35 Bộ luật Lao động)"
+    validity_code: str = ""      # valid | amended | valid_until | expired (không phụ thuộc ngôn ngữ)
 
     def public(self) -> dict:
         return {k: v for k, v in self.__dict__.items() if k != "article_text"} | {"article_text": self.article_text}
@@ -179,7 +184,8 @@ class RAGPipeline:
         trace.top_score = ranked[0].score if ranked else 0.0
         return order_by_hierarchy(ranked) if ranked and ranked[0].source != "lookup" else ranked, trace
 
-    def build_sources(self, hits: list[ScoredChunk], as_of: date, private: PrivateIndex | None = None) -> list[Source]:
+    def build_sources(self, hits: list[ScoredChunk], as_of: date, private: PrivateIndex | None = None,
+                      lang: str = "vi") -> list[Source]:
         """Gom các khoản theo Điều (small-to-big): model thấy cả Điều, trích dẫn vẫn chỉ đúng khoản."""
         groups: dict[str, list[ScoredChunk]] = {}
         for h in hits:
@@ -191,28 +197,44 @@ class RAGPipeline:
             doc = owner.docs.get(best.doc_id)
             note = ""
             if best.source_doc_id and best.source_doc_id != best.doc_id:
-                note = f"\n(Nội dung đã được sửa đổi, bổ sung bởi văn bản số {best.source_doc_id})"
+                note = "\n" + msg("amended_note", lang, doc=best.source_doc_id)
+            citation = best.citation if len(items) == 1 else _merge_citations([i.chunk.citation for i in items])
             sources.append(Source(
-                n=len(sources) + 1, dieu_id=dieu_id, doc_id=best.doc_id,
-                citation=best.citation if len(items) == 1 else _merge_citations([i.chunk.citation for i in items]),
+                n=len(sources) + 1, dieu_id=dieu_id, doc_id=best.doc_id, citation=citation,
                 doc_title=doc.display_name if doc else best.doc_id,
-                validity=validity_label(best, as_of), url=doc.source_url if doc else "",
+                validity=validity_label(best, as_of, lang), url=doc.source_url if doc else "",
                 highlights=[i.chunk.text for i in items], provision_ids=[i.chunk.provision_id for i in items],
                 article_text=owner.article_text(best, as_of) + note, score=max(i.score for i in items),
                 ocr=any(i.chunk.ocr for i in items),
+                citation_en=bilingual_citation(citation), validity_code=validity_code(best, as_of),
             ))
         return sources
 
+    @staticmethod
+    def queries_for(u: QueryUnderstanding, question: str) -> list[str]:
+        """Truy vấn tìm kiếm: câu hỏi độc lập + truy vấn của bước hiểu. Câu hỏi tiếng Anh: truy vấn tiếng Việt
+        đứng trước (reranker chấm theo truy vấn đầu tiên), thêm bản dịch thuật ngữ nếu chưa có truy vấn tiếng Việt."""
+        queries = [q for q in dict.fromkeys([u.standalone_question, *u.search_queries]) if q and q.strip()]
+        if u.detected_lang == "en" or detect_lang(question) == "en":
+            vi = [q for q in queries if detect_lang(q) == "vi"]
+            if not vi and (t := translate_query(question)):
+                vi = [t]
+            queries = list(dict.fromkeys([*vi, *queries]))
+        return queries or [question]
+
     # ------------------------------------------------------------------ toàn luồng
     async def answer(self, question: str, state: ConversationState, *, today: date | None = None,
-                     private: PrivateIndex | None = None, allow_fallback: bool = True) -> AsyncIterator[dict]:
+                     private: PrivateIndex | None = None, allow_fallback: bool = True,
+                     lang: Lang = "vi") -> AsyncIterator[dict]:
         today = today or date.today()
+        lang = norm_lang(lang)
+        state.lang = lang
         usage: list[UsageRecord] = []
         t_start = time.perf_counter()
 
         # 1. Hiểu câu hỏi
         fields = sorted({d.legal_field for d in self.corpus.docs.values() if d.legal_field})
-        u, rec = await understand(self.llm, state, question, fields, today)
+        u, rec = await understand(self.llm, state, question, fields, today, lang)
         if rec:
             usage.append(rec)
         state.merge_facts(u.user_facts)
@@ -220,29 +242,32 @@ class RAGPipeline:
             state.as_of_date = u.as_of_date
         as_of = state.as_of() if state.as_of_date else today
         yield {"type": "understanding", "standalone_question": u.standalone_question, "intent": u.intent,
-               "as_of_date": as_of.isoformat(), "user_facts": state.user_facts}
+               "as_of_date": as_of.isoformat(), "user_facts": state.user_facts, "lang": lang,
+               "detected_lang": u.detected_lang}
         state.add_user(question)
 
         if u.intent in ("greeting", "out_of_scope"):
-            msg = GREETING_MESSAGE if u.intent == "greeting" else OUT_OF_SCOPE_MESSAGE
-            state.add_assistant(msg, [])
-            yield {"type": "final", "answer": msg, "sources": [], "suggestions": [], "status": u.intent,
-                   **_usage_summary(usage, t_start)}
+            text = msg("greeting" if u.intent == "greeting" else "out_of_scope", lang)
+            state.add_assistant(text, [])
+            yield {"type": "final", "answer": text, "sources": [], "suggestions": [], "status": u.intent,
+                   "lang": lang, "detected_lang": u.detected_lang, **_usage_summary(usage, t_start)}
             return
 
         # Semantic cache
         # Không dùng cache khi có tài liệu riêng: câu trả lời có thể chứa nội dung riêng của tổ chức.
+        cache_key = as_of.isoformat() if lang == "vi" else f"{as_of.isoformat()}|{lang}"  # câu trả lời theo ngôn ngữ
         if (self.cache is not None and private is None and not state.user_facts
-                and (hit := self.cache.get(u.standalone_question, as_of.isoformat())) is not None):
+                and (hit := self.cache.get(u.standalone_question, cache_key)) is not None):
             state.add_assistant(hit["answer"], hit.get("citations", []))
             # Giữ đúng thứ tự sự kiện như khi không cache (sources -> token -> final) để client mở bảng nguồn.
             yield {"type": "sources", "sources": hit.get("sources", [])}
             yield {"type": "token", "text": hit["answer"]}
-            yield {**hit, "cached": True, **_usage_summary(usage, t_start)}
+            yield {**hit, "cached": True, "lang": lang, "detected_lang": u.detected_lang,
+                   **_usage_summary(usage, t_start)}
             return
 
         # 2-5. Tìm kiếm
-        queries = list(dict.fromkeys([u.standalone_question, *u.search_queries]))
+        queries = self.queries_for(u, question)
         boost = state.active_provisions if u.intent == "follow_up" else None
         hits, trace = await self.retrieve(queries, as_of, legal_field=u.legal_field,
                                           question_for_lookup=" ".join([question, *u.article_refs]),
@@ -251,28 +276,30 @@ class RAGPipeline:
         # 6. Đủ căn cứ?
         if not hits or (not trace.direct and self.cfg.use_rerank and self.reranker is not None
                         and trace.top_score < self.cfg.min_rerank_score):
-            state.add_assistant(NO_BASIS_MESSAGE, [])
-            yield {"type": "final", "answer": NO_BASIS_MESSAGE, "sources": [], "suggestions": [],
-                   "status": "no_basis", "trace": trace.__dict__, **_usage_summary(usage, t_start)}
+            text = msg("no_basis", lang)
+            state.add_assistant(text, [])
+            yield {"type": "final", "answer": text, "sources": [], "suggestions": [], "status": "no_basis",
+                   "lang": lang, "detected_lang": u.detected_lang, "trace": trace.__dict__,
+                   **_usage_summary(usage, t_start)}
             return
 
-        sources = self.build_sources(hits, as_of, private)
+        sources = self.build_sources(hits, as_of, private, lang)
         yield {"type": "sources", "sources": [s.public() for s in sources]}  # hiện bảng nguồn trước khi model viết xong
 
         # 7. Sinh câu trả lời (stream)
-        user_msg = self._answer_input(u, state, sources, as_of)
+        user_msg = self._answer_input(u, state, sources, as_of, lang, question)
+        system = system_answer(lang)
         result = StreamResult()
         buffer = ""
         emitted = 0
-        hold = len(SUGGEST_MARKER)
+        hold = MARKER_HOLD
         stop_emitting = False
         try:
-            async for piece in self.llm.stream_answer(SYSTEM_ANSWER, user_msg, result):
+            async for piece in self.llm.stream_answer(system, user_msg, result):
                 if stop_emitting:
                     continue
                 buffer += piece
-                if SUGGEST_MARKER in buffer:
-                    cut = buffer.index(SUGGEST_MARKER)
+                if (cut := find_marker(buffer)) >= 0:
                     if cut > emitted:
                         yield {"type": "token", "text": buffer[emitted:cut]}
                     stop_emitting = True
@@ -286,13 +313,14 @@ class RAGPipeline:
             log.warning("answer generation failed (%s): %s", type(exc).__name__, exc)
             if result.usage or getattr(exc, "usage", None):
                 usage.append(result.usage or exc.usage)
-            msg = REFUSED_MESSAGE if refused else LLM_UNAVAILABLE_MESSAGE
+            text = msg("refused" if refused else "llm_unavailable", lang)
             if buffer:  # đã hiện một phần câu trả lời -> thay bằng thông báo
-                yield {"type": "replace", "text": msg}
-            state.add_assistant(msg, [])
-            yield {"type": "final", "answer": msg, "disclaimer": DISCLAIMER,
+                yield {"type": "replace", "text": text}
+            state.add_assistant(text, [])
+            yield {"type": "final", "answer": text, "disclaimer": msg("disclaimer", lang),
                    "sources": [s.public() for s in sources], "cited": [], "citations": [], "suggestions": [],
                    "status": "refused" if refused else "llm_unavailable", "clarify": None,
+                   "lang": lang, "detected_lang": u.detected_lang,
                    "trace": trace.__dict__, **_usage_summary(usage, t_start)}
             return
         if not stop_emitting and len(buffer) > emitted:
@@ -303,22 +331,23 @@ class RAGPipeline:
 
         # 8. Kiểm chứng trích dẫn
         src_texts = [s.article_text for s in sources]
-        ver = verify(answer_text, src_texts, self.reranker, support_threshold=self.cfg.support_threshold)
+        ver = verify(answer_text, src_texts, self.reranker, support_threshold=self.cfg.support_threshold, lang=lang)
         status = "ok"
         if allow_fallback and ver.fail_ratio > self.cfg.max_fail_ratio:
             try:
-                regen, rec = await self.llm.complete(SYSTEM_ANSWER, user_msg, model=self.llm.fallback_model,
+                regen, rec = await self.llm.complete(system, user_msg, model=self.llm.fallback_model,
                                                      purpose="answer_fallback", max_tokens=8000)
                 usage.append(rec)
                 answer2, sugg2 = split_answer_and_suggestions(regen)
-                ver2 = verify(answer2, src_texts, self.reranker, support_threshold=self.cfg.support_threshold)
+                ver2 = verify(answer2, src_texts, self.reranker, support_threshold=self.cfg.support_threshold,
+                              lang=lang)
                 if answer2.strip() and ver2.checked and ver2.fail_ratio <= ver.fail_ratio:
                     answer_text, suggestions, ver, status = answer2, sugg2 or suggestions, ver2, "regenerated"
                     yield {"type": "replace", "text": answer_text}
             except Exception as exc:  # noqa: BLE001
                 log.warning("fallback generation failed: %s", exc)
         if ver.failed:
-            answer_text = mark_unverified(answer_text, ver)
+            answer_text = mark_unverified(answer_text, ver, msg("unverified_marker", lang))
             status = status if status != "ok" else "partially_verified"
 
         suggestions = filter_answerable(suggestions, self._quick_score, self.cfg.suggest_threshold)
@@ -327,39 +356,48 @@ class RAGPipeline:
         state.add_assistant(answer_text, citations)
 
         final = {
-            "type": "final", "answer": answer_text, "disclaimer": DISCLAIMER,
+            "type": "final", "answer": answer_text, "disclaimer": msg("disclaimer", lang), "lang": lang,
             "sources": [s.public() for s in sources], "cited": cited, "citations": citations,
             "suggestions": suggestions, "status": status,
             "clarify": ({"question": u.clarify_question, "options": u.clarify_options[:3]}
                         if u.missing_info and u.clarify_question else None),
             "verification": _ver_summary(ver), "trace": trace.__dict__,
         }
+        detected = {"detected_lang": u.detected_lang}  # theo câu hỏi, không lưu vào cache
         if self.cache is not None and private is None and status == "ok" and not state.user_facts:
-            self.cache.put(u.standalone_question, as_of.isoformat(), {s.doc_id for s in sources}, final)
-        yield {**final, **_usage_summary(usage, t_start)}
+            self.cache.put(u.standalone_question, cache_key, {s.doc_id for s in sources}, final)
+        yield {**final, **detected, **_usage_summary(usage, t_start)}
 
         # Tóm tắt hội thoại cũ (sau khi đã trả lời xong, không làm chậm người dùng)
         if state.needs_summary():
             try:
                 old = "\n".join(f"{t.role}: {t.content}" for t in state.pending_summary)
-                summary, rec = await self.llm.complete(SYSTEM_SUMMARIZE, f"{state.summary}\n{old}", purpose="summary",
-                                                       max_tokens=600)
+                summary, rec = await self.llm.complete(system_summarize(lang), f"{state.summary}\n{old}",
+                                                       purpose="summary", max_tokens=600)
                 state.summary, state.pending_summary = summary.strip(), []
                 usage.append(rec)
             except Exception as exc:  # noqa: BLE001
                 log.warning("summary failed: %s", exc)
 
-    def _answer_input(self, u: QueryUnderstanding, state: ConversationState, sources: list[Source], as_of: date) -> str:
-        parts = [format_sources([(s.citation, s.validity, s.article_text) for s in sources])]
+    def _answer_input(self, u: QueryUnderstanding, state: ConversationState, sources: list[Source], as_of: date,
+                      lang: str = "vi", question: str = "") -> str:
+        en = lang == "en"
+        parts = [format_sources([(s.citation, s.validity, s.article_text, s.citation_en if en else "")
+                                 for s in sources])]
+        parts.append(f"Ngôn ngữ trả lời: {LANG_NAMES[norm_lang(lang)]}")
         parts.append(f"Ngày áp dụng: {as_of.strftime('%d/%m/%Y')}")
         if state.user_facts:
             parts.append("Dữ kiện người dùng đã cho: " + "; ".join(state.user_facts))
         if u.missing_info and u.clarify_question:
             parts.append(f"<hoi_lai>{u.clarify_question}</hoi_lai>")
         parts.append(f"Câu hỏi: {u.standalone_question}")
+        if question and question.strip() != u.standalone_question.strip() and (en or u.detected_lang == "en"):
+            parts.append(f"<cau_hoi_goc>{question.strip()}</cau_hoi_goc>")
         return "\n\n".join(parts)
 
     def _quick_score(self, q: str) -> float:
+        if detect_lang(q) == "en":  # gợi ý tiếng Anh: chấm trên thuật ngữ tiếng Việt tương ứng
+            q = translate_query(q) or q
         bm25 = getattr(self.retriever, "bm25", None)
         if bm25 is None:
             return 1.0

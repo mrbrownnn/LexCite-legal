@@ -413,14 +413,26 @@ def _citation_for(pid: str, base_doc, amending_doc) -> str:
     return f"{' '.join(labels)} {base}{amend}"
 
 
-def validity_label(chunk: Chunk, as_of: date) -> str:
+def validity_code(chunk: Chunk, as_of: date) -> str:
+    """Mã hiệu lực không phụ thuộc ngôn ngữ (cho giao diện): expired | amended | valid_until | valid."""
     if not chunk.is_valid_at(as_of):
-        return "Hết hiệu lực tại ngày áp dụng"
+        return "expired"
     if chunk.source_doc_id and chunk.source_doc_id != chunk.doc_id:
-        return f"Còn hiệu lực (đã sửa đổi bởi {chunk.source_doc_id})"
+        return "amended"
     if chunk.valid_to:
-        return f"Còn hiệu lực đến {chunk.valid_to:%d/%m/%Y}"
-    return "Còn hiệu lực"
+        return "valid_until"
+    return "valid"
+
+
+def validity_label(chunk: Chunk, as_of: date, lang: str = "vi") -> str:
+    from core.i18n_messages import msg
+
+    code = validity_code(chunk, as_of)
+    if code == "amended":
+        return msg("validity_amended", lang, doc=chunk.source_doc_id)
+    if code == "valid_until":
+        return msg("validity_until", lang, date=f"{chunk.valid_to:%d/%m/%Y}")
+    return msg(f"validity_{code}", lang)
 
 
 def with_validity(chunk: Chunk, **kw) -> Chunk:
