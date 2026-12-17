@@ -99,7 +99,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: "Cấu hình dev (.env mặc định: LLM offline, billing mock, email console)"
-        run: cp .env.example .env
+        run: |
+          cp .env.example .env
+          echo IP_RATE_LIMIT_SCALE=50 >> .env  # E2E: mọi request đi qua một IP
       - name: Dựng và chạy stack
         run: docker compose up -d --build --wait
       - uses: actions/setup-node@v7
