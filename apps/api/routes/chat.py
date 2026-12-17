@@ -23,10 +23,13 @@ from pydantic import BaseModel, Field
 from apps.api import rag_traces
 from apps.api.billing import entitlements
 from apps.api.deps import AuthContext, get_auth
+from apps.api.ephemeral import ephemeral_owner
 from apps.api.errors import not_found, plan_required, validation
 from apps.api.i18n import LOCALES, catalog, request_locale, tr, user_locale
 from apps.api.metrics import JOB_SECONDS, count_error
 from apps.api.middleware.quota import NO_CHARGE_STATUSES, VN_TZ
+from apps.api.routes import eph_chat
+from apps.api.writebehind import usage_event
 from core import telemetry
 from core.conversation.memory import ConversationState
 
@@ -67,18 +70,30 @@ class FeedbackIn(BaseModel):
 
 
 # ---------------------------------------------------------------------- giới hạn
+def _buckets(auth: AuthContext, ents: dict) -> list[tuple[str, int]]:
+    rate = int(ents.get("rate_per_minute") or 1)
+    if auth.is_api_key:
+        return [(f"key:{auth.api_key_id}", auth.key_rate_limit or rate), (f"org:{auth.org_id}", rate * 10)]
+    return [(f"user:{auth.user_id}", rate), (f"org:{auth.org_id}", rate * 10)]
+
+
 async def enforce_limits(request: Request, auth: AuthContext) -> dict:
     """Rate limit (token bucket) + hạn mức ngày. Trả về quyền lợi của tổ chức."""
     st = request.app.state
     ents = await entitlements.service().all_for(auth.org_id)
-    rate = int(ents.get("rate_per_minute") or 1)
-    if auth.is_api_key:
-        buckets = [(f"key:{auth.api_key_id}", auth.key_rate_limit or rate), (f"org:{auth.org_id}", rate * 10)]
-    else:
-        buckets = [(f"user:{auth.user_id}", rate), (f"org:{auth.org_id}", rate * 10)]
-    await st.ratelimiter.enforce(request, buckets)
+    await st.ratelimiter.enforce(request, _buckets(auth, ents))
     await st.quota.consume(auth.org_id, ents.get("questions_per_day"))
     return ents
+
+
+async def charge_fallback(st, auth: AuthContext) -> None:
+    """Câu trả lời dùng model dự phòng (lớn): trừ thêm FALLBACK_COST_WEIGHT - 1 lượt ở bucket người dùng/tổ chức."""
+    extra = int(st.settings.FALLBACK_COST_WEIGHT) - 1
+    if extra <= 0:
+        return
+    ents = await entitlements.service().all_for(auth.org_id)
+    for key, limit in _buckets(auth, ents):
+        await st.ratelimiter.debit(key, limit, extra)
 
 
 async def allow_fallback(request: Request, auth: AuthContext, ents: dict) -> bool:
@@ -104,19 +119,33 @@ def client_final(final: dict, message_id: str) -> dict:
     return {k: v for k, v in final.items() if k not in CLIENT_HIDDEN} | {"message_id": message_id}
 
 
-async def record_usage(st, auth: AuthContext, final: dict, conversation_id=None) -> None:
+def usage_from_final(final: dict, **ids) -> dict:
     usage = final.get("usage") or []
     model = next((u["model"] for u in reversed(usage) if u.get("purpose", "").startswith("answer")),
                  usage[-1]["model"] if usage else None)
-    cost = float(final.get("cost_usd") or 0)
-    async with st.db.tenant_tx(auth.org_id) as conn:
-        await conn.execute(
-            "INSERT INTO usage_events (org_id, user_id, api_key_id, conversation_id, kind, status, model, "
-            "input_tokens, output_tokens, cost_usd, latency_ms) VALUES ($1, $2, $3, $4, 'question', $5, $6, $7, $8, $9, $10)",
-            auth.org_id, auth.user_id, auth.api_key_id, conversation_id, final.get("status", "ok"), model,
-            sum(int(u.get("input_tokens", 0)) + int(u.get("cache_read_tokens", 0)) for u in usage),
-            sum(int(u.get("output_tokens", 0)) for u in usage), cost, int(final.get("latency_ms") or 0))
-    await st.quota.add_cost(auth.org_id, cost)
+    return usage_event(status=final.get("status", "ok"), model=model,
+                       input_tokens=sum(int(u.get("input_tokens", 0)) + int(u.get("cache_read_tokens", 0))
+                                        for u in usage),
+                       output_tokens=sum(int(u.get("output_tokens", 0)) for u in usage),
+                       cost_usd=float(final.get("cost_usd") or 0), latency_ms=int(final.get("latency_ms") or 0),
+                       **ids)
+
+
+def used_fallback(final: dict) -> bool:
+    return any(u.get("purpose") == "answer_fallback" for u in final.get("usage") or [])
+
+
+async def record_usage(st, auth: AuthContext, final: dict, conversation_id=None, owner: str | None = None) -> None:
+    """usage_events đi qua write-behind (gom lô); tài khoản chưa xác minh: giữ trong Redis tới khi xác minh."""
+    ev = usage_from_final(final, org_id=auth.org_id, user_id=auth.user_id, api_key_id=auth.api_key_id,
+                          conversation_id=conversation_id)
+    if owner:
+        await st.ephemeral.add_usage(owner, ev)
+    else:
+        await st.writebehind.enqueue("usage", ev)
+    await st.quota.add_cost(auth.org_id, ev["cost_usd"])
+    if used_fallback(final):
+        await charge_fallback(st, auth)
 
 
 async def run_pipeline(request: Request, auth: AuthContext, ents: dict, question: str, state: ConversationState,
@@ -129,6 +158,11 @@ async def run_pipeline(request: Request, auth: AuthContext, ents: dict, question
     async for ev in st.rag.pipeline.answer(question, state, today=datetime.now(VN_TZ).date(), private=private,
                                            allow_fallback=fallback, lang=lang):
         yield ev
+
+
+async def invalidate_share(request: Request, token: str | None) -> None:
+    if token:
+        await request.app.state.cache.invalidate("share", token)
 
 
 # ---------------------------------------------------------------------- hội thoại
@@ -147,6 +181,8 @@ def message_public(m) -> dict:
 
 @router.get("/conversations")
 async def list_conversations(request: Request, auth: AuthContext = Depends(get_auth), limit: int = Query(100, le=500)):
+    if owner := await ephemeral_owner(request, auth):
+        return (await request.app.state.ephemeral.list(owner))[:limit]
     async with request.app.state.db.tenant_tx(auth.org_id) as conn:
         rows = await conn.fetch("SELECT id, title, updated_at FROM conversations WHERE user_id = $1 "
                                 "ORDER BY updated_at DESC LIMIT $2", auth.user_id, limit)
@@ -155,6 +191,8 @@ async def list_conversations(request: Request, auth: AuthContext = Depends(get_a
 
 @router.post("/conversations", status_code=201)
 async def create_conversation(body: ConvIn, request: Request, auth: AuthContext = Depends(get_auth)):
+    if owner := await ephemeral_owner(request, auth):
+        return eph_chat.conv_summary(await request.app.state.ephemeral.create(owner, body.title))
     async with request.app.state.db.tenant_tx(auth.org_id) as conn:
         r = await conn.fetchrow("INSERT INTO conversations (org_id, user_id, title) VALUES ($1, $2, $3) "
                                 "RETURNING id, title, updated_at", auth.org_id, auth.user_id,
@@ -164,6 +202,8 @@ async def create_conversation(body: ConvIn, request: Request, auth: AuthContext 
 
 @router.get("/conversations/{conv_id}")
 async def get_conversation(conv_id: UUID, request: Request, auth: AuthContext = Depends(get_auth)):
+    if owner := await ephemeral_owner(request, auth):
+        return await eph_chat.get_conversation(request.app.state.ephemeral, owner, conv_id)
     async with request.app.state.db.tenant_tx(auth.org_id) as conn:
         conv = await _get_conv(conn, conv_id, auth)
         msgs = await conn.fetch("SELECT id, role, content, payload, feedback, lang, created_at FROM messages "
@@ -173,23 +213,32 @@ async def get_conversation(conv_id: UUID, request: Request, auth: AuthContext = 
 
 @router.patch("/conversations/{conv_id}")
 async def patch_conversation(conv_id: UUID, body: ConvPatch, request: Request, auth: AuthContext = Depends(get_auth)):
+    if owner := await ephemeral_owner(request, auth):
+        return await eph_chat.patch_title(request.app.state.ephemeral, owner, conv_id, body.title)
     async with request.app.state.db.tenant_tx(auth.org_id) as conn:
-        await _get_conv(conn, conv_id, auth)
+        conv = await _get_conv(conn, conv_id, auth)
         r = await conn.fetchrow("UPDATE conversations SET title = $2, updated_at = now() WHERE id = $1 "
                                 "RETURNING id, title, updated_at", conv_id, body.title.strip())
+    await invalidate_share(request, conv["share_token"])
     return {"id": str(r["id"]), "title": r["title"], "updated_at": r["updated_at"]}
 
 
 @router.delete("/conversations/{conv_id}", status_code=204)
 async def delete_conversation(conv_id: UUID, request: Request, auth: AuthContext = Depends(get_auth)):
+    if owner := await ephemeral_owner(request, auth):
+        await eph_chat.delete_conversation(request.app.state.ephemeral, owner, conv_id)
+        return Response(status_code=204)
     async with request.app.state.db.tenant_tx(auth.org_id) as conn:
-        await _get_conv(conn, conv_id, auth)
+        conv = await _get_conv(conn, conv_id, auth)
         await conn.execute("DELETE FROM conversations WHERE id = $1", conv_id)
+    await invalidate_share(request, conv["share_token"])
     return Response(status_code=204)
 
 
 @router.post("/conversations/{conv_id}/share")
 async def share_conversation(conv_id: UUID, request: Request, auth: AuthContext = Depends(get_auth)):
+    if await ephemeral_owner(request, auth):
+        raise eph_chat.unverified_error("share")
     async with request.app.state.db.tenant_tx(auth.org_id) as conn:
         conv = await _get_conv(conn, conv_id, auth)
         token = conv["share_token"]
@@ -201,14 +250,19 @@ async def share_conversation(conv_id: UUID, request: Request, auth: AuthContext 
 
 @router.delete("/conversations/{conv_id}/share", status_code=204)
 async def unshare_conversation(conv_id: UUID, request: Request, auth: AuthContext = Depends(get_auth)):
+    if await ephemeral_owner(request, auth):
+        raise eph_chat.unverified_error("share")
     async with request.app.state.db.tenant_tx(auth.org_id) as conn:
-        await _get_conv(conn, conv_id, auth)
+        conv = await _get_conv(conn, conv_id, auth)
         await conn.execute("UPDATE conversations SET share_token = NULL WHERE id = $1", conv_id)
+    await invalidate_share(request, conv["share_token"])
     return Response(status_code=204)
 
 
 @router.post("/messages/{message_id}/feedback", status_code=204)
 async def feedback(message_id: UUID, body: FeedbackIn, request: Request, auth: AuthContext = Depends(get_auth)):
+    if await ephemeral_owner(request, auth):
+        raise eph_chat.unverified_error("feedback")
     async with request.app.state.db.tenant_tx(auth.org_id) as conn:
         n = await conn.fetchval(
             "UPDATE messages m SET feedback = $2, feedback_note = $3 FROM conversations c "
@@ -223,6 +277,8 @@ async def feedback(message_id: UUID, body: FeedbackIn, request: Request, auth: A
 @router.get("/messages/{message_id}/export")
 async def export_message(message_id: UUID, request: Request, format: Literal["pdf", "docx"] = "pdf",
                          auth: AuthContext = Depends(get_auth)):
+    if await ephemeral_owner(request, auth):
+        raise eph_chat.unverified_error("export")
     if not await entitlements.can(auth.org_id, "export"):
         raise plan_required("export", "err.planExport")
     from apps.api import exports
@@ -270,6 +326,8 @@ def rebuild_state(conv_id, rows, old: ConversationState | None) -> ConversationS
 @router.post("/conversations/{conv_id}/messages")
 async def ask(conv_id: UUID, body: AskIn, request: Request, auth: AuthContext = Depends(get_auth)):
     st = request.app.state
+    if owner := await ephemeral_owner(request, auth):
+        return await ask_ephemeral(request, auth, owner, conv_id, body)
     async with st.db.tenant_tx(auth.org_id) as conn:
         conv = await _get_conv(conn, conv_id, auth)
         old_state = ConversationState.from_json(json.dumps(conv["state"])) if conv["state"] else None
@@ -338,6 +396,7 @@ async def ask(conv_id: UUID, body: AskIn, request: Request, auth: AuthContext = 
                 await conn.execute("UPDATE conversations SET state = $2, updated_at = now() WHERE id = $1",
                                    conv_id, json.loads(state.to_json()))
             await record_usage(st, auth, final, conv_id)
+            await invalidate_share(request, conv["share_token"])
             if final.get("status") in NO_CHARGE_STATUSES:
                 await st.quota.refund(auth.org_id)
             await queue.put(sse("final", client_final(final, assistant_id)))
@@ -372,3 +431,21 @@ async def ask(conv_id: UUID, body: AskIn, request: Request, auth: AuthContext = 
 
     return StreamingResponse(stream(), media_type="text/event-stream",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+async def ask_ephemeral(request: Request, auth: AuthContext, owner: str, conv_id, body: AskIn):
+    """Tài khoản chưa xác minh email: cùng giới hạn/hạn mức như thường, nhưng hội thoại và usage chỉ ở Redis."""
+    st = request.app.state
+    ents: dict = {}
+
+    async def enforce() -> None:
+        ents.update(await enforce_limits(request, auth))
+
+    async def on_final(final: dict, cid: str) -> None:
+        await record_usage(st, auth, final, cid, owner=owner)
+
+    async def refund() -> None:
+        await st.quota.refund(auth.org_id)
+
+    return await eph_chat.ask(request, st.ephemeral, owner, conv_id, body, check_question=check_question,
+                              enforce=enforce, on_final=on_final, refund=refund, allow_fallback=False)

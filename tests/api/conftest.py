@@ -89,7 +89,12 @@ def settings(database_url, keys_dir):
                     STRIPE_WEBHOOK_SECRET="whsec_test_secret", EMAIL_PROVIDER="console",
                     CORPUS_PATH=str(ROOT / "data" / "corpus.json"), CORS_ORIGINS="http://localhost:3000",
                     WEB_URL="http://web.test", API_URL="http://test", ADMIN_REQUIRE_2FA=True,
-                    SALES_EMAIL="sales@web.test", SALES_LEADS_PER_HOUR=3)
+                    SALES_EMAIL="sales@web.test", SALES_LEADS_PER_HOUR=3,
+                    # Mọi test chạy từ 127.0.0.1: giới hạn theo IP nới rộng (test riêng ở test_rate_limits.py).
+                    IP_RATE_LIMIT_SCALE=1000, REGISTER_CHALLENGE_REQUIRED=False,
+                    # Test cũ dùng tài khoản chưa xác minh như tài khoản thường (test riêng ở test_guest.py).
+                    UNVERIFIED_EPHEMERAL=False,
+                    WRITE_BEHIND_STREAM=f"wb:{database_url.rpartition('/')[2]}", WRITE_BEHIND_INTERVAL_MS=50)
 
 
 @pytest.fixture
@@ -101,7 +106,7 @@ async def app(settings):
     # Không flushdb: Redis test có thể dùng chung với một lượt pytest khác chạy song song. Mọi test dùng người
     # dùng/tổ chức riêng (khóa riêng); chỉ xóa bộ đếm theo IP (chung cho 127.0.0.1): đăng nhập sai, form liên hệ.
     r = aioredis.from_url(REDIS_URL)
-    for pattern in ("loginfail:ip:*", "leadrl:*"):
+    for pattern in ("loginfail:ip:*", "leadrl:*", "rl:ip:*", "gq:ip:*", "conc:sse:*"):
         async for key in r.scan_iter(pattern):
             await r.delete(key)
     await r.aclose()

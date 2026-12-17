@@ -1,6 +1,9 @@
 """Đăng ký, đăng nhập, refresh xoay vòng, đăng xuất, xác minh email, quên mật khẩu, Google OIDC, 2FA."""
 from __future__ import annotations
 
+import logging
+import secrets
+import time
 from typing import Literal
 from urllib.parse import quote
 
@@ -13,9 +16,11 @@ from apps.api.auth import email_tokens, oauth, passwords, totp
 from apps.api.auth.sessions import create_session, hash_token, revoke_sessions, revoke_user_sessions, rotate
 from apps.api.billing import entitlements
 from apps.api.deps import AuthContext, client_ip, get_auth
+from apps.api.ephemeral import claim_guest, migrate_to_db
 from apps.api.errors import ApiError, not_found
 from apps.api.i18n import DEFAULT_LOCALE, normalize_locale, request_locale, tr
 
+log = logging.getLogger(__name__)
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 COOKIE = "lq_refresh"
@@ -30,12 +35,16 @@ class RegisterIn(BaseModel):
     password: str = Field(max_length=256)
     name: str = Field(default="", max_length=120)
     locale: Literal["vi", "en"] | None = None   # mặc định: theo Accept-Language
+    challenge: str | None = Field(default=None, max_length=300)   # từ GET /auth/challenge
+    website: str = Field(default="", max_length=200)              # trường bẫy: người thật để trống
+    guest_token: str | None = Field(default=None, max_length=300)  # giữ hội thoại dùng thử
 
 
 class LoginIn(BaseModel):
     email: EmailStr
     password: str = Field(max_length=256)
     totp_code: str | None = Field(default=None, max_length=12)
+    guest_token: str | None = Field(default=None, max_length=300)
 
 
 class TokenIn(BaseModel):
@@ -151,11 +160,71 @@ async def _login_failed(redis, email: str, ip: str | None) -> None:
     await pipe.execute()
 
 
+# ---------------------------------------------------------------------- chống bot khi đăng ký
+CHALLENGE_FAILED = "Không xác minh được yêu cầu đăng ký. Vui lòng tải lại trang rồi thử lại."
+
+
+@router.get("/challenge")
+async def challenge(request: Request):
+    """Thử thách ký HMAC (không lưu DB): gửi kèm khi đăng ký; dùng một lần, có tuổi tối thiểu/tối đa."""
+    st = request.app.state
+    token = st.signer.sign("register", f"c1:{secrets.token_urlsafe(12)}:{int(time.time() * 1000)}")
+    return JSONResponse({"challenge": token, "min_seconds": st.settings.REGISTER_CHALLENGE_MIN_SECONDS},
+                        headers={"Cache-Control": "no-store"})
+
+
+async def _check_challenge(request: Request, body: RegisterIn) -> None:
+    st, s = request.app.state, request.app.state.settings
+    if body.website.strip():
+        log.info("đăng ký bị chặn: trường bẫy có dữ liệu")
+        raise ApiError(400, "challenge_failed", CHALLENGE_FAILED)
+    if not s.REGISTER_CHALLENGE_REQUIRED:
+        return
+    payload = st.signer.verify("register", body.challenge or "")
+    try:
+        prefix, nonce, issued_ms = (payload or "").split(":")
+        age = time.time() - int(issued_ms) / 1000
+    except ValueError:
+        raise ApiError(400, "challenge_failed", CHALLENGE_FAILED) from None
+    if prefix != "c1" or age < s.REGISTER_CHALLENGE_MIN_SECONDS or age > s.REGISTER_CHALLENGE_MAX_SECONDS:
+        raise ApiError(400, "challenge_failed", CHALLENGE_FAILED)
+    try:
+        fresh = await st.redis.set(f"regchal:{nonce}", "1", nx=True, ex=s.REGISTER_CHALLENGE_MAX_SECONDS + 60)
+    except Exception:  # noqa: BLE001 - Redis lỗi: chữ ký + tuổi vẫn còn hiệu lực
+        fresh = True
+    if not fresh:
+        raise ApiError(400, "challenge_failed", CHALLENGE_FAILED)
+
+
+async def _check_domain_limit(request: Request, email: str) -> None:
+    st, s = request.app.state, request.app.state.settings
+    domain = email.rpartition("@")[2]
+    if domain in {d.lower() for d in s.REGISTER_DOMAIN_EXEMPT}:
+        return
+    await st.ratelimiter.enforce(request, [(f"regdomain:{domain}", s.ip_limit(s.RL_REGISTER_DOMAIN_PER_HOUR), 3600)],
+                                 message="Có quá nhiều tài khoản đăng ký từ tên miền email này. "
+                                         "Vui lòng thử lại sau {retry} giây.")
+
+
+async def _claim_after_auth(request: Request, guest_token: str | None, user_row) -> None:
+    """Đăng ký/đăng nhập kèm token khách: giữ lại hội thoại dùng thử (lỗi không làm hỏng đăng nhập)."""
+    if not guest_token:
+        return
+    try:
+        await claim_guest(request.app.state, guest_token, user_row["id"], user_row["default_org_id"])
+    except ApiError as exc:
+        log.info("không nhận được hội thoại dùng thử: %s", exc.error)
+    except Exception:
+        log.exception("lỗi khi nhận hội thoại dùng thử")
+
+
 # ---------------------------------------------------------------------- routes
 @router.post("/register", status_code=201)
 async def register(body: RegisterIn, request: Request):
     st = request.app.state
     email = body.email.lower()
+    await _check_challenge(request, body)
+    await _check_domain_limit(request, email)
     passwords.check_strength(body.password, email)
     pw_hash = passwords.hash_password(body.password)
     async with st.db.tx() as conn:
@@ -166,7 +235,9 @@ async def register(body: RegisterIn, request: Request):
         sid, refresh = await start_session(request, conn, user, user["default_org_id"])
         await audit(conn, "register", user_id=user["id"], org_id=user["default_org_id"], ip=client_ip(request))
         await send_verification(request, conn, user)
-        return await auth_response(request, conn, user, user["default_org_id"], sid, refresh, status=201)
+        resp = await auth_response(request, conn, user, user["default_org_id"], sid, refresh, status=201)
+    await _claim_after_auth(request, body.guest_token, user)
+    return resp
 
 
 @router.post("/login")
@@ -192,8 +263,11 @@ async def login(body: LoginIn, request: Request):
         await st.redis.delete(f"loginfail:acct:{email}")
         org_id = user["default_org_id"]
         sid, refresh = await start_session(request, conn, user, org_id)
-        await audit(conn, "login", user_id=user["id"], org_id=org_id, ip=ip, method="password")
-        return await auth_response(request, conn, user, org_id, sid, refresh)
+        resp = await auth_response(request, conn, user, org_id, sid, refresh)
+    # Nhật ký đăng nhập: giá trị thấp, ghi trễ theo lô
+    await st.writebehind.audit("login", user_id=user["id"], org_id=org_id, ip=ip, method="password")
+    await _claim_after_auth(request, body.guest_token, user)
+    return resp
 
 
 @router.post("/refresh")
@@ -240,11 +314,19 @@ async def logout(request: Request):
 
 @router.post("/verify-email", status_code=204)
 async def verify_email(body: TokenIn, request: Request):
-    async with request.app.state.db.tx() as conn:
+    st = request.app.state
+    async with st.db.tx() as conn:
         uid = await email_tokens.consume(conn, body.token, "verify_email")
         if uid is None:
             raise ApiError(400, "invalid_token", "err.verifyLinkInvalid")
-        await conn.execute("UPDATE users SET email_verified_at = COALESCE(email_verified_at, now()) WHERE id = $1", uid)
+        org_id = await conn.fetchval("UPDATE users SET email_verified_at = COALESCE(email_verified_at, now()) "
+                                     "WHERE id = $1 RETURNING default_org_id", uid)
+    # Hội thoại tạm (Redis) của tài khoản chưa xác minh -> Postgres. Lỗi ở đây không làm hỏng xác minh:
+    # request chat kế tiếp sẽ chuyển lại (idempotent).
+    try:
+        await migrate_to_db(st, f"u:{uid}", uid, org_id)
+    except Exception:
+        log.exception("chưa chuyển được hội thoại tạm sau khi xác minh email")
     return Response(status_code=204)
 
 
@@ -336,7 +418,7 @@ async def google_callback(request: Request, code: str = "", state: str = "", err
             return fail
         org_id = user["default_org_id"]
         _, refresh_token = await start_session(request, conn, user, org_id)
-        await audit(conn, "login", user_id=user["id"], org_id=org_id, ip=client_ip(request), method="google")
+    await st.writebehind.audit("login", user_id=user["id"], org_id=org_id, ip=client_ip(request), method="google")
     resp = RedirectResponse(f"{s.WEB_URL}/auth/callback?next={quote(next_path)}", status_code=302)
     set_refresh_cookie(request, resp, refresh_token)
     return resp

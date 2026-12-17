@@ -139,6 +139,7 @@ async def delete_me(body: DeleteMe, request: Request, auth: AuthContext = Depend
             await conn.execute("DELETE FROM orgs WHERE id = $1", o["id"])
         await conn.execute("DELETE FROM users WHERE id = $1", auth.user_id)
     await deny_sids(st.redis, sids, st.settings.ACCESS_TOKEN_TTL_SECONDS)
+    await st.ephemeral.purge(f"u:{auth.user_id}")  # hội thoại tạm (chưa xác minh email)
     for o in owned:
         st.rag.invalidate(o["id"])
     resp = Response(status_code=204)

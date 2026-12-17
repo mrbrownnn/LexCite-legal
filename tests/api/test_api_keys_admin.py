@@ -26,6 +26,7 @@ async def test_api_key_auth_and_revocation(app, client, new_client):
     assert (await ext.get("/api/v1/me", headers=bearer(key))).status_code == 403
     assert (await ext.post("/api/v1/ask", headers=bearer("lq_live_" + "x" * 40), json={"question": QUESTION})
             ).status_code == 401
+    await app.state.writebehind.drain()  # usage_events ghi trễ theo lô
     async with app.state.db.system_tx() as conn:
         n = await conn.fetchval("SELECT count(*) FROM usage_events WHERE api_key_id = $1", keys[0]["id"])
         actions = [r["action"] for r in await conn.fetch("SELECT action FROM audit_log WHERE org_id = $1", org_id)]

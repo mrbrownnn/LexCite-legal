@@ -25,6 +25,7 @@ async def test_chat_sse_end_to_end_and_persistence(app, client):
     assert lst[0]["id"] == cid
     me = (await client.get("/api/v1/me", headers=u["h"])).json()
     assert me["usage"]["questions_today"] == 1
+    await app.state.writebehind.drain()  # usage_events ghi trễ theo lô
     async with app.state.db.system_tx() as conn:
         ue = await conn.fetchrow("SELECT * FROM usage_events WHERE conversation_id = $1", cid)
     assert ue["kind"] == "question" and ue["model"] == "offline" and ue["latency_ms"] is not None
