@@ -7,7 +7,8 @@ Frontend gọi qua rewrite của Next.js (`/api/*` -> API) nên cùng origin; co
 
 - Xác thực: `Authorization: Bearer <access_token>` (JWT EdDSA, sống 15 phút). Refresh token nằm trong cookie
   `lq_refresh` (HttpOnly, Secure ở production, SameSite=Lax, Path=`/api/v1/auth`), sống 30 ngày, xoay vòng mỗi lần dùng.
-- Lỗi luôn có dạng `{"error": "<mã>", "message": "<tiếng Việt cho người dùng>", ...}`.
+- Lỗi luôn có dạng `{"error": "<mã>", "message": "<thông điệp cho người dùng>", ...}`. `error` là mã ổn định để
+  code xử lý; `message` theo ngôn ngữ của yêu cầu (xem "Ngôn ngữ" bên dưới).
   Mã: `invalid_credentials`, `totp_required`, `invalid_totp`, `email_taken`, `weak_password`, `unauthorized`,
   `forbidden`, `plan_required` (403, kèm `feature`), `rate_limited` (429, kèm `retry_after`, header `Retry-After`),
   `quota_exceeded` (429, kèm `limit`, `reset_at`), `not_found`, `validation_error` (422), `email_not_verified`,
@@ -15,10 +16,21 @@ Frontend gọi qua rewrite của Next.js (`/api/*` -> API) nên cùng origin; co
 - Mọi phản hồi của endpoint có giới hạn tốc độ có header `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset`.
 - Thời gian ISO 8601 UTC. Id là UUID.
 
+### Ngôn ngữ (vi | en)
+
+- Ngôn ngữ của một yêu cầu: header `Accept-Language` (q cao nhất trong `vi`/`en`) -> claim `locale` trong access
+  token (ngôn ngữ hồ sơ) -> `vi`. Áp dụng cho `message` của lỗi, email gửi trong yêu cầu đó, file export.
+- Email gửi ngoài yêu cầu (lời mời, theo dõi văn bản) dùng `users.locale` của người nhận; thông báo lead cho đội bán
+  hàng luôn bằng tiếng Việt.
+- Bản dịch giao diện lưu trong DB (`ui_messages`, mỗi `(locale, key)` một dòng), nạp từ `db/seed/ui_messages.json`
+  khi migrate (không ghi đè dòng admin đã sửa). Hai ngôn ngữ của một key phải có cùng `{tham_số}` và `<thẻ>`.
+
 ## Kiểu dữ liệu
 
 ```ts
-type User = { id: string; email: string; name: string; email_verified: boolean; totp_enabled: boolean; is_admin: boolean };
+type Locale = "vi" | "en";
+type User = { id: string; email: string; name: string; email_verified: boolean; totp_enabled: boolean; is_admin: boolean;
+  locale: Locale };
 type Org = { id: string; name: string; role: "owner" | "admin" | "member"; plan: "free" | "pro" | "business"; personal: boolean };
 type Entitlements = { questions_per_day: number | null; rate_per_minute: number; history_days: number | null;
   fallback_model: boolean; private_docs: number; export: boolean; members: number | null; api_keys: boolean; watch_provisions: boolean };
@@ -28,8 +40,10 @@ type Source = {
   n: number;                 // số [n] trong câu trả lời
   dieu_id: string; doc_id: string;
   citation: string;          // "Khoản 1 Điều 35 Bộ luật Lao động số 45/2019/QH14"
+  citation_en?: string;      // "Article 35.1, Labour Code No. 45/2019/QH14 (Khoản 1 Điều 35 ...)" — hiện khi giao diện là en
   doc_title: string;
-  validity: string;          // "Còn hiệu lực" | "Còn hiệu lực (đã sửa đổi bởi ...)" | ...
+  validity: string;          // nhãn theo ngôn ngữ câu trả lời, chỉ để hiển thị chi tiết
+  validity_code?: "valid" | "amended" | "valid_until" | "expired";  // dùng mã này cho badge, không phân tích nhãn
   url: string;               // link bản gốc (có thể rỗng)
   highlights: string[];      // đoạn khoản/điểm cần tô sáng bên trong article_text
   provision_ids: string[];
@@ -44,17 +58,19 @@ type FinalEvent = {
     | "llm_unavailable" | "refused";   // 2 trạng thái cuối: LLM sự cố / từ chối, vẫn có sources, không trừ hạn mức
   verification?: { fail_ratio: number; failed: { text: string; reasons: string[] }[] };
   cost_usd: number; latency_ms: number; cached?: boolean;
+  lang?: Locale;             // ngôn ngữ câu trả lời (trích dẫn luật vẫn giữ nguyên văn tiếng Việt)
+  detected_lang?: Locale;    // ngôn ngữ người dùng đã viết câu hỏi -> gợi ý đổi giao diện nếu khác
 };
 
 type Message = { id: string; role: "user" | "assistant"; content: string; payload: FinalEvent | null;
-  feedback: -1 | 1 | null; created_at: string };
+  feedback: -1 | 1 | null; created_at: string; lang: Locale };
 ```
 
 ## Xác thực
 
 | Method | Path | Body | Trả về |
 |---|---|---|---|
-| POST | /auth/register | `{email, password, name}` | 201 `AuthResponse` + cookie. Gửi email xác minh. Mật khẩu >= 8 ký tự. |
+| POST | /auth/register | `{email, password, name, locale?}` | 201 `AuthResponse` + cookie. Gửi email xác minh (theo `locale`, mặc định ngôn ngữ của yêu cầu). Mật khẩu >= 8 ký tự. |
 | POST | /auth/login | `{email, password, totp_code?}` | `AuthResponse` + cookie; 401 `invalid_credentials` / `totp_required` / `invalid_totp`; 429 khi sai quá nhiều |
 | POST | /auth/refresh | (cookie) | `AuthResponse` + cookie mới; 401 nếu không hợp lệ. Token cũ dùng lại trong 30 giây sau khi xoay (nhiều tab refresh cùng lúc, `REFRESH_REUSE_GRACE_SECONDS`) vẫn được cấp token mới trong cùng phiên; dùng lại sau đó -> thu hồi cả phiên |
 | POST | /auth/logout | – | 204, thu hồi phiên hiện tại, xóa cookie |
@@ -74,7 +90,7 @@ type Message = { id: string; role: "user" | "assistant"; content: string; payloa
 | Method | Path | Trả về |
 |---|---|---|
 | GET | /me | `{user: User, org: Org, entitlements: Entitlements, usage: {questions_today, questions_per_day, rate_per_minute, cost_today_usd}}` |
-| PATCH | /me | body `{name}` -> `User` |
+| PATCH | /me | body `{name?, locale?: "vi" \| "en"}` -> `User`. Đổi `locale` thì access token kế tiếp (refresh) mang claim mới |
 | POST | /me/change-password | `{current_password, new_password}` -> 204 (thu hồi các phiên khác) |
 | GET | /me/export | file JSON chứa toàn bộ dữ liệu của người dùng |
 | DELETE | /me | `{password}` -> 204 (xóa tài khoản và tổ chức cá nhân) |
@@ -91,7 +107,7 @@ type Message = { id: string; role: "user" | "assistant"; content: string; payloa
 | GET | /conversations/{id} | `{id, title, messages: Message[]}` (bỏ tin nhắn đã bị thay thế) |
 | PATCH | /conversations/{id} | `{title}` |
 | DELETE | /conversations/{id} | 204 |
-| POST | /conversations/{id}/messages | `{content, as_of_date?, edit_message_id?, regenerate?}` -> **SSE** (bên dưới) |
+| POST | /conversations/{id}/messages | `{content, as_of_date?, edit_message_id?, regenerate?, lang?}` -> **SSE** (bên dưới). `lang` = ngôn ngữ câu trả lời (mặc định `users.locale`); lưu vào `messages.lang` và `conversations.lang` |
 | POST | /messages/{id}/feedback | `{value: 1 | -1, note?}` -> 204 |
 | GET | /messages/{id}/export?format=pdf\|docx | file (403 `plan_required` nếu gói không có `export`) |
 | POST | /conversations/{id}/share | `{url, token}` |
@@ -106,7 +122,7 @@ type Message = { id: string; role: "user" | "assistant"; content: string; payloa
 `Content-Type: text/event-stream`. Mỗi sự kiện: `event: <type>\ndata: <json>\n\n`. Theo thứ tự:
 
 1. `user_message` `{id}`
-2. `understanding` `{standalone_question, intent, as_of_date, user_facts}`
+2. `understanding` `{standalone_question, intent, as_of_date, user_facts, lang, detected_lang}`
 3. `sources` `{sources: Source[]}` — hiện bảng nguồn ngay, trước khi model viết xong
 4. `token` `{text}` — nhiều lần, nối lại thành câu trả lời
 5. `replace` `{text}` — (hiếm) câu trả lời được sinh lại bằng model lớn hơn, thay toàn bộ phần đã hiện
@@ -152,7 +168,7 @@ Lỗi trước khi stream (429/403/401) trả JSON thường với status tươn
 | DELETE | /api-keys/{id} | 204 |
 
 API công khai cho gói Business: `POST /api/v1/ask` với `Authorization: Bearer lq_live_...`,
-body `{question, as_of_date?}` -> `FinalEvent` (JSON, không stream).
+body `{question, as_of_date?, lang?: "vi" | "en"}` -> `FinalEvent` (JSON, không stream; `lang` mặc định theo `Accept-Language`).
 
 ## Quản trị (is_admin, bắt buộc đã bật 2FA)
 
@@ -166,6 +182,19 @@ body `{question, as_of_date?}` -> `FinalEvent` (JSON, không stream).
 | GET | /admin/eval-candidates | `[{id, question, answer, note, status}]` |
 | GET | /admin/leads | yêu cầu tư vấn Business, mới nhất trước: `[{id, name, email, company, team_size, message, org_id, org_name, org_plan, created_at}]` (`org_*` null nếu người gửi chưa đăng nhập) |
 | POST | /admin/orgs/{org_id}/plan | `{plan_id, expires_at?}` -> `{org_id, plan_id, status, current_period_end, grace_until, provider: "manual"}`. Đặt gói thủ công (Business theo hợp đồng), áp dụng ngay; ghi `audit_log` (`admin_set_plan`, `plan_change`). `expires_at` phải ở tương lai; quá hạn -> về Free. 422 gói không tồn tại, 404 không có tổ chức |
+
+### Bản dịch giao diện
+
+| Method | Path | Trả về |
+|---|---|---|
+| GET | /admin/i18n?q=&filter=all\|missing\|untranslated\|changed | `{locales, counts: {total, missing}, items: [{key, values: {vi, en}, seed: {vi, en}, source: {vi, en}, missing, changed, untranslated, placeholders, updated_at}]}` |
+| PUT | /admin/i18n | `{locale, key, value, reset?}` -> item như trên. 422 `validation_error` nếu rỗng hoặc tập `{tham_số}`/`<thẻ>` khác ngôn ngữ còn lại (kèm `expected`, `got`); 404 key không có trong seed. `reset: true` khôi phục bản gốc. Ghi `audit_log` (`i18n_edit`, giá trị cũ/mới), xóa cache Redis và tăng phiên bản bản dịch |
+
+## Bản dịch (công khai)
+
+| Method | Path | Trả về |
+|---|---|---|
+| GET | /i18n/{locale} | `{locale, version, messages: {key: text}}`. `ETag: "<version>"`, `Cache-Control: public, max-age=60, stale-while-revalidate=600`; `If-None-Match` khớp -> 304. Cache Redis `i18n:bundle:{locale}`, xóa khi admin sửa. 404 nếu không hỗ trợ ngôn ngữ |
 
 ## Vận hành
 
