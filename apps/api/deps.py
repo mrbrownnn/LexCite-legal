@@ -11,6 +11,7 @@ from apps.api.auth.sessions import is_denied
 from apps.api.billing import entitlements
 from apps.api.errors import ApiError, forbidden, plan_required, unauthorized
 from apps.api.logging_setup import bind_org
+from apps.api.net import request_client_ip
 
 
 @dataclass
@@ -39,8 +40,8 @@ def _bearer(request: Request) -> str | None:
 
 
 def client_ip(request: Request) -> str | None:
-    # Sau reverse proxy tin cậy: X-Forwarded-For được proxy ghi đè (uvicorn --proxy-headers xử lý).
-    return request.client.host if request.client else None
+    # Chỉ tin X-Forwarded-For từ TRUSTED_PROXIES (apps/api/net.py).
+    return request_client_ip(request)
 
 
 async def _from_jwt(request: Request, token: str) -> AuthContext:
@@ -57,13 +58,15 @@ async def _from_jwt(request: Request, token: str) -> AuthContext:
 
 async def _from_api_key(request: Request, token: str) -> AuthContext:
     db = request.app.state.db
-    # Tra theo hash trước khi biết tổ chức: transaction hệ thống, chỉ một truy vấn theo khóa duy nhất.
+    # Tra theo hash trước khi biết tổ chức: transaction hệ thống, chỉ một truy vấn đọc theo khóa duy nhất.
     async with db.system_tx() as conn:
         row = await conn.fetchrow(
-            "UPDATE api_keys SET last_used_at = now() WHERE key_hash = $1 AND revoked_at IS NULL "
-            "RETURNING id, org_id, created_by, scopes, rate_limit_per_min", ak.hash_key(token))
+            "SELECT id, org_id, created_by, scopes, rate_limit_per_min FROM api_keys "
+            "WHERE key_hash = $1 AND revoked_at IS NULL", ak.hash_key(token))
     if row is None:
         raise unauthorized("err.apiKeyInvalid")
+    # last_used_at: ghi trễ theo lô (write-behind), không UPDATE mỗi request
+    await request.app.state.writebehind.api_key_used(row["id"])
     return AuthContext(user_id=str(row["created_by"]) if row["created_by"] else None, org_id=str(row["org_id"]),
                        roles=["api_key"], api_key_id=str(row["id"]), scopes=list(row["scopes"]),
                        key_rate_limit=row["rate_limit_per_min"])
