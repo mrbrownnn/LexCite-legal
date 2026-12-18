@@ -29,6 +29,13 @@ test("chat: bảng nguồn mở, nguồn [1] được tô sáng", async ({ page 
   await page.screenshot({ path: path.join(OUT, "chat.png") });
 });
 
+test("trang chủ", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByLabel("Câu hỏi pháp luật của bạn")).toBeVisible();
+  await page.mouse.move(0, 0);
+  await page.screenshot({ path: path.join(OUT, "landing.png") });
+});
+
 test("bảng giá", async ({ page }) => {
   await page.goto("/pricing");
   await expect(page.getByRole("heading", { name: "Pro", exact: true })).toBeVisible();
