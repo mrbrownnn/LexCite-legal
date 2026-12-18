@@ -1,0 +1,148 @@
+name: Corpus update
+
+# Hằng ngày ~02:00 giờ Việt Nam (19:00 UTC): kiểm tra nguồn chính thức (vbpl.vn), tải lại văn bản thay đổi,
+# dựng lại corpus thật, chạy eval gate, lưu corpus làm artifact và mở PR khi manifest đổi.
+# Dữ liệu pháp lý: PR luôn cần người rà soát, workflow KHÔNG BAO GIỜ tự merge.
+on:
+  schedule:
+    - cron: "0 19 * * *"
+  workflow_dispatch:
+    inputs:
+      skip_crawl:
+        description: "Bỏ qua bước tải lại (chỉ dùng HTML trong cache)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write        # đẩy nhánh corpus-update/auto
+  pull-requests: write   # mở / cập nhật PR
+
+concurrency:
+  group: corpus-update
+  cancel-in-progress: false
+
+env:
+  MANIFEST: data/manifest.real.jsonl
+  CORPUS: data/corpus.real.json
+  EMBEDDER: hashing
+  RERANKER: lexical
+  LLM_PROVIDER: offline
+  PR_BRANCH: corpus-update/auto
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          python-version: "3.12"
+      - name: Cài thư viện
+        run: |
+          uv venv -p 3.12 .venv
+          uv pip install -p .venv/bin/python -e '.[dev]'
+
+      # HTML gốc (data/raw) và corpus của lần chạy trước: cache bất biến nên mỗi lần lưu một khóa mới,
+      # khôi phục bản gần nhất theo tiền tố. ETag/Last-Modified trong *.meta.json giúp không tải lại trang không đổi.
+      - name: Khôi phục data/raw và corpus trước
+        uses: actions/cache/restore@v5
+        with:
+          path: |
+            data/raw
+            data/corpus.real.json
+          key: corpus-raw-${{ github.run_id }}
+          restore-keys: corpus-raw-
+
+      - name: Chạy update_job
+        id: update
+        run: |
+          mkdir -p out
+          today=$(TZ=Asia/Ho_Chi_Minh date +%F)
+          echo "today=$today" >> "$GITHUB_OUTPUT"
+          crawl_flag=""
+          if [ "${{ inputs.skip_crawl }}" = "true" ]; then crawl_flag="--no-crawl"; fi
+          .venv/bin/python -m core.ingest.update_job --manifest "$MANIFEST" --corpus "$CORPUS" $crawl_flag \
+            --check-sources --discover --apply-manifest --today "$today" \
+            --summary-json out/summary.json --summary-md out/summary.md --changelog data/CHANGELOG_CORPUS.md
+          cat out/summary.md >> "$GITHUB_STEP_SUMMARY"
+          # Kiểm tra an toàn: corpus phải có gần đủ văn bản của manifest (lỗi mạng / bị chặn -> thiếu file).
+          .venv/bin/python - <<'PY'
+          import json, sys
+          s = json.load(open("out/summary.json"))
+          want = sum(1 for l in open("data/manifest.real.jsonl") if '"fetch_url"' in l)
+          got = (s.get("corpus") or {}).get("docs", 0)
+          print(f"corpus: {got} văn bản / {want} dòng manifest có fetch_url")
+          sys.exit(0 if got >= want * 0.95 else f"corpus thiếu văn bản ({got}/{want}): kiểm tra log tải")
+          PY
+
+      - name: Lưu data/raw và corpus vào cache
+        if: always() && steps.update.outcome == 'success'
+        uses: actions/cache/save@v5
+        with:
+          path: |
+            data/raw
+            data/corpus.real.json
+          key: corpus-raw-${{ github.run_id }}
+
+      - name: Eval gate (corpus thật, offline)
+        id: gate
+        continue-on-error: true
+        run: |
+          .venv/bin/python -m eval.run --gate --thresholds eval/thresholds_real_offline.json \
+            --corpus "$CORPUS" --today "${{ steps.update.outputs.today }}" \
+            --golden eval/datasets/golden_real.draft.jsonl \
+            --unanswerable eval/datasets/golden_real.unanswerable.draft.jsonl \
+            --golden-en eval/datasets/golden_real_en.draft.jsonl \
+            --unanswerable-en eval/datasets/golden_real_en.unanswerable.draft.jsonl \
+            --dialogues eval/datasets/none.jsonl --out out/eval_real_offline.md
+          cat out/eval_real_offline.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Lưu corpus và báo cáo (artifact)
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: corpus-real-${{ steps.update.outputs.today }}
+          path: |
+            data/corpus.real.json
+            out/
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Mở / cập nhật PR khi manifest đổi
+        if: steps.update.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GATE: ${{ steps.gate.outcome }}
+          TODAY: ${{ steps.update.outputs.today }}
+        run: |
+          if git diff --quiet -- "$MANIFEST" data/CHANGELOG_CORPUS.md; then
+            echo "Manifest không đổi: không mở PR." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$PR_BRANCH"
+          git add "$MANIFEST" data/CHANGELOG_CORPUS.md
+          git commit -m "chore(data): corpus status update $TODAY"
+          git push --force origin "$PR_BRANCH"
+          {
+            cat out/summary.md
+            echo
+            echo "Eval gate (offline): **$GATE**. Corpus và báo cáo: artifact \`corpus-real-$TODAY\` của lần chạy ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}."
+            echo
+            echo "Tóm tắt máy đọc được: \`out/summary.json\` trong artifact."
+          } > out/pr_body.md
+          if gh pr view "$PR_BRANCH" --json state -q .state 2>/dev/null | grep -q OPEN; then
+            gh pr edit "$PR_BRANCH" --title "chore(data): corpus status update $TODAY" --body-file out/pr_body.md
+          else
+            gh pr create --base "${{ github.event.repository.default_branch }}" --head "$PR_BRANCH" \
+              --title "chore(data): corpus status update $TODAY" --body-file out/pr_body.md \
+              || echo "::warning::Không mở được PR (cần bật 'Allow GitHub Actions to create and approve pull requests' trong Settings > Actions). Nhánh $PR_BRANCH đã được đẩy."
+          fi
+
+      - name: Gate thất bại
+        if: steps.gate.outcome == 'failure'
+        run: |
+          echo "::error::Eval gate trên corpus thật không đạt (xem out/eval_real_offline.md trong artifact)."
+          exit 1

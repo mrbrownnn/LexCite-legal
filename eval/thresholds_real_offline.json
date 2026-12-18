@@ -1,0 +1,5 @@
+{
+  "_note": "Ngưỡng gate cho corpus thật với backend offline (hashing + lexical), dùng trong .github/workflows/corpus-update.yml. Recall đo ngày 18/12/2026: vi 0.832, en 0.846 (87 văn bản). Không kiểm tra correct_refusal: thang điểm lexical khác ngưỡng production.",
+  "recall@10": 0.78,
+  "stale": 0
+}
