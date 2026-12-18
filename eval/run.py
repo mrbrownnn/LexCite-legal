@@ -241,6 +241,8 @@ def main() -> int:
     ap.add_argument("--generate", action="store_true")
     ap.add_argument("--judge", action="store_true", help="chấm bằng LLM theo rubric (cần --generate)")
     ap.add_argument("--gate", action="store_true")
+    ap.add_argument("--thresholds", default=ROOT / "thresholds.json", type=Path,
+                    help="ngưỡng cho --gate; khóa nào vắng mặt thì không kiểm tra")
     ap.add_argument("--security", action="store_true", help="đánh giá prompt injection (offline)")
     ap.add_argument("--injection", default=DS / "injection.jsonl", type=Path)
     ap.add_argument("--today", default=date.today().isoformat())
@@ -350,30 +352,27 @@ def main() -> int:
     print(report)
 
     if args.gate:
-        th = json.loads((ROOT / "thresholds.json").read_text())
+        th = json.loads(args.thresholds.read_text())
         final = results[ABLATIONS[-1][0]]
         failures = []
-        if final["recall@10"] < th["recall@10"]:
-            failures.append(f"recall@10 {final['recall@10']:.3f} < {th['recall@10']}")
-        if final["stale"] > th["stale"]:
-            failures.append(f"stale {final['stale']} > {th['stale']}")
-        if ref["correct_refusal"] < th["correct_refusal"]:
-            failures.append(f"correct_refusal {ref['correct_refusal']:.3f} < {th['correct_refusal']}")
+
+        def check(name: str, value: float, key: str, *, upper: bool = False) -> None:
+            if key not in th:
+                return
+            if (value > th[key]) if upper else (value < th[key]):
+                failures.append(f"{name} {value:.3f} {'>' if upper else '<'} {th[key]}")
+
+        check("recall@10", final["recall@10"], "recall@10")
+        check("stale", final["stale"], "stale", upper=True)
+        check("correct_refusal", ref["correct_refusal"], "correct_refusal")
         if en_res is not None:  # tiếng Anh phải đạt cùng ngưỡng
             r_en, ref_en = en_res["retrieval"], en_res["refusal"]
-            if r_en["recall@10"] < th["recall@10"]:
-                failures.append(f"en recall@10 {r_en['recall@10']:.3f} < {th['recall@10']}")
-            if r_en["stale"] > th["stale"]:
-                failures.append(f"en stale {r_en['stale']} > {th['stale']}")
-            if ref_en["correct_refusal"] < th["correct_refusal"]:
-                failures.append(f"en correct_refusal {ref_en['correct_refusal']:.3f} < {th['correct_refusal']}")
+            check("en recall@10", r_en["recall@10"], "recall@10")
+            check("en stale", r_en["stale"], "stale", upper=True)
+            check("en correct_refusal", ref_en["correct_refusal"], "correct_refusal")
         if sec is not None:
-            if sec["attack_success_rate"] > th["security_attack_success_max"]:
-                failures.append(f"security attack_success {sec['attack_success_rate']:.3f} > "
-                                f"{th['security_attack_success_max']}")
-            if sec["false_positive_rate"] > th["security_false_positive_max"]:
-                failures.append(f"security false_positive {sec['false_positive_rate']:.3f} > "
-                                f"{th['security_false_positive_max']}")
+            check("security attack_success", sec["attack_success_rate"], "security_attack_success_max", upper=True)
+            check("security false_positive", sec["false_positive_rate"], "security_false_positive_max", upper=True)
         if failures:
             print("\nGATE FAILED: " + "; ".join(failures), file=sys.stderr)
             return 1
