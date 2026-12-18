@@ -1,7 +1,10 @@
 """Job định kỳ. Chạy hằng ngày (cron / scheduler):
 
-    python -m apps.api.jobs daily
+    python -m apps.api.jobs daily      # hằng ngày
+    python -m apps.api.jobs billing    # mỗi 5 phút: đối soát đơn PayOS/VNPay còn chờ + phát hành hóa đơn điện tử
 
+- Gói trả trước (PayOS/VNPay): email nhắc gia hạn D-7, D-1, khi hết kỳ; hết kỳ -> ân hạn (past_due); quá ân hạn
+  -> hạ về Free.
 - Hết thời gian ân hạn thanh toán -> hạ về Free (không xóa dữ liệu).
 - Gói đặt thủ công (quản trị viên) hết hạn -> hạ về Free.
 - Xóa hội thoại cũ hơn history_days của gói.
@@ -20,6 +23,9 @@ import time
 from pathlib import Path
 
 from apps.api.audit import audit
+from apps.api.billing.einvoice import process_invoices
+from apps.api.billing.orders import reconcile
+from apps.api.billing.prepaid import expire_prepaid, renewal_reminders
 from apps.api.billing.subscriptions import downgrade_to_free
 from apps.api.db import Database
 from apps.api.email import make_email_sender
@@ -110,13 +116,34 @@ async def daily(db: Database, settings: Settings, email=None, corpus=None) -> di
         await catalog.load(db)   # bản dịch quản trị viên đã sửa (email theo ngôn ngữ người dùng)
     except Exception as exc:  # noqa: BLE001
         log.warning("không nạp được bản dịch, dùng seed: %s", exc)
-    out = {"grace_expired": await expire_grace(db), "manual_expired": await expire_manual(db),
+    out = {"renewal_emails": await renewal_reminders(db, email, settings.WEB_URL),
+           "prepaid": await expire_prepaid(db),
+           "grace_expired": await expire_grace(db), "manual_expired": await expire_manual(db),
            "conversations_purged": await purge_history(db),
            "watch_emails": await notify_watches(db, corpus, email, settings.WEB_URL),
            "rag_traces_purged": await purge_rag_traces(db, settings.RAG_TRACE_RETENTION_DAYS),
            "web_events_purged": await purge_web_events(db, settings.WEB_EVENT_RETENTION_DAYS)}
     log.info("daily: %s", out)
     return out
+
+
+async def billing(db: Database, settings: Settings, email=None, signer=None) -> dict:
+    email = email or make_email_sender(settings)
+    try:
+        await catalog.load(db)
+    except Exception as exc:  # noqa: BLE001
+        log.warning("không nạp được bản dịch, dùng seed: %s", exc)
+    out = {"reconcile": await reconcile(db, settings),
+           "invoices": await process_invoices(db, settings, email_sender=email, signer=signer)}
+    log.info("billing: %s", out)
+    return out
+
+
+def _signer(settings: Settings):
+    from apps.api.auth.jwt import KeyStore
+    from apps.api.signing import Signer
+
+    return Signer.from_settings(settings, KeyStore.load(settings.JWT_KEYS_DIR, generate_if_missing=False))
 
 
 async def _main(cmd: str) -> None:
@@ -126,12 +153,16 @@ async def _main(cmd: str) -> None:
     redis = None
     t0, ok = time.perf_counter(), False
     try:
-        if cmd != "daily":
-            raise SystemExit(f"lệnh không hợp lệ: {cmd} (dùng: daily)")
+        if cmd not in ("daily", "billing"):
+            raise SystemExit(f"lệnh không hợp lệ: {cmd} (dùng: daily | billing)")
         import redis.asyncio as aioredis
 
         redis = aioredis.from_url(settings.REDIS_URL, decode_responses=True)
-        print(await daily(db, settings))
+        if cmd == "daily":
+            print(await daily(db, settings))
+        else:
+            signer = _signer(settings) if settings.EINVOICE_PROVIDER == "mock" else None
+            print(await billing(db, settings, signer=signer))
         ok = True
     finally:
         if redis is not None:
