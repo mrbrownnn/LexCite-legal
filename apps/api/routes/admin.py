@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 
 from apps.api.audit import audit
 from apps.api.billing import entitlements
-from apps.api.billing.subscriptions import set_subscription
+from apps.api.billing.subscriptions import downgrade_to_free, set_subscription
 from apps.api.deps import AuthContext, client_ip, require_admin
 from apps.api.errors import not_found, validation
 from apps.api.i18n import LOCALES, load_seed, placeholders
@@ -153,6 +153,86 @@ async def set_org_plan(org_id: UUID, body: OrgPlanIn, request: Request):
                                   "FROM subscriptions WHERE org_id = $1", org_id)
     entitlements.service().invalidate(org_id)
     return dict(row) | {"org_id": str(org_id)}
+
+
+# ---------------------------------------------------------------------- thanh toán & hoàn tiền
+@router.get("/payments")
+async def payments(request: Request, status: str = Query("", max_length=20), provider: str = Query("", max_length=20),
+                   q: str = Query("", max_length=200), limit: int = Query(100, ge=1, le=500)):
+    """Đơn thanh toán trong nước (PayOS/VNPay/mock) kèm hóa đơn và tổng hoàn tiền."""
+    async with request.app.state.db.system_tx() as conn:
+        rows = await conn.fetch(
+            "SELECT o.id, o.order_code, o.org_id, o.method, o.provider, o.plan_id, o.months, o.amount_vnd, o.status, "
+            "o.refunded_vnd, o.provider_ref, o.provider_txn, o.failure_reason, o.created_at, o.paid_at, o.period_end, "
+            "org.name AS org_name, u.email AS user_email, i.id AS invoice_id, i.status AS invoice_status, "
+            "i.invoice_number, i.last_error AS invoice_error FROM payment_orders o "
+            "JOIN orgs org ON org.id = o.org_id LEFT JOIN users u ON u.id = o.user_id "
+            "LEFT JOIN invoices i ON i.order_id = o.id "
+            "WHERE ($1 = '' OR o.status = $1) AND ($2 = '' OR o.provider = $2) AND ($3 = '' OR o.order_code::text = $3 "
+            "OR u.email ILIKE '%' || $3 || '%' OR org.name ILIKE '%' || $3 || '%') "
+            "ORDER BY o.created_at DESC LIMIT $4", status, provider, q.strip(), limit)
+        totals = await conn.fetchrow(
+            "SELECT COALESCE(sum(amount_vnd) FILTER (WHERE status IN ('paid', 'refunded')), 0) AS paid_vnd, "
+            "COALESCE(sum(refunded_vnd), 0) AS refunded_vnd FROM payment_orders "
+            "WHERE created_at > now() - interval '30 days'")
+    out = []
+    for r in rows:
+        d = dict(r)
+        for k in ("id", "org_id", "invoice_id"):
+            d[k] = str(d[k]) if d[k] else None
+        out.append(d)
+    return {"items": out, "last_30_days": dict(totals)}
+
+
+class RefundIn(BaseModel):
+    amount_vnd: int = Field(gt=0)
+    reason: str = Field(default="", max_length=500)
+    provider_ref: str = Field(default="", max_length=200)
+    revoke_plan: bool = False
+
+
+@router.post("/payments/{order_id}/refunds", status_code=201)
+async def record_refund(order_id: UUID, body: RefundIn, request: Request):
+    """Ghi nhận hoàn tiền đã thực hiện thủ công trên cổng / ngân hàng (PayOS và VNPay sandbox không tự hoàn qua API
+    ở đây). Hoàn đủ -> đơn 'refunded'; revoke_plan -> hạ tổ chức về Free ngay."""
+    auth: AuthContext = request.state.auth
+    async with request.app.state.db.system_tx() as conn:
+        o = await conn.fetchrow("SELECT id, org_id, order_code, amount_vnd, refunded_vnd, status FROM payment_orders "
+                                "WHERE id = $1 FOR UPDATE", order_id)
+        if o is None:
+            raise not_found("err.orderNotFound")
+        if o["status"] not in ("paid", "refunded"):
+            raise validation("err.refundNotPaid")
+        if o["refunded_vnd"] + body.amount_vnd > o["amount_vnd"]:
+            raise validation("err.refundTooLarge")
+        await conn.execute("INSERT INTO payment_refunds (order_id, org_id, amount_vnd, reason, provider_ref, recorded_by) "
+                           "VALUES ($1, $2, $3, $4, NULLIF($5, ''), $6)", o["id"], o["org_id"], body.amount_vnd,
+                           body.reason, body.provider_ref, auth.user_id)
+        total = o["refunded_vnd"] + body.amount_vnd
+        await conn.execute("UPDATE payment_orders SET refunded_vnd = $2, status = CASE WHEN $2 >= amount_vnd "
+                           "THEN 'refunded' ELSE status END, updated_at = now() WHERE id = $1", o["id"], total)
+        await audit(conn, "payment_refund", org_id=o["org_id"], user_id=auth.user_id, ip=client_ip(request),
+                    order_code=o["order_code"], amount_vnd=body.amount_vnd, total_refunded_vnd=total,
+                    revoke_plan=body.revoke_plan)
+        if body.revoke_plan:
+            await downgrade_to_free(conn, o["org_id"], reason="refund")
+    if body.revoke_plan:
+        entitlements.service().invalidate(o["org_id"])
+    return {"order_id": str(o["id"]), "refunded_vnd": total, "status": "refunded" if total >= o["amount_vnd"] else o["status"]}
+
+
+@router.post("/invoices/{invoice_id}/retry", status_code=204)
+async def retry_invoice(invoice_id: UUID, request: Request):
+    """Đưa hóa đơn lỗi về hàng đợi (sau khi đã sửa cấu hình / kiểm tra với nhà cung cấp, tránh xuất trùng)."""
+    auth: AuthContext = request.state.auth
+    async with request.app.state.db.system_tx() as conn:
+        done = await conn.fetchval("UPDATE invoices SET status = CASE WHEN tracking_code IS NULL THEN 'pending' "
+                                   "ELSE 'processing' END, attempts = 0, next_attempt_at = now(), updated_at = now() "
+                                   "WHERE id = $1 AND status = 'failed' RETURNING org_id", invoice_id)
+        if done is None:
+            raise not_found()
+        await audit(conn, "invoice_retry", org_id=done, user_id=auth.user_id, invoice_id=str(invoice_id))
+    return Response(status_code=204)
 
 
 # ---------------------------------------------------------------------- bản dịch giao diện
