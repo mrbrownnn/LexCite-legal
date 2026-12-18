@@ -82,12 +82,32 @@ class ParseResult:
 
 
 def _next_depth(depth: int, line: str) -> int:
-    """Độ sâu ngoặc kép sau dòng này. Ngoặc cong đếm mở/đóng; ngoặc thẳng lẻ thì đảo trạng thái."""
-    opens, closes = line.count("“"), line.count("”")
-    if opens or closes:
-        return max(0, depth + opens - closes)
-    if line.count('"') % 2:
-        return 0 if depth else 1
+    """Độ sâu ngoặc kép sau dòng này, duyệt từng ký tự: “ mở, ” đóng; ngoặc thẳng " xét theo ngữ cảnh.
+
+    Bản trên vbpl.vn hay ghép lẫn ngoặc cong và ngoặc thẳng trong cùng một cặp (“Buôn bán", "Hàng cấm”,
+    biển “Cấm đi ngược chiều"); nếu chỉ đếm ngoặc cong, cặp lẫn làm độ sâu kẹt ở 1 và mọi Điều sau đó
+    bị nuốt vào khối trích dẫn (NĐ 98/2020, NĐ 168/2024, TT 91/2026). Ngoặc thẳng đứng sau chữ/dấu câu
+    và đứng trước khoảng trắng, dấu câu hoặc cuối dòng là ngoặc đóng; ngoặc đóng khi độ sâu đã là 0
+    (bản gốc quên ngoặc mở, ví dụ NĐ 238/2026 Điều 8) không mở khối trích dẫn mới.
+    """
+    n = len(line)
+    for i, ch in enumerate(line):
+        if ch == "“":
+            depth += 1
+        elif ch == "”":
+            depth = max(0, depth - 1)
+        elif ch == '"':
+            prev = line[i - 1] if i else " "
+            nxt = line[i + 1] if i + 1 < n else " "
+            nxt_ends = nxt.isspace() or nxt in ".,;:)]”"
+            closing = nxt_ends and prev not in "(“[" and not (prev.isspace() and nxt.isspace())
+            opening = (prev.isspace() or prev in "(“[") and not nxt_ends
+            if closing:
+                depth = max(0, depth - 1)
+            elif opening:
+                depth += 1
+            else:
+                depth = depth - 1 if depth else 1
     return depth
 
 
@@ -206,7 +226,12 @@ def parse_text(text: str, doc_id: str) -> ParseResult:
                 continue
             in_signature = False
 
-        # Đang ở trong đoạn trích dẫn: mọi thứ là nội dung.
+        # Đang ở trong đoạn trích dẫn: mọi thứ là nội dung, trừ khi gặp "Điều <số kế tiếp>." không có ngoặc mở
+        # ở đầu dòng: đó là Điều thật của văn bản (khối trích dẫn trước bị quên ngoặc đóng, ví dụ
+        # NĐ 226/2025 Điều 1 -> Điều 2), không phải Điều được trích dẫn (luôn bắt đầu bằng ngoặc).
+        if quote_depth > 0 and appendix is None and dieu is not None and (m := RE_DIEU.match(line)) \
+                and _split_num(m.group(1)) == (_split_num(dieu.number)[0] + 1, ""):
+            quote_depth = 0
         if quote_depth > 0:
             if not add_content(line):
                 preamble.append(line)

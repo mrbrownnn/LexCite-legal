@@ -233,3 +233,52 @@ def test_metadata_fixtures():
     d = extract_metadata(load("luat_bien_the.txt"))
     assert d.doc_id == LAW and d.doc_type == DocType.LUAT and d.issuer == "Quốc hội"
     assert d.title == "Luật Biến thể định dạng" and d.effective_date == date(2100, 2, 1)
+
+
+# ---- ngoặc kép lẫn loại / quên ngoặc trên vbpl.vn (trích đoạn ngắn từ NĐ 98/2020, NĐ 168/2024, NĐ 238/2026,
+# NĐ 226/2025)
+
+
+def _article_numbers(text: str) -> list[str]:
+    return [n.number for n in parse_text(text, ND).articles()]
+
+
+def test_mixed_curly_and_straight_quote_pairs_close():
+    text = (
+        "Điều 3. Giải thích từ ngữ\n"
+        "2. “Buôn bán\" là việc thực hiện một, một số hoặc tất cả các hoạt động chào hàng.\n"
+        "5. \"Hàng cấm” gồm hàng hóa cấm kinh doanh.\n"
+        "Điều 4. Hình thức xử phạt\n"
+        "1. Đi vào đường có biển “Cấm đi ngược chiều\";\n"
+        "Điều 5. Xác định giá trị tang vật\n"
+    )
+    assert _article_numbers(text) == ["3", "4", "5"]
+
+
+def test_closing_quote_without_opening_does_not_swallow_articles():
+    text = (
+        "Điều 8. Sửa đổi, bổ sung một số điểm, khoản của Điều 21\n"
+        "3. Sửa đổi, bổ sung điểm c khoản 5 như sau:\n"
+        "c) Điều khiển xe ô tô không lắp thiết bị giám sát hành trình;\".\n"   # bản gốc quên ngoặc mở
+        "Điều 9. Sửa đổi, bổ sung một số điểm, khoản của Điều 26\n"
+        "1. Sửa đổi điểm a khoản 1 như sau:\n"
+        "\"a) Nội dung mới.\n"
+        "\".\n"                                                                  # ngoặc đóng đứng riêng một dòng
+        "Điều 10. Hiệu lực thi hành\n"
+    )
+    assert _article_numbers(text) == ["8", "9", "10"]
+
+
+def test_unclosed_quote_resyncs_on_next_sequential_article():
+    text = (
+        "Điều 1. Sửa đổi, bổ sung một số điều của Nghị định số 71/2024/NĐ-CP\n"
+        "1. Sửa đổi Điều 10 như sau:\n"
+        "\"Điều 10. Trách nhiệm cung cấp thông tin\n"
+        "Nội dung điều được thay thế (bản gốc quên ngoặc đóng)\n"
+        "Điều 2. Sửa đổi, bổ sung một số điều của Nghị định số 88/2024/NĐ-CP\n"
+        "1. Bổ sung Điều 14a như sau:\n"
+        "“Điều 14a. Bồi thường đối với cây trồng\n"
+        "Điều 3. Hiệu lực thi hành\n"                                            # số kế tiếp, không có ngoặc mở
+    )
+    nums = _article_numbers(text)
+    assert nums == ["1", "2", "3"]          # "Điều 10", "Điều 14a" trong ngoặc không thành Điều của văn bản
