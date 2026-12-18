@@ -311,7 +311,7 @@ Xem nhanh phễu: `SELECT name, count(*) FROM web_events WHERE created_at > now(
 Stripe không nhận merchant Việt Nam, nên khách trong nước trả trước theo kỳ 1/3/12 tháng qua **PayOS** (VietQR, chính)
 hoặc **VNPay** (thẻ ATM/tài khoản/VNPAY-QR); Stripe chỉ còn cho thẻ quốc tế tự gia hạn. Mã nguồn:
 `apps/api/billing/{gateways,payos,vnpay,orders,prepaid,einvoice,mst}.py`, route `apps/api/routes/billing_vn.py`,
-migration `007_vn_billing.sql`. Giá theo kỳ ở bảng `plan_periods` (VND, đã gồm thuế nếu có) — sửa trong DB.
+migration `008_vn_billing.sql`. Giá theo kỳ ở bảng `plan_periods` (VND, đã gồm thuế nếu có) — sửa trong DB.
 
 ### 13.1 Tài liệu chính thức đã dùng
 
