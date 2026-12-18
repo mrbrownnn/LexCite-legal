@@ -4,6 +4,7 @@ Loại sự kiện:
 - `usage`: một dòng usage_events (mỗi câu hỏi). Hạn mức đọc bộ đếm Redis nên không cần dòng này ngay.
 - `audit`: một dòng audit_log giá trị thấp (đăng nhập).
 - `api_key_used`: cập nhật api_keys.last_used_at (gộp theo khóa, lấy thời điểm mới nhất).
+- `web_event`: một dòng web_events (sự kiện ẩn danh của trang công khai, POST /events).
 
 Bảo đảm:
 - Ít nhất một lần: worker đọc bằng consumer group (XREADGROUP), chỉ XACK + XDEL sau khi transaction commit.
@@ -41,6 +42,8 @@ USAGE_SQL = (
     "ON CONFLICT (idem_key) WHERE idem_key IS NOT NULL DO NOTHING")
 AUDIT_SQL = ("INSERT INTO audit_log (org_id, user_id, action, detail, ip, created_at, idem_key) "
              "VALUES ($1, $2, $3, $4, $5::inet, $6, $7) ON CONFLICT (idem_key) WHERE idem_key IS NOT NULL DO NOTHING")
+WEB_EVENT_SQL = ("INSERT INTO web_events (name, path, locale, props, created_at, idem_key) "
+                 "VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (idem_key) WHERE idem_key IS NOT NULL DO NOTHING")
 KEY_USED_SQL = ("UPDATE api_keys SET last_used_at = GREATEST(COALESCE(last_used_at, $2), $2) WHERE id = $1")
 
 
@@ -67,6 +70,7 @@ async def apply_events(conn, events: list[tuple[str, dict]]) -> None:
     """Ghi một lô sự kiện trong transaction đã mở (system_tx: bỏ qua RLS)."""
     usage = [e for k, e in events if k == "usage"]
     audits = [e for k, e in events if k == "audit"]
+    web = [e for k, e in events if k == "web_event"]
     keys: dict[str, datetime] = {}
     for k, e in events:
         if k == "api_key_used":
@@ -81,6 +85,10 @@ async def apply_events(conn, events: list[tuple[str, dict]]) -> None:
         await conn.executemany(AUDIT_SQL, [
             (e.get("org_id"), e.get("user_id"), e["action"], e.get("detail") or {}, e.get("ip"),
              _ts(e.get("created_at")), e["idem"]) for e in audits])
+    if web:
+        await conn.executemany(WEB_EVENT_SQL, [
+            (e["name"], e.get("path") or "", e.get("locale") or "", e.get("props") or {}, _ts(e.get("created_at")),
+             e["idem"]) for e in web])
     if keys:
         await conn.executemany(KEY_USED_SQL, list(keys.items()))
 
@@ -117,6 +125,10 @@ class WriteBehind:
         await self.enqueue("audit", {"action": action, "user_id": str(user_id) if user_id else None,
                                      "org_id": str(org_id) if org_id else None, "ip": ip, "detail": detail,
                                      "created_at": _now()})
+
+    async def web_event(self, name: str, *, path: str = "", locale: str = "", props: dict | None = None) -> None:
+        await self.enqueue("web_event", {"name": name, "path": path, "locale": locale, "props": props or {},
+                                         "created_at": _now()})
 
     async def api_key_used(self, key_id) -> None:
         await self.enqueue("api_key_used", {"key_id": str(key_id), "at": _now()})

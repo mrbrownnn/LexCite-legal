@@ -7,6 +7,7 @@
 - Xóa hội thoại cũ hơn history_days của gói.
 - Điều khoản đang theo dõi đã bị sửa đổi / có phiên bản mới -> gửi email, đánh dấu notified_at.
 - Xóa rag_traces cũ hơn RAG_TRACE_RETENTION_DAYS (30 ngày).
+- Xóa web_events (sự kiện ẩn danh trang công khai) cũ hơn WEB_EVENT_RETENTION_DAYS (180 ngày).
 
 Thời gian chạy ghi vào Redis (`metrics:jobs`) để /metrics của API phơi ra job_last_success_timestamp_seconds.
 """
@@ -49,6 +50,13 @@ async def expire_manual(db: Database) -> int:
         for r in rows:
             await downgrade_to_free(conn, r["org_id"], reason="manual_expired")
     return len(rows)
+
+
+async def purge_web_events(db: Database, days: int) -> int:
+    """Xóa sự kiện ẩn danh của trang công khai cũ hơn `days` ngày."""
+    async with db.system_tx() as conn:
+        res = await conn.execute("DELETE FROM web_events WHERE created_at < now() - make_interval(days => $1)", days)
+    return int(res.split()[-1])
 
 
 async def purge_history(db: Database) -> int:
@@ -105,7 +113,8 @@ async def daily(db: Database, settings: Settings, email=None, corpus=None) -> di
     out = {"grace_expired": await expire_grace(db), "manual_expired": await expire_manual(db),
            "conversations_purged": await purge_history(db),
            "watch_emails": await notify_watches(db, corpus, email, settings.WEB_URL),
-           "rag_traces_purged": await purge_rag_traces(db, settings.RAG_TRACE_RETENTION_DAYS)}
+           "rag_traces_purged": await purge_rag_traces(db, settings.RAG_TRACE_RETENTION_DAYS),
+           "web_events_purged": await purge_web_events(db, settings.WEB_EVENT_RETENTION_DAYS)}
     log.info("daily: %s", out)
     return out
 

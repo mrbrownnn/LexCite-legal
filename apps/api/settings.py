@@ -77,6 +77,7 @@ class Settings(BaseSettings):
     LOG_LEVEL: str = "INFO"
     RAG_TRACE_SAMPLE_RATE: float = Field(default=0.1, ge=0.0, le=1.0)
     RAG_TRACE_RETENTION_DAYS: int = 30
+    WEB_EVENT_RETENTION_DAYS: int = 180   # sự kiện ẩn danh trang công khai (web_events)
     MAX_UPLOAD_MB: int = 10
     MAX_QUESTION_CHARS: int = 2000
 
