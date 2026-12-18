@@ -1,6 +1,7 @@
-# Nguồn dữ liệu thật: lao động và thuế TNCN (MVP)
+# Nguồn dữ liệu thật
 
-Ngày kiểm tra: **16/12/2026**. Trạng thái hiệu lực trong tài liệu này và trong `data/manifest.real.jsonl` tính tại ngày đó.
+Ngày kiểm tra: **16/12/2026** cho 25 văn bản lao động và thuế TNCN (mục 1–8), **18/12/2026** cho 63 văn bản
+thêm ở mục 9. Trạng thái hiệu lực trong tài liệu này và trong `data/manifest.real.jsonl` tính tại các ngày đó.
 Mọi số hiệu, ngày tháng và quan hệ sửa đổi/thay thế dưới đây đều lấy từ toàn văn văn bản (điều khoản hiệu lực
 của chính văn bản hoặc của văn bản sửa đổi/thay thế) và thuộc tính trên vbpl.vn, congbao.chinhphu.vn,
 vanban.chinhphu.vn. Mỗi dòng manifest có trường `verified_from` liệt kê các trang đã đọc.
@@ -27,7 +28,7 @@ vanban.chinhphu.vn. Mỗi dòng manifest có trường `verified_from` liệt k�
 - **Luật BHXH 41/2024/QH15** đã được sửa bởi các luật 73/2025, 84/2025, 113/2025, 142/2025. **Luật 53/2026/QH16** sửa tiếp, hiệu lực 01/3/2027.
 - **NĐ 135/2020/NĐ-CP** (tuổi nghỉ hưu) hết hiệu lực một phần từ 01/7/2025 do NĐ 158/2025/NĐ-CP. Bảng lộ trình tại Điều 4 vẫn còn hiệu lực.
 
-## 2. Danh mục văn bản trong `data/manifest.real.jsonl` (25 văn bản)
+## 2. Danh mục văn bản lao động và thuế TNCN (25 văn bản đầu; danh mục mở rộng ở mục 9)
 
 ### 2.1. Lao động (`lao_dong`)
 
@@ -175,4 +176,73 @@ Không trang chính thức nào mâu thuẫn rõ với manifest, nên manifest *
 - **Cách gọi trạng thái.** vbpl.vn ghi "Hết hiệu lực toàn bộ" (12/2022, 65/2013, 111/2013, 92/2015, 954/2020), tương ứng với `ValidityStatus` "Hết hiệu lực". Đây chỉ là khác tên gọi.
 - **Lỗi trong văn bản gốc trên vbpl.vn.** Luật 41/2024 ghi "Điêu 38." (sai dấu, tiêu đề bị lặp vào câu đầu); parser đã nhận dạng này. Luật 113/2025 ghi "Bộ luật Lao động số 49/2019/QH14" và "Luật Bảo hiểm xã hội số 41/2024/QH14". Bộ trích cạnh tự sửa về 45/2019/QH14 và 41/2024/QH15 chỉ khi tên luật đi kèm và năm khớp với một văn bản trong `amends` chính thức (`fix_so_hieu_typos`).
 - **`partialEffTo` trên vbpl.vn.** BLLĐ và Luật BHXH có 2027-03-01, Luật 109/2025 có 2026-04-24 và TT 92/2015 có 2026-07-01. Các ngày này khớp với văn bản sửa đổi trong manifest. Hiệu lực tách theo từng phần (mục 5 điểm 8) vẫn chưa được mô hình hóa ở cấp điều khoản. Ví dụ phần tiền lương của Luật 109/2025 áp dụng từ kỳ tính thuế 2026 nhưng chunk có `valid_from` 2026-07-01.
+
+## 9. Mở rộng 18/12/2026: 16 lĩnh vực, 88 văn bản
+
+Manifest có thêm 63 văn bản, chọn theo các lĩnh vực người dùng hỏi nhiều nhất. Ưu tiên văn bản **còn hiệu lực tại 18/12/2026**, rồi đến văn bản đã thông qua nhưng chưa có hiệu lực (để trả lời câu hỏi theo thời điểm `as_of`). Mỗi dòng đều được tra trên trang vbpl.vn của chính văn bản: `docNum`, `issueDate`, `effFrom`, `effTo`, `effStatus`, kèm điều khoản hiệu lực trong toàn văn. Các trang đã đọc ghi ở `verified_from`. Crawl dùng User-Agent chung, giãn cách 3,5 giây và tôn trọng robots.txt.
+
+`legal_field` là bộ lọc cứng khi truy hồi nên chỉ chia thô: `lao_dong`, `bao_hiem`, `thue`, `doanh_nghiep`, `dan_su`, `bat_dong_san`, `nguoi_tieu_dung`, `du_lieu_ca_nhan`, `giao_thong`. Trường `domain` chia mịn hơn, dùng cho thống kê và cho eval theo lĩnh vực. Vì vậy Luật BHXH 41/2024, Luật 53/2026 và NĐ 158/2025 được chuyển từ `lao_dong` sang `bao_hiem`/`bhxh`; các văn bản thuế TNCN có `legal_field` `thue` và `domain` `thue_tncn`.
+
+| `domain` | Văn bản | Chunk | Văn bản trong manifest |
+|---|---|---|---|
+| bhxh | 7 | 1146 | Luật BHXH 41/2024, Luật 53/2026 (sửa), NĐ 158/2025, 159/2025 (BHXH tự nguyện), 274/2025 (chậm/trốn đóng), 162/2026 (điều chỉnh lương hưu 2026), 424/2026 (chưa hiệu lực, từ 01/02/2027) |
+| viec_lam | 3 | 629 | Luật Việc làm 74/2025, NĐ 374/2025 (BHTN), NĐ 338/2025 |
+| doanh_nghiep | 4 | 1869 | Luật DN 59/2020, Luật 76/2025 (sửa), NĐ 168/2025 (đăng ký DN), NĐ 296/2026 |
+| quan_ly_thue | 7 | 2434 | Luật QLT 108/2025, NĐ 252/2026, NĐ 254/2026 (hóa đơn), TT 89/2026, TT 91/2026, NĐ 68/2026 (hộ kinh doanh), NĐ 141/2026 |
+| thue_gtgt | 6 | 448 | Luật GTGT 48/2024, Luật 149/2025 (sửa), NĐ 181/2025, 359/2025, 144/2026, 421/2026 |
+| thue_tndn | 5 | 628 | Luật TNDN 67/2025, Luật 33/2026 (chưa hiệu lực, từ 01/01/2027), NĐ 320/2025, 441/2026, TT 20/2026 |
+| thue_tncn | 13 | 1133 | 13 văn bản từ mục 2.2 và Luật 43/2026 |
+| dan_su | 1 | 1676 | BLDS 91/2015 |
+| hon_nhan_gia_dinh | 3 | 1304 | Luật HN&GĐ 52/2014, NĐ 126/2014, NĐ 109/2026 (xử phạt) |
+| dat_dai | 10 | 3607 | Luật Đất đai 31/2024, Luật 43/2024, NQ 254/2025/QH15, NĐ 88, 101, 102, 123/2024, 226/2025, 230/2025, 281/2026 |
+| nha_o | 5 | 2629 | Luật Nhà ở 27/2023 (hết hiệu lực 01/7/2027), Luật 56/2026 (chưa hiệu lực, thay thế từ 01/7/2027), NĐ 95/2024, 100/2024, 136/2026 |
+| kd_bds | 4 | 1624 | Luật KDBĐS 29/2023 (hết hiệu lực 01/7/2027), Luật 48/2026 (chưa hiệu lực), NĐ 96/2024, NĐ 339/2026 |
+| ntd | 4 | 1291 | Luật BVQLNTD 19/2023 (hết hiệu lực 01/7/2027), Luật 27/2026 (chưa hiệu lực), NĐ 55/2024, NĐ 98/2020 (xử phạt) |
+| dlcn | 3 | 943 | Luật BVDLCN 91/2025, NĐ 356/2025, NĐ 330/2026 |
+| giao_thong | 4 | 1824 | Luật TTATGTĐB 36/2024, Luật Đường bộ 35/2024, NĐ 168/2024 (xử phạt, trừ điểm), NĐ 238/2026 (sửa) |
+| lao_dong | 9 | 2573 | 9 văn bản từ mục 2.1 |
+
+Corpus (`python -m core.ingest.cli --manifest data/manifest.real.jsonl --out data/corpus.real.json`) gồm 87 văn bản (71/2014 không có HTML), 25.933 chunk, 11.387 cạnh và 57 cạnh chờ xác nhận. Số Điều parse được của **mọi** văn bản bằng số tiêu đề "Điều N." đếm trực tiếp trong toàn văn trích từ vbpl. Một số mốc đối chiếu: BLDS 689, HN&GĐ 133, Đất đai 260, Doanh nghiệp 218, Nhà ở 198, TTATGTĐB 89, Đường bộ 86, KDBĐS 83, BVQLNTD 80, Việc làm 55, QLT 108/2025 53, BVDLCN 39, TNDN 20, GTGT 18.
+
+### 9.1. Chưa xác minh hoặc chưa nạp
+
+- **339/2026/NĐ-CP** (`unverified: true`): trích yếu lấy từ slug URL bị cắt trên vbpl. Số hiệu, ngày và hiệu lực đã đọc từ `initialDoc`, nhưng tên đầy đủ chưa đối chiếu được với Công báo.
+- **26/2012/QH13**, **71/2014/QH13**: xem mục 3.
+- **NĐ 125/2020/NĐ-CP** (xử phạt thuế, hóa đơn): **không nạp**. Trang vbpl `--` của văn bản này chứa nhầm nội dung công văn 29/CP-KTTH (khoảng 2.300 ký tự, không có Điều nào). Vì thế NĐ 291/2026 (sửa NĐ 125/2020) cũng chưa nạp. Cần nguồn toàn văn khác trên congbao.chinhphu.vn.
+- **Luật QLT 38/2019/QH14**: vbpl vẫn ghi "Hết hiệu lực một phần", nhưng Điều 52 Luật 108/2025 tuyên bố luật này hết hiệu lực từ 01/7/2026. Không nạp, vì Luật 108/2025 đã thay thế.
+- **TT 01/2025/TT-BLĐTBXH**: vbpl ghi trạng thái "Không còn phù hợp". Không nạp.
+- **NĐ 47/2021/NĐ-CP**: vbpl ghi hết hiệu lực 18/9/2026 nhưng chưa xác định được văn bản thay thế. Không nạp.
+- Các văn bản sửa đổi nhỏ do `update_job --discover` tìm thấy (ví dụ 398/2026, 78/2025/UBTVQH15, 119/2014/TT-BTC, 25/2018/TT-BTC) chưa được nạp.
+
+### 9.2. Khác biệt giữa vbpl.vn và văn bản gốc
+
+Khi thuộc tính trên vbpl khác nội dung văn bản, manifest giữ giá trị theo văn bản gốc và ghi giá trị của vbpl vào `vbpl_status` / `vbpl_effective_date`. Nhờ đó `update_job --check-sources` không báo lại cùng một khác biệt mỗi ngày.
+
+- **TT 20/2026/TT-BTC**: vbpl ghi `effFrom` 10/3/2026, trước cả ngày ban hành 12/3/2026. Toàn văn ghi hiệu lực từ 12/3/2026, nên manifest dùng 2026-03-12.
+- **26/2012/QH13**: vbpl "Hết hiệu lực một phần", manifest "Hết hiệu lực" (mục 3).
+- **NĐ 421/2026/NĐ-CP**: `docNum` trên vbpl có hậu tố "_Gốc". Số hiệu đúng lấy từ toàn văn.
+- **NĐ 149/2025** (trích yếu): vbpl ghi "Thuê" thay vì "Thuế".
+- **NĐ 162/2026/NĐ-CP**: toàn văn trên vbpl có hai "Điều 2". Parser giữ cả hai, id thứ hai có hậu tố (`D2_10`).
+- **Sitemap vbpl** (`/sitemap/1.xml`, `2.xml`) chỉ có khoảng 10.000 URL mới nhất, nên thiếu nhiều luật cũ (BLDS, HN&GĐ, TTATGTĐB, BVDLCN, NĐ 168/2025…). Id trang của các văn bản này được tìm qua công cụ tìm kiếm rồi mở trực tiếp trên vbpl.vn. Trang tìm kiếm của vbpl gọi `/api/`, mà robots.txt cấm, nên không dùng được.
+
+### 9.3. Parser: ngoặc kép trong văn bản sửa đổi
+
+Các văn bản sửa đổi trên vbpl dùng ngoặc kép không nhất quán: mở bằng “ đóng bằng ", thiếu dấu mở, hoặc thiếu dấu đóng. Trước khi sửa, parser coi phần còn lại của văn bản là nội dung trích dẫn và bỏ mất Điều. Ví dụ: NĐ 98/2020 chỉ parse được 3/91 Điều, NĐ 168/2024 được 15/55, TT 91/2026 được 9/25, NĐ 238/2026 được 8/21. Bản sửa (`core/ingest/parse_structure.py`, test trong `tests/test_parser_variants.py`) gồm hai phần:
+- Nhận dạng dấu `"` đóng hay mở theo ký tự đứng trước và sau nó.
+- Khi đang "trong ngoặc" mà gặp đúng tiêu đề Điều kế tiếp (số Điều hiện tại + 1), parser coi ngoặc đã đóng và tiếp tục parse bình thường.
+
+### 9.4. Cập nhật tự động: `.github/workflows/corpus-update.yml`
+
+Workflow chạy hằng ngày lúc 02:00 giờ Việt Nam (cron `0 19 * * *` UTC) và chạy tay được qua `workflow_dispatch`. Các bước:
+1. Khôi phục `data/raw` và corpus cũ từ `actions/cache`.
+2. `python -m core.ingest.update_job --check-sources --discover --apply-manifest`, gồm các việc sau:
+   - tải lại các trang có `fetch_url` (dùng ETag/Last-Modified);
+   - so `effStatus`/`effFrom`/`effTo` trên vbpl với manifest;
+   - tìm trong sitemap các văn bản mới nhắc tới số hiệu đã có;
+   - ghi thay đổi trạng thái vào manifest (`needs_review: true`) và `data/CHANGELOG_CORPUS.md`;
+   - dựng lại corpus;
+   - xuất `out/summary.json` (tóm tắt máy đọc được) và `out/summary.md`.
+3. Chạy eval gate trên corpus thật, offline, với ngưỡng `eval/thresholds_real_offline.json`.
+4. Tải corpus và báo cáo lên làm artifact.
+5. Nếu manifest đổi, đẩy nhánh `corpus-update/auto` và mở hoặc cập nhật PR bằng `gh` với `GITHUB_TOKEN`. **Không bao giờ tự merge.** Repo cần bật "Allow GitHub Actions to create and approve pull requests" thì PR mới được tạo; nếu chưa bật, workflow chỉ cảnh báo và vẫn đẩy nhánh.
 
