@@ -65,8 +65,19 @@ def plan(question: str, lang: str, today: date) -> tuple[list[str], str]:
     return RAGPipeline.queries_for(u, question), " ".join([question, *u.article_refs])
 
 
+def domain_of(item: dict, corpus: Corpus) -> str:
+    """Lĩnh vực của câu hỏi: trường `domain`, nếu không có thì lấy theo văn bản đầu tiên trong `relevant`
+    (Document.extra["domain"] từ manifest, rồi legal_field)."""
+    if item.get("domain"):
+        return item["domain"]
+    for rel in item.get("relevant", []):
+        if (doc := corpus.docs.get(rel.split(":")[0])) is not None:
+            return doc.extra.get("domain") or doc.legal_field or "-"
+    return "-"
+
+
 def eval_retrieval(pipe: RAGPipeline, golden: list[dict], today: date, k: int = 10, lang: str = "vi") -> dict:
-    recalls, rrs, stale, by_type, misses = [], [], 0, {}, []
+    recalls, rrs, stale, by_type, misses, by_domain = [], [], 0, {}, [], {}
     for item in golden:
         as_of = as_of_of(item, today)
         queries, lookup = plan(item["question"], lang, as_of)
@@ -76,9 +87,11 @@ def eval_retrieval(pipe: RAGPipeline, golden: list[dict], today: date, k: int = 
         rrs.append(reciprocal_rank(hits, item["relevant"]))
         stale += stale_count(hits, as_of, item.get("must_not", []))
         by_type.setdefault(item.get("type", "single"), []).append(r)
+        by_domain.setdefault(domain_of(item, pipe.corpus), []).append(r)
         if r < 1:
             misses.append(item["id"] if r == 0 else f"{item['id']} (một phần)")
     return {"recall@10": mean(recalls), "mrr": mean(rrs), "stale": stale, "misses": misses,
+            "by_domain": {d: {"n": len(v), "recall@10": mean(v)} for d, v in sorted(by_domain.items())},
             **{f"recall_{t}": mean(v) for t, v in by_type.items()}}
 
 
@@ -285,6 +298,9 @@ def main() -> int:
         lines.append(f"| {name} | {fmt(r['recall@10'])} | {fmt(r['mrr'])} | {fmt(r.get('recall_multi_hop'))} | {r['stale']} |")
     if results[ABLATIONS[-1][0]]["misses"]:
         lines += ["", f"Câu trượt ở cấu hình đầy đủ: {', '.join(results[ABLATIONS[-1][0]]['misses'])}"]
+    if len(by_dom := results[ABLATIONS[-1][0]]["by_domain"]) > 1:
+        lines += ["", "### Recall@10 theo lĩnh vực (cấu hình đầy đủ)", "", "| Lĩnh vực | Số câu | Recall@10 |", "|---|---|---|"]
+        lines += [f"| {d} | {v['n']} | {fmt(v['recall@10'])} |" for d, v in by_dom.items()]
 
     full = RAGPipeline(corpus, retriever, llm, reranker, base_cfg)
     ref = eval_refusal(full, golden, unans, today, lang=args.lang)
