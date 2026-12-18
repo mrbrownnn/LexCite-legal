@@ -179,11 +179,58 @@ tin nhắn và lượt hỏi chỉ ở Redis (24 giờ). Khách không có góp 
 |---|---|---|
 | GET | /plans | công khai: `[{id, name, price_vnd, price_usd_cents, entitlements: Entitlements}]` |
 | GET | /billing/subscription | `{plan_id, status, current_period_end, grace_until, provider}` |
-| POST | /billing/checkout | `{plan_id}` -> `{url}` (Stripe Checkout; khi `BILLING_PROVIDER=mock` trả url nội bộ của frontend `/billing/mock?plan=pro`) |
+| GET | /billing/options | `{methods: [{id: "payos"\|"vnpay"\|"card", available}], periods: [{plan_id, months, price_vnd}], currency: "VND", vat_rate, sandbox}` |
+| POST | /billing/checkout | `{plan_id, method?: "card"\|"payos"\|"vnpay" (mặc định "card"), months?: 1\|3\|12, buyer?: Buyer, save_buyer?: true}`. `card` -> `{url}` (Stripe Checkout; khi `BILLING_PROVIDER=mock` trả `/billing/mock?plan=pro`). `payos`/`vnpay` -> `{url, order_code, method, provider, amount_vnd, months, expires_at}`: PayOS (và cổng giả lập) trả trang QR của web `/billing/pay/{order_code}`, VNPay trả URL thanh toán đã ký. Bấm lại cùng gói/kỳ/phương thức khi đơn cũ còn hạn trả lại đơn cũ. 422 `err.periodInvalid` / `err.taxCodeInvalid` (kèm `field`) / `err.buyerFieldRequired`; 409 khi đang có gói Stripe tự gia hạn; 503 phương thức chưa cấu hình; 502 cổng lỗi |
 | POST | /billing/mock/complete | `{plan_id}` -> 204; chỉ bật khi `BILLING_PROVIDER=mock` (demo trọn luồng không cần Stripe) |
 | POST | /billing/portal | `{url}` |
 | POST | /billing/webhook/stripe | webhook, xác minh chữ ký, idempotent theo event id |
+| GET | /billing/orders/{order_code} | `PaymentOrder`; đơn còn chờ quá 5 giây thì API tự hỏi cổng (tối đa mỗi 10 giây) — trang QR hỏi định kỳ endpoint này |
+| POST | /billing/orders/{order_code}/cancel | hủy đơn còn chờ (owner/admin) -> `PaymentOrder` |
+| GET | /billing/history?limit=50 | `[PaymentOrder]` của tổ chức, mới nhất trước |
+| GET | /billing/profile | `Buyer \| null` — thông tin xuất hóa đơn mặc định |
+| PATCH | /billing/profile | `Buyer` -> `Buyer` (đã chuẩn hóa) |
+| POST | /billing/webhook/payos | webhook PayOS (không cần token). Chữ ký sai -> 400; đúng -> 200 `{success: true, result: "processed"\|"duplicate"\|"amount_mismatch"\|"ignored"}` |
+| GET | /billing/ipn/vnpay | IPN VNPay (không cần token). Luôn 200 `{RspCode, Message}`: `00` ghi nhận, `02` đã xác nhận trước đó, `01` không có đơn, `04` sai số tiền, `97` sai chữ ký, `99` lỗi khác |
+| GET | /billing/return/vnpay?vnp_*= | trang kết quả gửi lại tham số Return URL: xác minh chữ ký (400 nếu sai) -> `{order_code, status, gateway_success, response_code}`; không cập nhật đơn |
+| POST | /billing/mock/orders/{order_code}/pay | chỉ khi `BILLING_PROVIDER=mock`: giả lập đã thanh toán đơn của cổng giả lập -> `{result}` |
+| GET | /billing/invoices/pdf?token= | chỉ khi `EINVOICE_PROVIDER=mock`: PDF hóa đơn thử nghiệm (link ký HMAC trong `invoice.pdf_url`) |
 | POST | /sales/leads | công khai (gửi kèm token nếu đã đăng nhập để gắn tổ chức): `{name, email, company, team_size, message?}` -> 201 `{id}`. Liên hệ tư vấn gói Business (không mua trực tuyến). Gửi email báo tới `SALES_EMAIL`. 429 `rate_limited` khi vượt `SALES_LEADS_PER_HOUR` (mặc định 5) yêu cầu/giờ/IP |
+
+### Thanh toán Việt Nam (PayOS VietQR, VNPay) — kỳ trả trước
+
+Kiểu dữ liệu:
+
+```ts
+type Buyer = { type: "company" | "personal"; name: string; company_name: string; tax_code: string; address: string;
+               email: string };   // company: bắt buộc company_name, tax_code (MST hợp lệ), address, email
+type PaymentOrder = {
+  order_code: number; status: "pending" | "paid" | "failed" | "canceled" | "expired" | "refunded";
+  method: "payos" | "vnpay"; provider: "payos" | "vnpay" | "mock"; plan_id: string; months: 1 | 3 | 12;
+  amount_vnd: number; refunded_vnd: number; created_at: string; expires_at: string; paid_at: string | null;
+  period_end: string | null; qr_code: string | null; checkout_url: string | null;   // chỉ khi pending
+  invoice: { status: "pending" | "processing" | "issued" | "failed"; invoice_number: string | null;
+             lookup_code: string | null; pdf_url: string | null; issued_at: string | null; vat_rate: string;
+             vat_vnd: number; subtotal_vnd: number } | null;
+};
+```
+
+Luồng:
+
+1. `POST /billing/checkout {method, months, buyer}` tạo `payment_orders` (giá lấy từ bảng `plan_periods`, VND nguyên,
+   `order_code` từ sequence — duy nhất, dùng làm `orderCode` PayOS / `vnp_TxnRef` VNPay).
+2. PayOS: tạo link qua `POST /v2/payment-requests` (ký HMAC-SHA256 theo
+   [tài liệu PayOS](https://payos.vn/docs/api/)); web vẽ chuỗi VietQR, hỏi `GET /billing/orders/{code}` mỗi 3 giây.
+   VNPay: chuyển hướng sang URL `vpcpay.html` ký `vnp_SecureHash` HMAC-SHA512
+   ([tài liệu VNPay PAY](https://sandbox.vnpayment.vn/apis/docs/thanh-toan-pay/pay.html)); quay về
+   `/billing/result?provider=vnpay&vnp_...`.
+3. Xác nhận thanh toán chỉ đến từ máy chủ cổng: webhook PayOS / IPN VNPay, hoặc job đối soát
+   (`python -m apps.api.jobs billing`: PayOS `GET /v2/payment-requests/{orderCode}`, VNPay `querydr`).
+   Kiểm tra: chữ ký (so sánh thời gian hằng) -> mã đơn tồn tại và đúng cổng -> `paymentLinkId` / `vnp_TmnCode` khớp ->
+   **số tiền khớp tuyệt đối** -> chuyển trạng thái đúng một lần (khóa dòng; `payment_events` chống phát lại).
+4. Đã thanh toán: kỳ mới = `months` tháng, nối tiếp ngày hết hạn nếu gói còn hạn; `subscriptions.provider` = `payos` |
+   `vnpay`, `grace_until` = hết kỳ + `BILLING_PREPAID_GRACE_DAYS`. Tạo `invoices` (một hóa đơn mỗi đơn) và phát hành nền.
+5. Hết kỳ: job hằng ngày gửi email D-7, D-1, khi hết hạn; trạng thái `past_due` trong ân hạn; quá ân hạn -> Free
+   (gói hiệu lực tính ngay theo `grace_until`, không chờ job).
 
 ## Tổ chức (Business)
 
@@ -212,6 +259,9 @@ body `{question, as_of_date?, lang?: "vi" | "en"}` -> `FinalEvent` (JSON, không
 | POST | /admin/feedback/{message_id}/to-eval | 204, đưa vào `eval_candidates` |
 | GET | /admin/eval-candidates | `[{id, question, answer, note, status}]` |
 | GET | /admin/leads | yêu cầu tư vấn Business, mới nhất trước: `[{id, name, email, company, team_size, message, org_id, org_name, org_plan, created_at}]` (`org_*` null nếu người gửi chưa đăng nhập) |
+| GET | /admin/payments?status=&provider=&q=&limit= | `{items: [{id, order_code, org_id, org_name, user_email, method, provider, plan_id, months, amount_vnd, refunded_vnd, status, provider_ref, provider_txn, failure_reason, created_at, paid_at, period_end, invoice_id, invoice_status, invoice_number, invoice_error}], last_30_days: {paid_vnd, refunded_vnd}}` |
+| POST | /admin/payments/{order_id}/refunds | `{amount_vnd, reason?, provider_ref?, revoke_plan?}` -> 201 `{order_id, refunded_vnd, status}`. Ghi nhận hoàn tiền đã làm thủ công trên cổng/ngân hàng; hoàn đủ -> `refunded`; `revoke_plan` hạ về Free. 422 đơn chưa thanh toán / vượt số đã thu. Ghi `audit_log` `payment_refund` |
+| POST | /admin/invoices/{invoice_id}/retry | 204: đưa hóa đơn `failed` về hàng đợi phát hành |
 | POST | /admin/orgs/{org_id}/plan | `{plan_id, expires_at?}` -> `{org_id, plan_id, status, current_period_end, grace_until, provider: "manual"}`. Đặt gói thủ công (Business theo hợp đồng), áp dụng ngay; ghi `audit_log` (`admin_set_plan`, `plan_change`). `expires_at` phải ở tương lai; quá hạn -> về Free. 422 gói không tồn tại, 404 không có tổ chức |
 
 ### Chất lượng AI

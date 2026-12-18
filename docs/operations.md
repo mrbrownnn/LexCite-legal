@@ -10,7 +10,7 @@ Tài liệu cho người triển khai và trực hệ thống. Lệnh tắt nằ
 | Cách khởi động | `make dev` (Postgres + Redis bằng compose, API `uvicorn --reload`, web `next dev`) hoặc `make up` | tự động khi push `main` | `workflow_dispatch` + người duyệt |
 | Embedding / rerank | `EMBEDDER=hashing`, `RERANKER=lexical` (giả lập, không cần GPU) | `make models-up` (TEI bge-m3 + bge-reranker-v2-m3) | TEI (CPU, hoặc GPU với image `ghcr.io/huggingface/text-embeddings-inference:<gpu-tag>`) |
 | LLM | `LLM_PROVIDER=offline` | `anthropic`, khóa riêng của staging, trần chi phí thấp | `anthropic`, khóa production |
-| Thanh toán / email | `mock` / `console` | Stripe test mode / Resend (tên miền phụ) | Stripe live / Resend |
+| Thanh toán / hóa đơn / email | `mock` / `mock` / `console` | PayOS + VNPay sandbox, Stripe test, SePay eInvoice sandbox / Resend (tên miền phụ) | PayOS + VNPay + Stripe live, SePay eInvoice / Resend (mục 13) |
 | `COOKIE_SECURE` | `false` | `true` | `true` |
 | Dữ liệu | corpus demo (`tests/fixtures`) | bản sao kho văn bản production, **không** có dữ liệu người dùng thật | thật |
 
@@ -305,3 +305,86 @@ Xóa tay: `redis-cli --scan --pattern 'cache:*' | xargs redis-cli del`.
 tiếng Anh qua `src/proxy.ts`), Open Graph (`/og?lang=vi|en`), `sitemap.xml`, `robots.txt`. Đo lường chỉ gồm
 `POST /api/v1/events` tự vận hành (không bên thứ ba, không cookie; trình duyệt bật Do Not Track/GPC thì không gửi).
 Xem nhanh phễu: `SELECT name, count(*) FROM web_events WHERE created_at > now() - interval '7 days' GROUP BY 1`.
+
+## 13. Thanh toán Việt Nam & hóa đơn điện tử
+
+Stripe không nhận merchant Việt Nam, nên khách trong nước trả trước theo kỳ 1/3/12 tháng qua **PayOS** (VietQR, chính)
+hoặc **VNPay** (thẻ ATM/tài khoản/VNPAY-QR); Stripe chỉ còn cho thẻ quốc tế tự gia hạn. Mã nguồn:
+`apps/api/billing/{gateways,payos,vnpay,orders,prepaid,einvoice,mst}.py`, route `apps/api/routes/billing_vn.py`,
+migration `007_vn_billing.sql`. Giá theo kỳ ở bảng `plan_periods` (VND, đã gồm thuế nếu có) — sửa trong DB.
+
+### 13.1 Tài liệu chính thức đã dùng
+
+| | Tài liệu |
+|---|---|
+| PayOS API (tạo/lấy/hủy link, webhook, confirm-webhook) | https://payos.vn/docs/api/ |
+| PayOS kiểm tra chữ ký | https://payos.vn/docs/tich-hop-webhook/kiem-tra-du-lieu-voi-signature/ |
+| VNPay PAY (URL thanh toán, IPN, Return URL, mã lỗi) | https://sandbox.vnpayment.vn/apis/docs/thanh-toan-pay/pay.html |
+| VNPay querydr / refund | https://sandbox.vnpayment.vn/apis/docs/truy-van-hoan-tien/querydr&refund.html |
+| SePay eInvoice API v1 | https://developer.sepay.vn/vi/einvoice-api/v1/tong-quan |
+
+Test `tests/test_billing_vn_unit.py` kiểm tra chữ ký webhook mẫu của PayOS (khớp từng byte) và chuỗi dữ liệu ký của
+URL/IPN mẫu VNPay.
+
+### 13.2 Lấy thông tin sandbox
+
+- **PayOS**: đăng ký tại https://my.payos.vn, tạo *Kênh thanh toán* liên kết tài khoản ngân hàng (có thể dùng tài khoản
+  cá nhân để thử) -> lấy `Client ID`, `Api Key`, `Checksum Key` -> `PAYOS_CLIENT_ID`, `PAYOS_API_KEY`,
+  `PAYOS_CHECKSUM_KEY`. PayOS không có sandbox riêng: thử bằng giao dịch nhỏ (2.000 đ) rồi hoàn tay.
+  Khai báo webhook: trong my.payos.vn hoặc gọi `POST https://api-merchant.payos.vn/confirm-webhook`
+  `{"webhookUrl": "https://<api>/api/v1/billing/webhook/payos"}` — PayOS gửi payload mẫu (orderCode 123), API trả 200
+  `ignored`.
+- **VNPay**: đăng ký sandbox tại https://pay.vnpaytest.vn/dev-registration -> email chứa `vnp_TmnCode`, `vnp_HashSecret`
+  -> `VNPAY_TMN_CODE`, `VNPAY_HASH_SECRET`; `VNPAY_URL`, `VNPAY_API_URL` mặc định là URL sandbox. Gửi VNPay IPN URL
+  `https://<api>/api/v1/billing/ipn/vnpay` (bắt buộc HTTPS). Thẻ test: trang "Demo / Danh sách ngân hàng" của sandbox
+  (ngân hàng NCB).
+- **SePay eInvoice**: tài khoản my.sepay.vn, bật eInvoice, lấy `client_id`/`client_secret`
+  (`SEPAY_EINVOICE_CLIENT_ID`/`SECRET`); `GET /v1/provider-accounts` để lấy `SEPAY_EINVOICE_PROVIDER_ACCOUNT_ID`.
+  `SEPAY_EINVOICE_URL` mặc định là sandbox `https://einvoice-api-sandbox.sepay.vn`. Mẫu số/ký hiệu để trống để lấy từ
+  API theo năm hiện tại (ký hiệu chứa `C{YY}`, đổi mỗi năm).
+- Dev/CI không cần gì: `BILLING_PROVIDER=mock` + khóa trống -> cổng giả lập (trang QR có nút "Giả lập đã thanh toán"),
+  `EINVOICE_PROVIDER=mock` -> hóa đơn thử nghiệm (PDF ghi rõ "không có giá trị pháp lý").
+
+### 13.3 Cron
+
+```
+*/5 * * * * cd /srv/legalrag && docker compose exec -T api python -m apps.api.jobs billing   # đối soát + hóa đơn
+10 1 * * *  cd /srv/legalrag && docker compose exec -T api python -m apps.api.jobs daily     # nhắc gia hạn, hết hạn
+```
+
+- `billing`: đơn còn chờ > 1 phút (chưa hỏi trong 2 phút) -> hỏi cổng; `PAID` khớp số tiền -> kích hoạt; hết hạn/hủy ->
+  đóng đơn; chờ quá `PAYMENT_EXPIRE_AFTER_MINUTES` sau hạn -> `expired`. Rồi phát hành hóa đơn đến hạn (lease 5 phút,
+  backoff mũ, tối đa `EINVOICE_MAX_ATTEMPTS`).
+- `daily`: email D-7 / D-1 / khi hết hạn (mỗi mốc một lần — bảng `subscription_reminders`), `active` hết kỳ -> `past_due`,
+  quá `grace_until` -> Free (không xóa dữ liệu).
+- Job `jobs_billing` ghi `job_last_success_timestamp_seconds` như `jobs_daily`; thêm cảnh báo khi > 30 phút.
+
+### 13.4 Bảo mật & sự cố
+
+- Chỉ máy chủ cổng mới kích hoạt gói (webhook/IPN/querydr); Return URL chỉ để hiển thị. Webhook/IPN có bucket giới hạn
+  riêng `RL_WEBHOOK_PER_MIN`.
+- Sai số tiền: không kích hoạt, ghi `failure_reason = amount_mismatch:<số>` + `audit_log` `payment_amount_mismatch`
+  -> xử lý tay (hoàn phần thừa/thiếu, hoặc ghi nhận rồi đặt gói thủ công ở /admin).
+- Khách chuyển khoản sau khi đơn hết hạn: tiền về vẫn được ghi nhận (đơn `expired` -> `paid`).
+- Hoàn tiền: thực hiện trên my.payos.vn / cổng VNPay (hoặc chuyển khoản), rồi ghi nhận ở **/admin/payments** (đơn
+  `refunded` khi hoàn đủ, tùy chọn hạ về Free). API refund của VNPay chưa gọi tự động.
+- Hóa đơn `failed`: đọc `last_error`; lỗi tài khoản (`QUOTA_HAS_BEEN_USERD_UP`, `BILLING_IS_UNPAID`,
+  `REGISTRATION_NOT_TAX_APPROVED`) sửa trên my.sepay.vn rồi bấm "Phát hành lại". Thông báo "chưa xác nhận được kết
+  quả phát hành" -> **không** phát hành lại, liên hệ SePay (tránh xuất trùng). Gửi lại cùng `reference_code`
+  (`HL<order_code>`) không tạo hóa đơn thứ hai (409 -> tra cứu).
+
+### 13.5 Checklist go-live (cần tài khoản merchant thật)
+
+- [ ] Doanh nghiệp đã đăng ký kinh doanh; tài khoản ngân hàng doanh nghiệp liên kết PayOS (chuyển kênh sang tài khoản
+      doanh nghiệp); hợp đồng VNPay ký xong, nhận `vnp_TmnCode`/`vnp_HashSecret` production, đổi `VNPAY_URL` và
+      `VNPAY_API_URL` sang URL production VNPay cung cấp khi bàn giao.
+- [ ] Webhook PayOS và IPN VNPay trỏ tới domain production (HTTPS); kiểm thử đủ kịch bản VNPay yêu cầu trước khi
+      nghiệm thu (thành công, hủy, sai số tiền, sai chữ ký, gọi lại).
+- [ ] Đăng ký sử dụng hóa đơn điện tử với CQT (mẫu 01/ĐKTĐ-HĐĐT) qua nhà cung cấp; SePay eInvoice production:
+      `SEPAY_EINVOICE_URL=https://einvoice-api.sepay.vn`, khóa production, `provider_account_id` đã được CQT duyệt.
+- [ ] **Kế toán/tư vấn thuế xác nhận `EINVOICE_VAT_RATE`**: mặc định `KCT` theo Điều 5 Luật Thuế GTGT 48/2024/QH15
+      ("sản phẩm phần mềm, dịch vụ phần mềm" không chịu thuế) — cần xác nhận dịch vụ có thuộc nhóm này; nếu không,
+      đặt `10` (Điều 9). Giá `plan_periods` là giá cuối gồm thuế.
+- [ ] Nội dung hóa đơn (`einvoice.itemName`), điều khoản hoàn tiền trong /terms, thông tin người bán trên hóa đơn.
+- [ ] Cron `billing` và `daily` chạy, cảnh báo job; `EMAIL_PROVIDER=resend` (email hóa đơn và nhắc gia hạn).
+- [ ] Đặt `BILLING_PROVIDER=stripe` (hoặc tắt thẻ) để tắt mọi đường giả lập trên production.
