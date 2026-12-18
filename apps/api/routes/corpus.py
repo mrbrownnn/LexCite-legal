@@ -14,7 +14,10 @@ async def corpus_meta(request: Request):
         corpus = st.rag.pipeline.corpus if st.rag.pipeline else None
         docs = list(corpus.docs.values()) if corpus else []
         fields = sorted({d.legal_field for d in docs if d.legal_field})
-        return {"documents": len(docs), "provisions": len(corpus.chunks) if corpus else 0, "fields": fields,
+        chunks = corpus.chunks.values() if corpus else []
+        return {"documents": len(docs), "provisions": len(corpus.chunks) if corpus else 0,
+                "articles": len({c.dieu_id for c in chunks}), "updated_at": st.rag.corpus_updated_at,
+                "fields": fields,
                 "documents_list": [{"doc_id": d.doc_id, "title": d.title, "status": str(getattr(d.status, "value",
                                                                                                   d.status)),
                                     "effective_date": d.effective_date} for d in docs]}

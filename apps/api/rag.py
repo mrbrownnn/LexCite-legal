@@ -10,6 +10,7 @@ import asyncio
 import logging
 import re
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 
 from apps.api.settings import Settings
@@ -108,6 +109,7 @@ class RagService:
     def __init__(self, settings: Settings):
         self.settings = settings
         self.corpus_loaded = False
+        self.corpus_updated_at: str | None = None  # ISO 8601 UTC: lần cuối kho văn bản công khai được dựng/cập nhật
         self.pipeline: RAGPipeline | None = None
         self.embedder = None
         self._private: dict[str, _Cached] = {}
@@ -140,10 +142,13 @@ class RagService:
 
             corpus = await load_corpus_from_postgres(await self._pg_pool())
             self.corpus_loaded = bool(corpus.docs)
+            self.corpus_updated_at = datetime.now(UTC).isoformat(timespec="seconds")
         else:
             path = Path(s.CORPUS_PATH)
             corpus = await asyncio.to_thread(Corpus.load, path) if path.exists() else Corpus()
             self.corpus_loaded = path.exists()
+            self.corpus_updated_at = (datetime.fromtimestamp(path.stat().st_mtime, UTC).isoformat(timespec="seconds")
+                                      if path.exists() else None)
             if not path.exists():
                 log.warning("không thấy %s: chạy với kho văn bản rỗng (python -m core.ingest.cli)", path)
         if s.RETRIEVER == "postgres":

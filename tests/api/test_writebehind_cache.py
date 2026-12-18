@@ -143,3 +143,4 @@ async def test_plans_cache_invalidated_on_entitlement_change(app, client):
 async def test_corpus_meta_cached(client):
     d = (await client.get("/api/v1/corpus/meta")).json()
     assert d["documents"] > 0 and d["provisions"] > 0
+    assert 0 < d["articles"] <= d["provisions"] and d["updated_at"]
