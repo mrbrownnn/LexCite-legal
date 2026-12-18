@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { Activity, Languages, Search, ShieldAlert } from "lucide-react";
+import { Activity, Languages, Search, ShieldAlert, Wallet } from "lucide-react";
 import { api, ApiError, errorMessage } from "@/lib/api";
 import type { AdminCost, AdminFeedback, AdminLead, AdminStats, AdminUser, EvalCandidate } from "@/lib/types";
 import { useAuth } from "@/components/auth/AuthProvider";
@@ -98,6 +98,9 @@ export function AdminDashboard() {
         <div className="flex gap-2">
           <Link href="/admin/ai" className="btn-secondary px-3 py-1.5 text-sm">
             <Activity className="h-4 w-4" aria-hidden /> {t("adminAi.title")}
+          </Link>
+          <Link href="/admin/payments" className="btn-secondary px-3 py-1.5 text-sm">
+            <Wallet className="h-4 w-4" aria-hidden /> {t("adminPay.title")}
           </Link>
           <Link href="/admin/i18n" className="btn-secondary px-3 py-1.5 text-sm">
             <Languages className="h-4 w-4" aria-hidden /> {t("adminI18n.title")}
