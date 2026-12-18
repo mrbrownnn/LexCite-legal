@@ -161,3 +161,11 @@ mark {
 @media (prefers-reduced-motion: reduce) {
   .flash, .caret::after { animation: none; }
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0.01ms !important; }
+}

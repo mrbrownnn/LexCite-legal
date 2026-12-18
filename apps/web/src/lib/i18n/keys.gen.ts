@@ -471,24 +471,97 @@ export const MESSAGE_KEYS = [
   "invite.theOrg",
   "invite.title",
   "invite.viewMembers",
-  "landing.badge",
+  "landing.ask.examples",
+  "landing.ask.hint",
+  "landing.ask.label",
+  "landing.ask.placeholder",
+  "landing.ask.submit",
+  "landing.askNow",
+  "landing.beta",
+  "landing.betaNote",
+  "landing.coverage.articles",
+  "landing.coverage.documents",
+  "landing.coverage.lead",
+  "landing.coverage.notYet",
+  "landing.coverage.notYetBody",
+  "landing.coverage.note",
+  "landing.coverage.suggest",
+  "landing.coverage.supported",
+  "landing.coverage.title",
+  "landing.coverage.unavailable",
+  "landing.coverage.updated",
   "landing.ctaBody",
   "landing.ctaTitle",
   "landing.demo.answer",
   "landing.demo.label",
   "landing.demo.question",
   "landing.demoCaption",
+  "landing.disclaimer",
+  "landing.faq.more",
+  "landing.field.bhxh",
+  "landing.field.lao_dong",
+  "landing.field.mau",
+  "landing.field.thue_tncn",
   "landing.headline",
   "landing.lead",
+  "landing.og.tagline",
+  "landing.persona.employee.body",
+  "landing.persona.employee.q1",
+  "landing.persona.employee.q2",
+  "landing.persona.employee.q3",
+  "landing.persona.employee.title",
+  "landing.persona.hr.body",
+  "landing.persona.hr.q1",
+  "landing.persona.hr.q2",
+  "landing.persona.hr.q3",
+  "landing.persona.hr.title",
+  "landing.persona.legal.body",
+  "landing.persona.legal.q1",
+  "landing.persona.legal.q2",
+  "landing.persona.legal.q3",
+  "landing.persona.legal.title",
+  "landing.persona.tax.body",
+  "landing.persona.tax.q1",
+  "landing.persona.tax.q2",
+  "landing.persona.tax.q3",
+  "landing.persona.tax.title",
+  "landing.personas.lead",
+  "landing.personas.title",
+  "landing.pricing.lead",
+  "landing.pricing.questions",
+  "landing.pricing.title",
   "landing.principles",
+  "landing.privacy.pii.body",
+  "landing.privacy.pii.title",
+  "landing.privacy.retention.body",
+  "landing.privacy.retention.title",
+  "landing.privacy.tenant.body",
+  "landing.privacy.tenant.title",
+  "landing.privacy.title",
+  "landing.privacy.tracking.body",
+  "landing.privacy.tracking.title",
+  "landing.privacy.training.body",
+  "landing.privacy.training.title",
   "landing.seePricing",
   "landing.startFree",
-  "landing.step1.body",
-  "landing.step1.title",
-  "landing.step2.body",
-  "landing.step2.title",
-  "landing.step3.body",
-  "landing.step3.title",
+  "landing.suggest.body",
+  "landing.suggest.prefill",
+  "landing.suggest.title",
+  "landing.trust.cite.body",
+  "landing.trust.cite.title",
+  "landing.trust.injection.body",
+  "landing.trust.injection.title",
+  "landing.trust.refuse.body",
+  "landing.trust.refuse.title",
+  "landing.trust.validity.body",
+  "landing.trust.validity.title",
+  "landing.trust.verify.body",
+  "landing.trust.verify.title",
+  "landing.unsupported.criminal",
+  "landing.unsupported.enterprise",
+  "landing.unsupported.family",
+  "landing.unsupported.land",
+  "landing.unsupported.otherTax",
   "legal.draftNotice",
   "login.forgot",
   "login.noAccount",
@@ -1214,24 +1287,97 @@ export type MessageParams = {
   "invite.theOrg": null;
   "invite.title": null;
   "invite.viewMembers": null;
-  "landing.badge": null;
+  "landing.ask.examples": null;
+  "landing.ask.hint": null;
+  "landing.ask.label": null;
+  "landing.ask.placeholder": null;
+  "landing.ask.submit": null;
+  "landing.askNow": null;
+  "landing.beta": null;
+  "landing.betaNote": null;
+  "landing.coverage.articles": null;
+  "landing.coverage.documents": null;
+  "landing.coverage.lead": null;
+  "landing.coverage.notYet": null;
+  "landing.coverage.notYetBody": null;
+  "landing.coverage.note": null;
+  "landing.coverage.suggest": null;
+  "landing.coverage.supported": null;
+  "landing.coverage.title": null;
+  "landing.coverage.unavailable": null;
+  "landing.coverage.updated": null;
   "landing.ctaBody": null;
   "landing.ctaTitle": null;
   "landing.demo.answer": null;
   "landing.demo.label": null;
   "landing.demo.question": null;
   "landing.demoCaption": null;
+  "landing.disclaimer": null;
+  "landing.faq.more": null;
+  "landing.field.bhxh": null;
+  "landing.field.lao_dong": null;
+  "landing.field.mau": null;
+  "landing.field.thue_tncn": null;
   "landing.headline": null;
   "landing.lead": null;
+  "landing.og.tagline": null;
+  "landing.persona.employee.body": null;
+  "landing.persona.employee.q1": null;
+  "landing.persona.employee.q2": null;
+  "landing.persona.employee.q3": null;
+  "landing.persona.employee.title": null;
+  "landing.persona.hr.body": null;
+  "landing.persona.hr.q1": null;
+  "landing.persona.hr.q2": null;
+  "landing.persona.hr.q3": null;
+  "landing.persona.hr.title": null;
+  "landing.persona.legal.body": null;
+  "landing.persona.legal.q1": null;
+  "landing.persona.legal.q2": null;
+  "landing.persona.legal.q3": null;
+  "landing.persona.legal.title": null;
+  "landing.persona.tax.body": null;
+  "landing.persona.tax.q1": null;
+  "landing.persona.tax.q2": null;
+  "landing.persona.tax.q3": null;
+  "landing.persona.tax.title": null;
+  "landing.personas.lead": null;
+  "landing.personas.title": null;
+  "landing.pricing.lead": null;
+  "landing.pricing.questions": { n: string | number };
+  "landing.pricing.title": null;
   "landing.principles": null;
+  "landing.privacy.pii.body": null;
+  "landing.privacy.pii.title": null;
+  "landing.privacy.retention.body": null;
+  "landing.privacy.retention.title": null;
+  "landing.privacy.tenant.body": null;
+  "landing.privacy.tenant.title": null;
+  "landing.privacy.title": null;
+  "landing.privacy.tracking.body": null;
+  "landing.privacy.tracking.title": null;
+  "landing.privacy.training.body": null;
+  "landing.privacy.training.title": null;
   "landing.seePricing": null;
   "landing.startFree": null;
-  "landing.step1.body": null;
-  "landing.step1.title": null;
-  "landing.step2.body": null;
-  "landing.step2.title": null;
-  "landing.step3.body": null;
-  "landing.step3.title": null;
+  "landing.suggest.body": null;
+  "landing.suggest.prefill": null;
+  "landing.suggest.title": null;
+  "landing.trust.cite.body": null;
+  "landing.trust.cite.title": null;
+  "landing.trust.injection.body": null;
+  "landing.trust.injection.title": null;
+  "landing.trust.refuse.body": null;
+  "landing.trust.refuse.title": null;
+  "landing.trust.validity.body": null;
+  "landing.trust.validity.title": null;
+  "landing.trust.verify.body": null;
+  "landing.trust.verify.title": null;
+  "landing.unsupported.criminal": null;
+  "landing.unsupported.enterprise": null;
+  "landing.unsupported.family": null;
+  "landing.unsupported.land": null;
+  "landing.unsupported.otherTax": null;
   "legal.draftNotice": null;
   "login.forgot": null;
   "login.noAccount": null;

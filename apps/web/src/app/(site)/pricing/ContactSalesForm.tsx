@@ -8,13 +8,13 @@ import { Alert } from "@/components/ui/Alert";
 import { useT } from "@/lib/i18n/I18nProvider";
 
 /** Form "Liên hệ tư vấn gói Business" -> POST /sales/leads. Đã đăng nhập thì gắn kèm tổ chức hiện tại. */
-export function ContactSalesForm({ onDone }: { onDone?: () => void }) {
+export function ContactSalesForm({ onDone, initialMessage = "" }: { onDone?: () => void; initialMessage?: string }) {
   const { user } = useAuth();
   const [name, setName] = useState(user?.name ?? "");
   const [email, setEmail] = useState(user?.email ?? "");
   const [company, setCompany] = useState("");
   const [teamSize, setTeamSize] = useState("5");
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState(initialMessage);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);

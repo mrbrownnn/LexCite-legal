@@ -26,14 +26,16 @@ function isContactSales(p: Plan): boolean {
   return p.id !== "free" && !p.price_vnd;
 }
 
-export function PricingClient() {
+export function PricingClient({ contact = null }: { contact?: "field" | null }) {
   const router = useRouter();
   const { status, me } = useAuth();
   const [plans, setPlans] = useState<Plan[]>(FALLBACK_PLANS);
   const [fallback, setFallback] = useState(false);
   const [busy, setBusy] = useState<PlanId | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [contactOpen, setContactOpen] = useState(false);
+  // /pricing?contact=field (liên kết "Đề xuất lĩnh vực" ở trang chủ): mở sẵn form liên hệ
+  const [contactOpen, setContactOpen] = useState(contact === "field");
+  const [contactTopic, setContactTopic] = useState<"field" | null>(contact);
   const { t, locale, fmt } = useI18n();
 
   useEffect(() => {
@@ -60,6 +62,7 @@ export function PricingClient() {
       return;
     }
     if (isContactSales(plan)) {
+      setContactTopic(null);
       setContactOpen(true);
       return;
     }
@@ -84,11 +87,18 @@ export function PricingClient() {
           {t("pricing.fallback")}
         </Alert>
       )}
-      <Modal open={contactOpen} onClose={() => setContactOpen(false)} title={t("pricing.contactTitle")}>
+      <Modal
+        open={contactOpen}
+        onClose={() => setContactOpen(false)}
+        title={contactTopic === "field" ? t("landing.suggest.title") : t("pricing.contactTitle")}
+      >
         <p className="mb-4 text-sm text-fg-muted">
-          {t("pricing.contactBody")}
+          {contactTopic === "field" ? t("landing.suggest.body") : t("pricing.contactBody")}
         </p>
-        <ContactSalesForm onDone={() => setContactOpen(false)} />
+        <ContactSalesForm
+          onDone={() => setContactOpen(false)}
+          initialMessage={contactTopic === "field" ? t("landing.suggest.prefill") : ""}
+        />
       </Modal>
       {error && (
         <Alert tone="error" className="mx-auto mb-6 max-w-2xl">
