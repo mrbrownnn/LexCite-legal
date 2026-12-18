@@ -139,6 +139,23 @@ async def test_unverified_user_storage_and_idempotent_migration(app, client):
     assert await migrate_to_db(app.state, f"u:{uid}", uid, org_id) == []
 
 
+async def test_migration_waits_for_concurrent_migration(app, client):
+    """Tải lại trang sau khi xác minh: request không giành được khóa phải đợi request kia commit xong rồi mới đọc
+    Postgres (trước đây trả về ngay -> GET /conversations/<id> song song bị 404)."""
+    import asyncio
+
+    u = await register(client)
+    uid = u["user"]["id"]
+    org_id = (await client.get("/api/v1/me", headers=u["h"])).json()["org"]["id"]
+    lock = f"eph:u:{uid}:migrating"
+    await app.state.redis.set(lock, "other-replica", ex=60)
+    waiter = asyncio.create_task(migrate_to_db(app.state, f"u:{uid}", uid, org_id))
+    await asyncio.sleep(0.3)
+    assert not waiter.done()
+    await app.state.redis.delete(lock)
+    assert await asyncio.wait_for(waiter, 2) == []
+
+
 async def test_ephemeral_caps(app, client):
     app.state.settings.EPHEMERAL_MAX_CONVERSATIONS = 1
     u = await register(client)

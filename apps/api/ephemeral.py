@@ -12,6 +12,7 @@ lười (request đầu tiên sau khi đã xác minh). Một transaction, giữ 
 """
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import secrets
@@ -137,13 +138,25 @@ class EphemeralStore:
         return moved
 
 
+MIGRATE_WAIT_SECONDS = 10.0
+
+
+async def _wait_unlocked(redis, lock: str, timeout: float = MIGRATE_WAIT_SECONDS) -> None:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline and await redis.exists(lock):
+        await asyncio.sleep(0.05)
+
+
 async def migrate_to_db(st, owner: str, user_id, org_id) -> list[str]:
     """Ghi hội thoại + tin nhắn + usage của `owner` vào Postgres (một transaction, idempotent) rồi xóa khóa Redis."""
     store: EphemeralStore = st.ephemeral
     lock = f"eph:{owner}:migrating"
     token = secrets.token_hex(8)
     if not await st.redis.set(lock, token, nx=True, ex=60):
-        return []  # đang có tiến trình khác chuyển
+        # Request song song đang chuyển: đợi nó commit xong rồi mới trả về, để request này đọc Postgres thấy dữ liệu
+        # (không thì GET /conversations/<id> chạy cùng lúc với GET /conversations trả 404).
+        await _wait_unlocked(st.redis, lock)
+        return []
     try:
         cids = await store.ids(owner)
         convs = [c for c in [await store.get(owner, cid) for cid in cids] if c is not None]
