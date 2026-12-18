@@ -247,4 +247,9 @@ còn lại `RAG_TRACE_SAMPLE_RATE` (10%); tỷ lệ tính có trọng số `samp
 `GET /metrics` (Prometheus, ngoài `/api/v1`): cần `Authorization: Bearer $METRICS_TOKEN`; không đặt token thì chỉ mở cho
 địa chỉ nội bộ (không qua proxy). Ngoài quyền -> 404. Danh sách metric: `docs/operations.md` mục 6 (thêm
 `api_events_total{name}` cho các bộ đếm trên).
-`GET /corpus/meta` (công khai, có cache): `{documents, provisions, fields, documents_list}`.
+`GET /corpus/meta` (công khai, có cache): `{documents, provisions, articles, updated_at, fields, documents_list}`
+(`articles`: số Điều; `updated_at`: ISO 8601 UTC lần cuối kho văn bản công khai được dựng/nạp lại).
+
+`POST /events` (công khai, 30 sự kiện/phút/IP): `{name: "landing_view"|"cta_click"|"guest_question"|"signup_start",
+path?, locale?: "vi"|"en", props?: {key: string|number|bool} (≤ 8, key `[a-z][a-z0-9_]*`)}` -> 204. Sự kiện ẩn danh
+của trang công khai: không lưu IP/user/cookie, đường dẫn bỏ query string; ghi trễ vào `web_events`.

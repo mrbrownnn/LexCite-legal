@@ -287,7 +287,8 @@ Bí mật ký: `APP_SECRET` hoặc dẫn xuất từ khóa JWT (xoay khóa JWT: 
   giữ id), xóa khóa Redis sau khi commit; lỡ hỏng giữa chừng thì request kế tiếp chuyển lại.
 - Redis mất dữ liệu = mất hội thoại tạm (đã báo người dùng: lưu 24 giờ). Tắt: `UNVERIFIED_EPHEMERAL=false`, `GUEST_ENABLED=false`.
 
-**Ghi trễ (write-behind):** `usage_events`, nhật ký đăng nhập và `api_keys.last_used_at` đi qua Redis stream
+**Ghi trễ (write-behind):** `usage_events`, nhật ký đăng nhập, `api_keys.last_used_at` và sự kiện ẩn danh của trang
+công khai (`web_events`, migration 007, xóa sau `WEB_EVENT_RETENTION_DAYS` = 180 ngày) đi qua Redis stream
 `WRITE_BEHIND_STREAM` (consumer group `writers`), mỗi replica một worker gom lô tối đa `WRITE_BEHIND_BATCH` thông điệp /
 `WRITE_BEHIND_INTERVAL_MS`. Ít nhất một lần + khóa `idem_key` (migration 006) nên không trùng. Worker chết: thông điệp
 pending được replica khác nhận lại sau `WRITE_BEHIND_RECLAIM_MS`. Thông điệp hỏng -> `<stream>:dead` (xem bằng
@@ -300,3 +301,7 @@ cho bảng gói, trang chia sẻ, metadata corpus. Huỷ chủ động: đổi t
 gói (`EntitlementService.invalidate()`), nạp lại corpus; phát `cache:invalidate` để mọi replica xóa bản trong tiến trình.
 Xóa tay: `redis-cli --scan --pattern 'cache:*' | xargs redis-cli del`.
 
+**Trang chủ và SEO:** web đọc `SITE_URL` (compose lấy từ `WEB_URL`) cho canonical, hreflang (`/` tiếng Việt, `/en`
+tiếng Anh qua `src/proxy.ts`), Open Graph (`/og?lang=vi|en`), `sitemap.xml`, `robots.txt`. Đo lường chỉ gồm
+`POST /api/v1/events` tự vận hành (không bên thứ ba, không cookie; trình duyệt bật Do Not Track/GPC thì không gửi).
+Xem nhanh phễu: `SELECT name, count(*) FROM web_events WHERE created_at > now() - interval '7 days' GROUP BY 1`.
