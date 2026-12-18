@@ -166,3 +166,20 @@ def test_apply_changes_summary_and_changelog(tmp_path):
     append_changelog(log, {**s, "date": "2026-12-19"}, ["A/1"])
     text = log.read_text(encoding="utf-8")
     assert text.startswith("# Nhật ký") and text.index("## 2026-12-19") < text.index("## 2026-12-18")
+
+
+def test_apply_effective_date_passed_sets_in_force_once(tmp_path):
+    from datetime import date
+
+    from core.ingest.update_job import apply_changes, check_sources
+
+    m = tmp_path / "manifest.jsonl"
+    m.write_text(json.dumps({"doc_id": "399/2026/NĐ-CP", "status": "Chưa có hiệu lực",
+                             "effective_date": "2027-01-01"}, ensure_ascii=False) + "\n", encoding="utf-8")
+    day = date(2027, 1, 2)
+    ch = check_sources(m, day)
+    assert [c.field for c in ch] == ["effective_date_passed"]
+    apply_changes(m, ch, day)
+    e = json.loads(m.read_text(encoding="utf-8"))
+    assert e["status"] == "Còn hiệu lực" and e["vbpl_status"] == "Chưa có hiệu lực" and e["needs_review"]
+    assert check_sources(m, day) == []

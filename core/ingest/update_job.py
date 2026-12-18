@@ -19,7 +19,8 @@ Các bước:
 Kiểm tra nguồn (chạy hằng ngày trên GitHub Actions, .github/workflows/corpus-update.yml):
  - `--check-sources`: đọc thuộc tính chính thức trong HTML vbpl.vn vừa tải (effStatus, effFrom, effTo) và so với
    manifest. Trạng thái vbpl đổi so với lần trước (`vbpl_status`, hoặc `status` nếu chưa có) hoặc ngày hiệu lực /
-   hết hiệu lực khác manifest -> một `SourceChange`. Văn bản "Chưa có hiệu lực" đã tới ngày hiệu lực cũng được báo.
+   hết hiệu lực khác manifest (hoặc khác `vbpl_effective_date` / `vbpl_expiry_date`: giá trị vbpl đã biết khi
+   manifest cố ý ghi khác, ví dụ theo toàn văn) -> một `SourceChange`. Văn bản "Chưa có hiệu lực" đã tới ngày hiệu lực cũng được báo.
  - `--discover`: đọc sitemap vbpl.vn (được robots.txt cho phép) và liệt kê văn bản CHƯA có trong manifest mà
    đường dẫn nhắc tới số hiệu của một văn bản trong manifest (thường là văn bản sửa đổi / hướng dẫn mới).
    Chỉ báo cáo, không tự thêm: metadata pháp lý phải được người xác minh.
@@ -200,8 +201,9 @@ def check_entry(entry: dict, official: dict[str, str], today: date) -> list[Sour
         if official.get("status") and official["status"] != seen:
             out.append(SourceChange(doc_id, "status", seen, official["status"], url))
         for f in ("effective_date", "expiry_date"):
-            if official.get(f) and official[f] != (entry.get(f) or ""):
-                out.append(SourceChange(doc_id, f, entry.get(f) or "", official[f], url))
+            seen = entry.get(f"vbpl_{f}") or entry.get(f) or ""
+            if official.get(f) and official[f] != seen:
+                out.append(SourceChange(doc_id, f, seen, official[f], url))
     eff = entry.get("effective_date") or ""
     if entry.get("status") == ValidityStatus.CHUA_CO_HIEU_LUC.value and eff and date.fromisoformat(eff) <= today:
         out.append(SourceChange(doc_id, "effective_date_passed", entry["status"], eff, url))
@@ -300,8 +302,12 @@ def apply_changes(manifest: Path, changes: list[SourceChange], today: date) -> l
             if c.field == "status":
                 entry["status"] = entry["vbpl_status"] = c.official_value
             elif c.field in ("effective_date", "expiry_date"):
-                entry[c.field] = c.official_value
-            # effective_date_passed: chỉ báo, trạng thái chính thức phải lấy từ vbpl (field "status")
+                entry[c.field] = entry[f"vbpl_{c.field}"] = c.official_value
+            elif c.field == "effective_date_passed" and not any(x.field == "status" for x in mine):
+                # tới ngày hiệu lực: coi là còn hiệu lực (cần người rà soát) để không báo lại mỗi ngày;
+                # vbpl_status giữ giá trị cũ nên khi vbpl.vn cập nhật trạng thái vẫn được báo.
+                entry.setdefault("vbpl_status", entry["status"])
+                entry["status"] = ValidityStatus.CON_HIEU_LUC.value
         entry["needs_review"] = True
         note = f"[{today.isoformat()} tự động] " + "; ".join(c.describe() for c in mine)
         entry["notes"] = (entry.get("notes", "") + " " + note).strip()
