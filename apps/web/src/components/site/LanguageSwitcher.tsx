@@ -1,7 +1,7 @@
 "use client";
 
 import { Languages } from "lucide-react";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useI18n } from "@/lib/i18n/I18nProvider";
 import { type Locale, LOCALE_NAMES, LOCALES } from "@/lib/i18n/core";
 import { localeHome } from "@/lib/landing";
@@ -10,11 +10,11 @@ import { localeHome } from "@/lib/landing";
 export function LanguageSwitcher({ className = "", compact = false }: { className?: string; compact?: boolean }) {
   const { locale, setLocale, switching, t } = useI18n();
   const pathname = usePathname();
-  const router = useRouter();
-  // Trang chủ có URL riêng cho mỗi ngôn ngữ (/ và /en): đổi ngôn ngữ thì chuyển sang đúng URL.
+  // Trang chủ có URL riêng cho mỗi ngôn ngữ (/ và /en): đổi ngôn ngữ thì tải hẳn đúng URL đó (tránh router cache
+  // giữ bản render của ngôn ngữ cũ).
   const change = async (next: Locale) => {
     await setLocale(next);
-    if (pathname === "/" || pathname === "/en") router.push(localeHome(next));
+    if (pathname === "/" || pathname === "/en") window.location.assign(localeHome(next));
   };
   return (
     <label className={`inline-flex items-center gap-1.5 text-sm ${className}`}>
