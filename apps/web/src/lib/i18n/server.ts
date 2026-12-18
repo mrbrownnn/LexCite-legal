@@ -22,9 +22,16 @@ type Cached = { version: string; messages: Messages };
 const cache = new Map<Locale, Cached>();
 const warned = new Set<string>();
 
+/** Header do src/proxy.ts đặt cho đường dẫn có tiền tố ngôn ngữ (/en): ưu tiên hơn cookie. */
+export const LOCALE_HEADER = "x-lq-locale";
+
 export async function getRequestLocale(): Promise<Locale> {
   const [c, h] = await Promise.all([cookies(), headers()]);
-  return resolveLocale({ cookie: c.get(LOCALE_COOKIE)?.value, acceptLanguage: h.get("accept-language") });
+  return resolveLocale({
+    profile: h.get(LOCALE_HEADER),
+    cookie: c.get(LOCALE_COOKIE)?.value,
+    acceptLanguage: h.get("accept-language"),
+  });
 }
 
 export async function loadMessages(locale: Locale): Promise<{ messages: Messages; version: string }> {

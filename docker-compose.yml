@@ -82,6 +82,8 @@ services:
     environment:
       API_INTERNAL_URL: http://api:8000
       NODE_ENV: production
+      # URL công khai cho canonical / hreflang / Open Graph / sitemap
+      SITE_URL: ${WEB_URL:-http://localhost:3000}
     depends_on:
       - api
     ports:

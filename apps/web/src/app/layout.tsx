@@ -3,10 +3,13 @@ import "./globals.css";
 import { AuthProvider } from "@/components/auth/AuthProvider";
 import { I18nProvider } from "@/lib/i18n/I18nProvider";
 import { getServerI18n } from "@/lib/i18n/server";
+import { SITE_NAME, siteUrl } from "@/lib/landing";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getServerI18n();
   return {
+    metadataBase: new URL(siteUrl()),
+    applicationName: SITE_NAME,
     title: { default: t("meta.title"), template: t("meta.titleTemplate") },
     description: t("meta.description"),
   };
