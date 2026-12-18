@@ -4,7 +4,7 @@ Tài liệu chính thức:
 - Thanh toán PAY (URL thanh toán, IPN, Return URL, bảng mã lỗi):
   https://sandbox.vnpayment.vn/apis/docs/thanh-toan-pay/pay.html
 - Truy vấn / hoàn tiền (querydr, refund): https://sandbox.vnpayment.vn/apis/docs/truy-van-hoan-tien/querydr&refund.html
-- Đăng ký tài khoản sandbox: https://sandbox.vnpayment.vn/devreg/
+- Đăng ký tài khoản sandbox: https://pay.vnpaytest.vn/dev-registration
 
 Chữ ký vnp_SecureHash: sắp xếp tham số vnp_* tăng dần theo tên, nối `urlencode(key)=urlencode(value)` bằng "&"
 (urlencode kiểu PHP: khoảng trắng -> "+"), HMAC-SHA512 với vnp_HashSecret. Khi xác minh, bỏ vnp_SecureHash và
