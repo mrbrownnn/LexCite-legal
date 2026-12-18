@@ -56,6 +56,39 @@ class Settings(BaseSettings):
     STRIPE_PRICE_PRO: str = ""
     BILLING_GRACE_DAYS: int = 5
 
+    # ---------- Thanh toán trong nước, kỳ trả trước 1/3/12 tháng — docs/operations.md "Thanh toán Việt Nam"
+    # PayOS (VietQR): https://payos.vn/docs/api/ — khóa lấy ở my.payos.vn > Kênh thanh toán.
+    PAYOS_CLIENT_ID: str = ""
+    PAYOS_API_KEY: str = ""
+    PAYOS_CHECKSUM_KEY: str = ""
+    PAYOS_API_URL: str = "https://api-merchant.payos.vn"
+    # VNPay: https://sandbox.vnpayment.vn/apis/docs/thanh-toan-pay/pay.html — mặc định là URL sandbox.
+    VNPAY_TMN_CODE: str = ""
+    VNPAY_HASH_SECRET: str = ""
+    VNPAY_URL: str = "https://sandbox.vnpayment.vn/paymentv2/vpcpay.html"
+    VNPAY_API_URL: str = "https://sandbox.vnpayment.vn/merchant_webapi/api/transaction"
+    PAYMENT_ORDER_TTL_MINUTES: int = 15        # hạn của link/QR thanh toán
+    PAYMENT_EXPIRE_AFTER_MINUTES: int = 60     # quá hạn chừng này mà cổng vẫn báo chờ -> đóng đơn
+    BILLING_PREPAID_GRACE_DAYS: int = 3        # ân hạn sau ngày hết kỳ trả trước, rồi hạ về Free
+
+    # ---------- Hóa đơn điện tử (Nghị định 123/2020/NĐ-CP) — apps/api/billing/einvoice.py
+    EINVOICE_PROVIDER: Literal["mock", "sepay", "none"] = "mock"
+    SEPAY_EINVOICE_URL: str = "https://einvoice-api-sandbox.sepay.vn"
+    SEPAY_EINVOICE_CLIENT_ID: str = ""
+    SEPAY_EINVOICE_CLIENT_SECRET: str = ""
+    SEPAY_EINVOICE_PROVIDER_ACCOUNT_ID: str = ""
+    SEPAY_EINVOICE_TEMPLATE_CODE: str = ""     # để trống: lấy từ GET /v1/provider-accounts/{id}
+    SEPAY_EINVOICE_SERIES: str = ""            # để trống: lấy theo năm hiện tại (C{YY}...) từ API
+    EINVOICE_MAX_ATTEMPTS: int = 8
+    # Thuế suất GTGT ghi trên hóa đơn; giá trong plan_periods là giá cuối (đã gồm thuế nếu có).
+    # KCT = không chịu thuế, KKKNT = không kê khai tính nộp thuế, hoặc 0/5/8/10 (%).
+    # Căn cứ: Luật Thuế GTGT số 48/2024/QH15 (hiệu lực 01/7/2025; văn bản hợp nhất 12/VBHN-VPQH năm 2026):
+    #   Điều 5 liệt kê "sản phẩm phần mềm, dịch vụ phần mềm" là đối tượng không chịu thuế -> mặc định KCT;
+    #   Điều 9: thuế suất phổ thông 10%. https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/02/12-vbhn-vpqh.pdf
+    # Việc dịch vụ hỏi đáp AI có thuộc "dịch vụ phần mềm" hay không phải do kế toán/tư vấn thuế xác nhận
+    # trước khi go-live (docs/operations.md, checklist go-live).
+    EINVOICE_VAT_RATE: Literal["KCT", "KKKNT", "0", "5", "8", "10"] = "KCT"
+
     EMAIL_PROVIDER: Literal["console", "resend"] = "console"
     RESEND_API_KEY: str = ""
     EMAIL_FROM: str = "Hỏi Luật <no-reply@example.com>"
@@ -98,6 +131,7 @@ class Settings(BaseSettings):
     RL_SALES_PER_MIN: int = 5            # form liên hệ (ngoài SALES_LEADS_PER_HOUR)
     RL_GUEST_PER_MIN: int = 30           # mọi endpoint dùng thử
     RL_ANON_PER_MIN: int = 60            # request không token còn lại
+    RL_WEBHOOK_PER_MIN: int = 300        # webhook/IPN của cổng thanh toán (dồn dập khi cổng gọi lại)
     RL_AUTHED_IP_PER_MIN: int = 600      # trần thô theo IP cho request có token (chặn spam token giả)
     SSE_MAX_CONCURRENT_PER_IP: int = 4   # số luồng trả lời (SSE) đồng thời mỗi IP
     # Câu trả lời dùng model dự phòng (lớn) tốn thêm chừng này lượt trong bucket theo người dùng/tổ chức

@@ -5,6 +5,7 @@ ENTITLEMENT_KEYS = ["questions_per_day", "rate_per_minute", "history_days", "fal
                     "export", "members", "api_keys", "watch_provisions"]
 PURCHASABLE = {"pro"}           # Business: liên hệ bán hàng
 PAID_PLANS = {"pro", "business"}
+PREPAID = {"payos", "vnpay"}     # nhà cung cấp theo kỳ trả trước (apps/api/billing/orders.py)
 
 
 async def load_plans(conn) -> list[dict]:
@@ -30,5 +31,9 @@ def effective_plan(sub, now) -> str:
     if sub["provider"] == "manual" and sub["current_period_end"] is not None and sub["current_period_end"] < now:
         return "free"
     if sub["status"] == "past_due" and sub["grace_until"] is not None and sub["grace_until"] < now:
+        return "free"
+    # Trả trước (PayOS/VNPay): grace_until = hết kỳ + ân hạn, đặt ngay khi thanh toán; quá mốc -> free kể cả khi job
+    # hằng ngày chưa kịp chạy.
+    if sub["provider"] in PREPAID and sub["grace_until"] is not None and sub["grace_until"] < now:
         return "free"
     return sub["plan_id"]
