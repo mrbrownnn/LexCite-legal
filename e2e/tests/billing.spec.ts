@@ -1,6 +1,13 @@
 import { readFileSync } from "node:fs";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { ask, composer, newUser, Q_NOTICE, registerFast, sourcesPanel, waitAnswers } from "./helpers";
+
+/** Trang thanh toán: chọn thẻ quốc tế (mock Stripe) rồi bấm Thanh toán. */
+async function payByCard(page: Page) {
+  await expect(page.getByRole("heading", { name: "Thanh toán", exact: true })).toBeVisible();
+  await page.getByRole("radio", { name: /Thẻ quốc tế/ }).check();
+  await page.getByRole("button", { name: "Thanh toán", exact: true }).click();
+}
 
 test.describe("Gói Free, nâng cấp, tài liệu riêng", () => {
   test("Free: hỏi 4 câu liên tiếp -> thông báo giới hạn tốc độ có đếm ngược", async ({ page }) => {
@@ -61,6 +68,8 @@ test.describe("Gói Free, nâng cấp, tài liệu riêng", () => {
     await contact.getByRole("button", { name: "Đóng" }).click();
     await expect(contact).toBeHidden();
     await page.getByRole("button", { name: /Nâng cấp lên Pro/ }).click();
+    await expect(page).toHaveURL(/\/checkout\?plan=pro/);
+    await payByCard(page);
     await expect(page).toHaveURL(/\/billing\/mock\?plan=pro/);
     await expect(page.getByRole("heading", { name: "Thanh toán thử nghiệm" })).toBeVisible();
     await page.locator("button.btn-primary").first().click();
@@ -87,6 +96,7 @@ test.describe("Gói Free, nâng cấp, tài liệu riêng", () => {
     const user = newUser("docs");
     await registerFast(page, user, "/pricing");
     await page.getByRole("button", { name: /Nâng cấp lên Pro/ }).click();
+    await payByCard(page);
     await expect(page).toHaveURL(/\/billing\/mock/);
     await page.locator("button.btn-primary").first().click();
     await expect(page).toHaveURL(/\/account\/billing/);
