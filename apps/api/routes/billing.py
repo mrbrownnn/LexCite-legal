@@ -1,7 +1,12 @@
-"""Gói và thanh toán: danh sách gói, subscription, checkout (Stripe hoặc mock), portal, webhook Stripe."""
+"""Gói và thanh toán: danh sách gói, subscription, checkout, portal, webhook Stripe.
+
+Checkout: method "card" (mặc định, tương thích cũ) -> Stripe (thẻ quốc tế, tự gia hạn) hoặc trang mock;
+method "payos" | "vnpay" -> đơn trả trước 1/3/12 tháng (apps/api/routes/billing_vn.py).
+"""
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
+from typing import Literal
 
 from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import JSONResponse
@@ -13,6 +18,7 @@ from apps.api.billing.subscriptions import set_subscription
 from apps.api.billing.webhooks import SignatureError, StripeClient, handle_event, verify_signature
 from apps.api.deps import AuthContext, require_role
 from apps.api.errors import ApiError, not_found, validation
+from apps.api.routes.billing_vn import BuyerIn, create_vn_order
 
 router = APIRouter(tags=["billing"])
 
@@ -22,6 +28,14 @@ any_member = require_role("owner", "admin", "member")
 
 class PlanIn(BaseModel):
     plan_id: str
+
+
+class CheckoutIn(BaseModel):
+    plan_id: str
+    method: Literal["card", "payos", "vnpay"] = "card"
+    months: int = 1
+    buyer: BuyerIn | None = None
+    save_buyer: bool = True
 
 
 @router.get("/plans")
@@ -49,10 +63,13 @@ async def subscription(request: Request, auth: AuthContext = Depends(any_member)
 
 
 @router.post("/billing/checkout")
-async def checkout(body: PlanIn, request: Request, auth: AuthContext = Depends(billing_admin)):
+async def checkout(body: CheckoutIn, request: Request, auth: AuthContext = Depends(billing_admin)):
     s = request.app.state.settings
     if body.plan_id not in PURCHASABLE:
         raise validation("err.planNotPurchasable")
+    if body.method != "card":
+        return await create_vn_order(request, auth, plan_id=body.plan_id, method=body.method, months=body.months,
+                                     buyer=body.buyer, save_buyer=body.save_buyer)
     if s.BILLING_PROVIDER == "mock":
         return {"url": f"{s.WEB_URL}/billing/mock?plan={body.plan_id}"}
     if not (s.STRIPE_SECRET_KEY and s.STRIPE_PRICE_PRO):

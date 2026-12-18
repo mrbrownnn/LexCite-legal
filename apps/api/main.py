@@ -34,6 +34,7 @@ from apps.api.routes import (
     api_keys,
     auth,
     billing,
+    billing_vn,
     chat,
     corpus,
     documents,
@@ -177,8 +178,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     # ---------------------------------------------------------------- routes
     prefix = "/api/v1"
-    for r in (auth, account, sessions, chat, documents, watches, billing, org, api_keys, admin, admin_ai, public_api,
-              share, sales, i18n, guest, corpus, events):
+    for r in (auth, account, sessions, chat, documents, watches, billing, billing_vn, org, api_keys, admin, admin_ai,
+              public_api, share, sales, i18n, guest, corpus, events):
         app.include_router(r.router, prefix=prefix)
     app.include_router(health.router)
     app.add_api_route("/metrics", metrics_endpoint, methods=["GET"], include_in_schema=False)

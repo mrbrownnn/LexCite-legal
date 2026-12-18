@@ -209,6 +209,7 @@ API = "/api/v1"
 AUTH_PATHS = re.compile(rf"^{API}/auth/(login|refresh|logout|verify-email|resend-verification|forgot-password|"
                         r"reset-password|challenge|google/start|google/callback)$")
 PUBLIC_PATHS = re.compile(rf"^({API}/(plans|share/[^/]+|corpus(/.*)?|i18n(/.*)?|status(/.*)?)|/\.well-known/.*)$")
+WEBHOOK_PATHS = re.compile(rf"^{API}/billing/(webhook/(stripe|payos)|ipn/vnpay)$")
 SSE_PATHS = re.compile(rf"^{API}/(guest/)?conversations/[^/]+/messages$")
 EXEMPT = {"/healthz", "/readyz"}
 
@@ -225,6 +226,8 @@ def classify(method: str, path: str, has_token: bool, s) -> tuple[str, int, floa
         return "guest", s.ip_limit(s.RL_GUEST_PER_MIN), 60.0
     if path.startswith(f"{API}/sales/"):
         return "sales", s.ip_limit(s.RL_SALES_PER_MIN), 60.0
+    if WEBHOOK_PATHS.match(path):
+        return "webhook", s.ip_limit(s.RL_WEBHOOK_PER_MIN), 60.0
     if method in ("GET", "HEAD") and PUBLIC_PATHS.match(path):
         return "public", s.ip_limit(s.RL_PUBLIC_PER_MIN), 60.0
     if has_token:
