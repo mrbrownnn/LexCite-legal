@@ -15,6 +15,7 @@ import { SourcesPanel } from "./SourcesPanel";
 import { QuotaBanner } from "./QuotaBanner";
 import { LanguageHint } from "./LanguageHint";
 import { useChat } from "./useChat";
+import { takePendingQuestion } from "@/lib/pendingQuestion";
 import { UpgradeDialog } from "@/components/ui/UpgradeDialog";
 import { Alert } from "@/components/ui/Alert";
 import { Spinner } from "@/components/ui/Spinner";
@@ -191,6 +192,15 @@ export function ChatApp() {
     },
     [send],
   );
+
+  // Câu hỏi gõ ở trang chủ khi đã đăng nhập: gửi trong cuộc trò chuyện mới (một lần)
+  const pendingDone = useRef(false);
+  useEffect(() => {
+    if (pendingDone.current || routeId || chat.loading || chat.streaming || disabledReason) return;
+    pendingDone.current = true;
+    const q = takePendingQuestion();
+    if (q) void ask(q);
+  }, [routeId, chat.loading, chat.streaming, disabledReason, ask]);
 
   async function handleFeedback(id: string | null, key: string, value: 1 | -1, note?: string) {
     if (!id) return;

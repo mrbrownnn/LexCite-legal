@@ -12,6 +12,7 @@ import { safeNext } from "@/lib/nav";
 import { useI18n } from "@/lib/i18n/I18nProvider";
 import { rich } from "@/lib/i18n/rich";
 import { clearGuest, guestClaimField, guestNext } from "@/lib/guest";
+import { track } from "@/lib/analytics";
 
 type Challenge = { challenge: string; min_seconds: number; at: number };
 
@@ -62,6 +63,7 @@ function RegisterForm() {
     }
     setBusy(true);
     setError(null);
+    track("signup_start", { from_guest: !!guestClaimField().guest_token });
     try {
       const ch = challenge ?? (await fetchChallenge());
       if (ch) {

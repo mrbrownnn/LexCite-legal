@@ -18,6 +18,7 @@ import {
   rememberGuestConversation,
   type GuestUsage,
 } from "@/lib/guest";
+import { takePendingQuestion } from "@/lib/pendingQuestion";
 import { Composer } from "./Composer";
 import { AssistantMessage, UserMessage } from "./MessageView";
 import { SourcesPanel } from "./SourcesPanel";
@@ -156,6 +157,16 @@ export function GuestChat() {
   const disabledReason = !ready ? t("guest.preparing") : quotaOut ? t("guest.outSignup") : null;
   const ask = (text: string, asOfDate: string | null = null) => chat.send({ content: text, asOfDate });
   const lastAssistantIdx = chat.messages.map((m) => m.role).lastIndexOf("assistant");
+
+  // Câu hỏi gõ ở trang chủ: gửi ngay khi phiên dùng thử sẵn sàng (một lần)
+  const pendingDone = useRef(false);
+  useEffect(() => {
+    if (pendingDone.current || !ready || chat.loading || chat.streaming || chat.loadError || disabledReason) return;
+    if (routeId && chat.convId !== routeId) return; // đợi nạp xong hội thoại dùng thử đã lưu
+    pendingDone.current = true;
+    const q = takePendingQuestion();
+    if (q) void chat.send({ content: q, asOfDate: null });
+  }, [ready, chat, disabledReason, routeId]);
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden">
