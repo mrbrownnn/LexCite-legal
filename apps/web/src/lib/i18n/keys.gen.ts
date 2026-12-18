@@ -138,6 +138,23 @@ export const MESSAGE_KEYS = [
   "adminI18n.search",
   "adminI18n.title",
   "adminI18n.tokensMismatch",
+  "adminPay.allStatuses",
+  "adminPay.customer",
+  "adminPay.filter",
+  "adminPay.invoiceRetried",
+  "adminPay.refund",
+  "adminPay.refundAmount",
+  "adminPay.refundHint",
+  "adminPay.refundReason",
+  "adminPay.refundRef",
+  "adminPay.refundSaved",
+  "adminPay.refundSubmit",
+  "adminPay.refundTitle",
+  "adminPay.retryInvoice",
+  "adminPay.revokePlan",
+  "adminPay.search",
+  "adminPay.title",
+  "adminPay.totals",
   "apiKeys.confirmRevoke",
   "apiKeys.copy",
   "apiKeys.create",
@@ -165,15 +182,40 @@ export const MESSAGE_KEYS = [
   "auth.google",
   "auth.loadingSession",
   "auth.password",
+  "billing.col.amount",
+  "billing.col.date",
+  "billing.col.invoice",
+  "billing.col.method",
+  "billing.continuePay",
   "billing.grace",
+  "billing.history",
+  "billing.historyEmpty",
+  "billing.invoiceDownload",
+  "billing.invoiceFailed",
+  "billing.invoicePending",
+  "billing.lookupCode",
   "billing.manage",
   "billing.mock.back",
   "billing.mock.badge",
   "billing.mock.body",
   "billing.mock.submit",
   "billing.mock.title",
+  "billing.order.canceled",
+  "billing.order.expired",
+  "billing.order.failed",
+  "billing.order.paid",
+  "billing.order.pending",
+  "billing.order.refunded",
   "billing.periodEnd",
+  "billing.prepaidNote",
+  "billing.profileDesc",
+  "billing.profileSaved",
+  "billing.profileTitle",
   "billing.provider",
+  "billing.providerName.manual",
+  "billing.providerName.mock",
+  "billing.refunded",
+  "billing.renew",
   "billing.status.active",
   "billing.status.canceled",
   "billing.status.incomplete",
@@ -184,6 +226,18 @@ export const MESSAGE_KEYS = [
   "billing.statusLabel",
   "billing.success",
   "brand.name",
+  "buyer.address",
+  "buyer.companyName",
+  "buyer.email",
+  "buyer.emailInvalid",
+  "buyer.name",
+  "buyer.personalHint",
+  "buyer.required",
+  "buyer.taxCode",
+  "buyer.taxCodeInvalid",
+  "buyer.type",
+  "buyer.typeCompany",
+  "buyer.typePersonal",
   "chat.answerError",
   "chat.asOf",
   "chat.closeSidebar",
@@ -246,6 +300,32 @@ export const MESSAGE_KEYS = [
   "chat.understood",
   "chat.viewSource",
   "chat.watching",
+  "checkoutPage.cardHint",
+  "checkoutPage.invoiceHint",
+  "checkoutPage.invoiceToggle",
+  "checkoutPage.method.card",
+  "checkoutPage.method.cardDesc",
+  "checkoutPage.method.payos",
+  "checkoutPage.method.payosDesc",
+  "checkoutPage.method.unavailable",
+  "checkoutPage.method.vnpay",
+  "checkoutPage.method.vnpayDesc",
+  "checkoutPage.methodTitle",
+  "checkoutPage.pay",
+  "checkoutPage.perMonth",
+  "checkoutPage.period.1",
+  "checkoutPage.period.12",
+  "checkoutPage.period.3",
+  "checkoutPage.periodHint",
+  "checkoutPage.periodTitle",
+  "checkoutPage.prepaidNote",
+  "checkoutPage.sandbox",
+  "checkoutPage.save",
+  "checkoutPage.summary",
+  "checkoutPage.title",
+  "checkoutPage.total",
+  "checkoutPage.vatExempt",
+  "checkoutPage.vatIncluded",
   "common.back",
   "common.cancel",
   "common.close",
@@ -296,11 +376,24 @@ export const MESSAGE_KEYS = [
   "documents.uploaded",
   "documents.uploading",
   "documents.yours",
+  "einvoice.buyer",
+  "einvoice.itemName",
+  "einvoice.lookupCode",
+  "einvoice.mockTitle",
+  "einvoice.number",
+  "einvoice.total",
+  "einvoice.unit",
   "email.friend",
   "email.invite.body",
   "email.invite.subject",
+  "email.invoice.body",
+  "email.invoice.subject",
   "email.lead.body",
   "email.lead.subject",
+  "email.renewal.body",
+  "email.renewal.expiredBody",
+  "email.renewal.expiredSubject",
+  "email.renewal.subject",
   "email.reset.body",
   "email.reset.subject",
   "email.verify.body",
@@ -317,10 +410,13 @@ export const MESSAGE_KEYS = [
   "err.apiKeyNoChatScope",
   "err.apiKeyNotFound",
   "err.apiKeyPublicOnly",
+  "err.billingStripeActive",
   "err.billingUnavailable",
+  "err.buyerFieldRequired",
   "err.conversationNotFound",
   "err.currentPasswordWrong",
   "err.documentNotFound",
+  "err.emailInvalid",
   "err.emailTaken",
   "err.emailUnverifiedFeature",
   "err.ephemeralConversationFull",
@@ -354,6 +450,7 @@ export const MESSAGE_KEYS = [
   "err.noBillingInfo",
   "err.notFound",
   "err.nothingToRegenerate",
+  "err.orderNotFound",
   "err.orgNotFound",
   "err.ownerNotRemovable",
   "err.ownerRoleLocked",
@@ -362,6 +459,10 @@ export const MESSAGE_KEYS = [
   "err.passwordTooShort",
   "err.passwordTooSimple",
   "err.passwordWrong",
+  "err.paymentGatewayError",
+  "err.paymentMethodUnavailable",
+  "err.paymentSignatureInvalid",
+  "err.periodInvalid",
   "err.planApiKeys",
   "err.planExport",
   "err.planInvalid",
@@ -378,6 +479,8 @@ export const MESSAGE_KEYS = [
   "err.questionTooLong",
   "err.quotaExceeded",
   "err.rateLimited",
+  "err.refundNotPaid",
+  "err.refundTooLarge",
   "err.registerChallengeFailed",
   "err.registerDomainLimited",
   "err.resendWait",
@@ -387,6 +490,7 @@ export const MESSAGE_KEYS = [
   "err.sessionRevoked",
   "err.shareDisabled",
   "err.shareNotFound",
+  "err.taxCodeInvalid",
   "err.tooManyStreams",
   "err.totpAlreadyEnabled",
   "err.totpInvalid",
@@ -609,6 +713,16 @@ export const MESSAGE_KEYS = [
   "password.mismatch",
   "password.new",
   "password.newRepeat",
+  "payqr.cancel",
+  "payqr.expiredSoon",
+  "payqr.instructions",
+  "payqr.months",
+  "payqr.openGateway",
+  "payqr.orderCode",
+  "payqr.qrAlt",
+  "payqr.simulate",
+  "payqr.title",
+  "payqr.waiting",
   "plan.business.name",
   "plan.business.tagline",
   "plan.free.name",
@@ -680,6 +794,19 @@ export const MESSAGE_KEYS = [
   "reset.resend",
   "reset.subtitle",
   "reset.title",
+  "result.failedBody",
+  "result.failedTitle",
+  "result.invoiceNote",
+  "result.metaTitle",
+  "result.missing",
+  "result.paidBody",
+  "result.paidTitle",
+  "result.pendingBody",
+  "result.pendingLong",
+  "result.pendingTitle",
+  "result.startChat",
+  "result.tryAgain",
+  "result.viewBilling",
   "sales.company",
   "sales.email",
   "sales.message",
@@ -954,6 +1081,23 @@ export type MessageParams = {
   "adminI18n.search": null;
   "adminI18n.title": null;
   "adminI18n.tokensMismatch": { expected: string | number };
+  "adminPay.allStatuses": null;
+  "adminPay.customer": null;
+  "adminPay.filter": null;
+  "adminPay.invoiceRetried": { code: string | number };
+  "adminPay.refund": null;
+  "adminPay.refundAmount": null;
+  "adminPay.refundHint": null;
+  "adminPay.refundReason": null;
+  "adminPay.refundRef": null;
+  "adminPay.refundSaved": { code: string | number };
+  "adminPay.refundSubmit": null;
+  "adminPay.refundTitle": null;
+  "adminPay.retryInvoice": null;
+  "adminPay.revokePlan": null;
+  "adminPay.search": null;
+  "adminPay.title": null;
+  "adminPay.totals": { paid: string | number; refunded: string | number };
   "apiKeys.confirmRevoke": { name: string | number };
   "apiKeys.copy": null;
   "apiKeys.create": null;
@@ -981,15 +1125,40 @@ export type MessageParams = {
   "auth.google": null;
   "auth.loadingSession": null;
   "auth.password": null;
+  "billing.col.amount": null;
+  "billing.col.date": null;
+  "billing.col.invoice": null;
+  "billing.col.method": null;
+  "billing.continuePay": null;
   "billing.grace": { date: string | number };
+  "billing.history": null;
+  "billing.historyEmpty": null;
+  "billing.invoiceDownload": { number: string | number };
+  "billing.invoiceFailed": null;
+  "billing.invoicePending": null;
+  "billing.lookupCode": { code: string | number };
   "billing.manage": null;
   "billing.mock.back": null;
   "billing.mock.badge": null;
   "billing.mock.body": null;
   "billing.mock.submit": null;
   "billing.mock.title": null;
+  "billing.order.canceled": null;
+  "billing.order.expired": null;
+  "billing.order.failed": null;
+  "billing.order.paid": null;
+  "billing.order.pending": null;
+  "billing.order.refunded": null;
   "billing.periodEnd": null;
+  "billing.prepaidNote": null;
+  "billing.profileDesc": null;
+  "billing.profileSaved": null;
+  "billing.profileTitle": null;
   "billing.provider": null;
+  "billing.providerName.manual": null;
+  "billing.providerName.mock": null;
+  "billing.refunded": { amount: string | number };
+  "billing.renew": null;
   "billing.status.active": null;
   "billing.status.canceled": null;
   "billing.status.incomplete": null;
@@ -1000,6 +1169,18 @@ export type MessageParams = {
   "billing.statusLabel": null;
   "billing.success": null;
   "brand.name": null;
+  "buyer.address": null;
+  "buyer.companyName": null;
+  "buyer.email": null;
+  "buyer.emailInvalid": null;
+  "buyer.name": null;
+  "buyer.personalHint": null;
+  "buyer.required": null;
+  "buyer.taxCode": null;
+  "buyer.taxCodeInvalid": null;
+  "buyer.type": null;
+  "buyer.typeCompany": null;
+  "buyer.typePersonal": null;
   "chat.answerError": null;
   "chat.asOf": { date: string | number };
   "chat.closeSidebar": null;
@@ -1062,6 +1243,32 @@ export type MessageParams = {
   "chat.understood": null;
   "chat.viewSource": { n: string | number };
   "chat.watching": { citation: string | number };
+  "checkoutPage.cardHint": null;
+  "checkoutPage.invoiceHint": null;
+  "checkoutPage.invoiceToggle": null;
+  "checkoutPage.method.card": null;
+  "checkoutPage.method.cardDesc": null;
+  "checkoutPage.method.payos": null;
+  "checkoutPage.method.payosDesc": null;
+  "checkoutPage.method.unavailable": null;
+  "checkoutPage.method.vnpay": null;
+  "checkoutPage.method.vnpayDesc": null;
+  "checkoutPage.methodTitle": null;
+  "checkoutPage.pay": null;
+  "checkoutPage.perMonth": { price: string | number };
+  "checkoutPage.period.1": null;
+  "checkoutPage.period.12": null;
+  "checkoutPage.period.3": null;
+  "checkoutPage.periodHint": null;
+  "checkoutPage.periodTitle": null;
+  "checkoutPage.prepaidNote": null;
+  "checkoutPage.sandbox": null;
+  "checkoutPage.save": { pct: string | number };
+  "checkoutPage.summary": null;
+  "checkoutPage.title": null;
+  "checkoutPage.total": null;
+  "checkoutPage.vatExempt": null;
+  "checkoutPage.vatIncluded": { rate: string | number };
   "common.back": null;
   "common.cancel": null;
   "common.close": null;
@@ -1112,11 +1319,24 @@ export type MessageParams = {
   "documents.uploaded": { chunks: string | number; title: string | number };
   "documents.uploading": { name: string | number };
   "documents.yours": null;
+  "einvoice.buyer": null;
+  "einvoice.itemName": { months: string | number; plan: string | number };
+  "einvoice.lookupCode": null;
+  "einvoice.mockTitle": null;
+  "einvoice.number": null;
+  "einvoice.total": null;
+  "einvoice.unit": null;
   "email.friend": null;
   "email.invite.body": { link: string | number; org: string | number };
   "email.invite.subject": { org: string | number };
+  "email.invoice.body": { amount: string | number; link: string | number; lookup: string | number; number: string | number };
+  "email.invoice.subject": { number: string | number };
   "email.lead.body": { company: string | number; email: string | number; lang: string | number; link: string | number; message: string | number; name: string | number; team_size: string | number };
   "email.lead.subject": { company: string | number };
+  "email.renewal.body": { date: string | number; link: string | number; plan: string | number };
+  "email.renewal.expiredBody": { date: string | number; grace: string | number; link: string | number; plan: string | number };
+  "email.renewal.expiredSubject": { plan: string | number };
+  "email.renewal.subject": { days: string | number; plan: string | number };
   "email.reset.body": { link: string | number };
   "email.reset.subject": null;
   "email.verify.body": { link: string | number; name: string | number };
@@ -1133,10 +1353,13 @@ export type MessageParams = {
   "err.apiKeyNoChatScope": null;
   "err.apiKeyNotFound": null;
   "err.apiKeyPublicOnly": null;
+  "err.billingStripeActive": null;
   "err.billingUnavailable": null;
+  "err.buyerFieldRequired": null;
   "err.conversationNotFound": null;
   "err.currentPasswordWrong": null;
   "err.documentNotFound": null;
+  "err.emailInvalid": null;
   "err.emailTaken": null;
   "err.emailUnverifiedFeature": null;
   "err.ephemeralConversationFull": null;
@@ -1170,6 +1393,7 @@ export type MessageParams = {
   "err.noBillingInfo": null;
   "err.notFound": null;
   "err.nothingToRegenerate": null;
+  "err.orderNotFound": null;
   "err.orgNotFound": null;
   "err.ownerNotRemovable": null;
   "err.ownerRoleLocked": null;
@@ -1178,6 +1402,10 @@ export type MessageParams = {
   "err.passwordTooShort": { min: string | number };
   "err.passwordTooSimple": null;
   "err.passwordWrong": null;
+  "err.paymentGatewayError": null;
+  "err.paymentMethodUnavailable": null;
+  "err.paymentSignatureInvalid": null;
+  "err.periodInvalid": null;
   "err.planApiKeys": null;
   "err.planExport": null;
   "err.planInvalid": null;
@@ -1194,6 +1422,8 @@ export type MessageParams = {
   "err.questionTooLong": { max: string | number };
   "err.quotaExceeded": { limit: string | number };
   "err.rateLimited": { seconds: string | number };
+  "err.refundNotPaid": null;
+  "err.refundTooLarge": null;
   "err.registerChallengeFailed": null;
   "err.registerDomainLimited": { seconds: string | number };
   "err.resendWait": null;
@@ -1203,6 +1433,7 @@ export type MessageParams = {
   "err.sessionRevoked": null;
   "err.shareDisabled": null;
   "err.shareNotFound": null;
+  "err.taxCodeInvalid": null;
   "err.tooManyStreams": null;
   "err.totpAlreadyEnabled": null;
   "err.totpInvalid": null;
@@ -1425,6 +1656,16 @@ export type MessageParams = {
   "password.mismatch": null;
   "password.new": null;
   "password.newRepeat": null;
+  "payqr.cancel": null;
+  "payqr.expiredSoon": null;
+  "payqr.instructions": null;
+  "payqr.months": { n: string | number };
+  "payqr.openGateway": null;
+  "payqr.orderCode": null;
+  "payqr.qrAlt": null;
+  "payqr.simulate": null;
+  "payqr.title": null;
+  "payqr.waiting": { time: string | number };
   "plan.business.name": null;
   "plan.business.tagline": null;
   "plan.free.name": null;
@@ -1496,6 +1737,19 @@ export type MessageParams = {
   "reset.resend": null;
   "reset.subtitle": null;
   "reset.title": null;
+  "result.failedBody": null;
+  "result.failedTitle": null;
+  "result.invoiceNote": null;
+  "result.metaTitle": null;
+  "result.missing": null;
+  "result.paidBody": { date: string | number; plan: string | number };
+  "result.paidTitle": null;
+  "result.pendingBody": null;
+  "result.pendingLong": null;
+  "result.pendingTitle": null;
+  "result.startChat": null;
+  "result.tryAgain": null;
+  "result.viewBilling": null;
   "sales.company": null;
   "sales.email": null;
   "sales.message": null;

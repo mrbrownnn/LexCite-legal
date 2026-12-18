@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check, Minus } from "lucide-react";
-import { api, errorMessage } from "@/lib/api";
+import { api } from "@/lib/api";
 import type { Plan, PlanId } from "@/lib/types";
 import { ENTITLEMENT_ROWS, FALLBACK_PLANS, planTagline } from "@/lib/plans";
 import { planName } from "@/lib/format";
@@ -32,7 +32,6 @@ export function PricingClient({ contact = null }: { contact?: "field" | null }) 
   const [plans, setPlans] = useState<Plan[]>(FALLBACK_PLANS);
   const [fallback, setFallback] = useState(false);
   const [busy, setBusy] = useState<PlanId | null>(null);
-  const [error, setError] = useState<string | null>(null);
   // /pricing?contact=field (liên kết "Đề xuất lĩnh vực" ở trang chủ): mở sẵn form liên hệ
   const [contactOpen, setContactOpen] = useState(contact === "field");
   const [contactTopic, setContactTopic] = useState<"field" | null>(contact);
@@ -56,7 +55,6 @@ export function PricingClient({ contact = null }: { contact?: "field" | null }) 
   const current = me?.org.plan;
 
   async function choose(plan: Plan) {
-    setError(null);
     if (plan.id === "free") {
       router.push(status === "authenticated" ? "/chat" : "/register");
       return;
@@ -66,18 +64,14 @@ export function PricingClient({ contact = null }: { contact?: "field" | null }) 
       setContactOpen(true);
       return;
     }
+    // Trang thanh toán: chọn VietQR (PayOS) / VNPay / thẻ quốc tế, kỳ 1/3/12 tháng và thông tin xuất hóa đơn.
+    const checkout = `/checkout?plan=${plan.id}`;
     if (status !== "authenticated") {
-      router.push(`/register?next=${encodeURIComponent("/pricing")}`);
+      router.push(`/register?next=${encodeURIComponent(checkout)}`);
       return;
     }
     setBusy(plan.id);
-    try {
-      const { url } = await api.post<{ url: string }>("/billing/checkout", { plan_id: plan.id });
-      window.location.assign(url);
-    } catch (e) {
-      setError(errorMessage(e));
-      setBusy(null);
-    }
+    router.push(checkout);
   }
 
   return (
@@ -100,11 +94,6 @@ export function PricingClient({ contact = null }: { contact?: "field" | null }) 
           initialMessage={contactTopic === "field" ? t("landing.suggest.prefill") : ""}
         />
       </Modal>
-      {error && (
-        <Alert tone="error" className="mx-auto mb-6 max-w-2xl">
-          {error}
-        </Alert>
-      )}
       <div className="grid gap-4 md:grid-cols-3">
         {plans.map((p) => {
           const highlight = p.id === "pro";

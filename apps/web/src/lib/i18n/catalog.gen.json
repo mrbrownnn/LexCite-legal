@@ -547,6 +547,74 @@
     "en": "The translation must keep exactly these tokens: {expected}",
     "vi": "Bản dịch phải giữ đúng các token: {expected}"
   },
+  "adminPay.allStatuses": {
+    "en": "All statuses",
+    "vi": "Mọi trạng thái"
+  },
+  "adminPay.customer": {
+    "en": "Customer",
+    "vi": "Khách hàng"
+  },
+  "adminPay.filter": {
+    "en": "Filter",
+    "vi": "Lọc"
+  },
+  "adminPay.invoiceRetried": {
+    "en": "The invoice for order {code} is queued again.",
+    "vi": "Đã đưa hóa đơn của đơn {code} vào hàng đợi phát hành."
+  },
+  "adminPay.refund": {
+    "en": "Record refund",
+    "vi": "Ghi nhận hoàn tiền"
+  },
+  "adminPay.refundAmount": {
+    "en": "Refund amount (VND)",
+    "vi": "Số tiền hoàn (VND)"
+  },
+  "adminPay.refundHint": {
+    "en": "Make the refund in the payment gateway or by bank transfer first, then record it here for reconciliation.",
+    "vi": "Thực hiện hoàn tiền trên cổng thanh toán hoặc chuyển khoản ngân hàng trước, rồi ghi nhận tại đây để đối soát."
+  },
+  "adminPay.refundReason": {
+    "en": "Reason",
+    "vi": "Lý do"
+  },
+  "adminPay.refundRef": {
+    "en": "Refund transaction reference",
+    "vi": "Mã giao dịch hoàn tiền"
+  },
+  "adminPay.refundSaved": {
+    "en": "Refund recorded for order {code}.",
+    "vi": "Đã ghi nhận hoàn tiền cho đơn {code}."
+  },
+  "adminPay.refundSubmit": {
+    "en": "Save refund",
+    "vi": "Lưu hoàn tiền"
+  },
+  "adminPay.refundTitle": {
+    "en": "Record a refund",
+    "vi": "Ghi nhận hoàn tiền"
+  },
+  "adminPay.retryInvoice": {
+    "en": "Retry",
+    "vi": "Phát hành lại"
+  },
+  "adminPay.revokePlan": {
+    "en": "Move the organization to the Free plan now",
+    "vi": "Hạ tổ chức về gói Free ngay"
+  },
+  "adminPay.search": {
+    "en": "Order code, email or organization",
+    "vi": "Mã đơn, email hoặc tổ chức"
+  },
+  "adminPay.title": {
+    "en": "Payments & refunds",
+    "vi": "Thanh toán & hoàn tiền"
+  },
+  "adminPay.totals": {
+    "en": "Last 30 days: collected {paid}, refunded {refunded}",
+    "vi": "30 ngày qua: đã thu {paid}, đã hoàn {refunded}"
+  },
   "apiKeys.confirmRevoke": {
     "en": "Revoke the key “{name}”? Systems using this key will stop working.",
     "vi": "Thu hồi khóa “{name}”? Các hệ thống đang dùng khóa này sẽ ngừng hoạt động."
@@ -655,9 +723,53 @@
     "en": "Password",
     "vi": "Mật khẩu"
   },
+  "billing.col.amount": {
+    "en": "Amount",
+    "vi": "Số tiền"
+  },
+  "billing.col.date": {
+    "en": "Date",
+    "vi": "Ngày"
+  },
+  "billing.col.invoice": {
+    "en": "Invoice",
+    "vi": "Hóa đơn"
+  },
+  "billing.col.method": {
+    "en": "Method",
+    "vi": "Phương thức"
+  },
+  "billing.continuePay": {
+    "en": "Continue payment",
+    "vi": "Tiếp tục thanh toán"
+  },
   "billing.grace": {
     "en": "Your last payment failed. You can keep using your current plan until {date}; please update your payment method to avoid interruption.",
     "vi": "Thanh toán gần nhất chưa thành công. Bạn vẫn dùng được gói hiện tại đến {date}; vui lòng cập nhật phương thức thanh toán để không bị gián đoạn."
+  },
+  "billing.history": {
+    "en": "Payment history",
+    "vi": "Lịch sử thanh toán"
+  },
+  "billing.historyEmpty": {
+    "en": "No payments yet.",
+    "vi": "Chưa có giao dịch nào."
+  },
+  "billing.invoiceDownload": {
+    "en": "Invoice {number}",
+    "vi": "Hóa đơn {number}"
+  },
+  "billing.invoiceFailed": {
+    "en": "Being handled manually",
+    "vi": "Đang xử lý thủ công"
+  },
+  "billing.invoicePending": {
+    "en": "Being issued",
+    "vi": "Đang phát hành"
+  },
+  "billing.lookupCode": {
+    "en": "Lookup code: {code}",
+    "vi": "Mã tra cứu: {code}"
   },
   "billing.manage": {
     "en": "Manage billing / cancel plan",
@@ -683,13 +795,69 @@
     "en": "Test checkout",
     "vi": "Thanh toán thử nghiệm"
   },
+  "billing.order.canceled": {
+    "en": "Canceled",
+    "vi": "Đã hủy"
+  },
+  "billing.order.expired": {
+    "en": "Expired",
+    "vi": "Hết hạn"
+  },
+  "billing.order.failed": {
+    "en": "Failed",
+    "vi": "Thất bại"
+  },
+  "billing.order.paid": {
+    "en": "Paid",
+    "vi": "Đã thanh toán"
+  },
+  "billing.order.pending": {
+    "en": "Awaiting payment",
+    "vi": "Chờ thanh toán"
+  },
+  "billing.order.refunded": {
+    "en": "Refunded",
+    "vi": "Đã hoàn tiền"
+  },
   "billing.periodEnd": {
     "en": "Current period ends",
     "vi": "Kỳ hiện tại kết thúc"
   },
+  "billing.prepaidNote": {
+    "en": "Prepaid plans do not auto-renew. We email you 7 days and 1 day before expiry; after the expiry date there is a short grace period before moving to Free (your data is kept).",
+    "vi": "Gói trả trước không tự gia hạn. Chúng tôi gửi email nhắc trước 7 ngày và 1 ngày; sau ngày hết hạn bạn còn vài ngày ân hạn trước khi về gói Free (dữ liệu được giữ nguyên)."
+  },
+  "billing.profileDesc": {
+    "en": "Pre-filled at checkout and used for e-invoices.",
+    "vi": "Dùng để điền sẵn khi thanh toán và xuất hóa đơn điện tử."
+  },
+  "billing.profileSaved": {
+    "en": "Invoice details saved.",
+    "vi": "Đã lưu thông tin xuất hóa đơn."
+  },
+  "billing.profileTitle": {
+    "en": "Invoice details",
+    "vi": "Thông tin xuất hóa đơn"
+  },
   "billing.provider": {
     "en": "Payment provider",
     "vi": "Nhà cung cấp thanh toán"
+  },
+  "billing.providerName.manual": {
+    "en": "Contract (set by admin)",
+    "vi": "Hợp đồng (quản trị đặt)"
+  },
+  "billing.providerName.mock": {
+    "en": "Test",
+    "vi": "Thử nghiệm"
+  },
+  "billing.refunded": {
+    "en": "Refunded {amount}",
+    "vi": "Đã hoàn {amount}"
+  },
+  "billing.renew": {
+    "en": "Renew",
+    "vi": "Gia hạn"
   },
   "billing.status.active": {
     "en": "Active",
@@ -730,6 +898,54 @@
   "brand.name": {
     "en": "Luật Dẫn Nguồn",
     "vi": "Luật Dẫn Nguồn"
+  },
+  "buyer.address": {
+    "en": "Address",
+    "vi": "Địa chỉ"
+  },
+  "buyer.companyName": {
+    "en": "Company name",
+    "vi": "Tên công ty"
+  },
+  "buyer.email": {
+    "en": "Invoice email",
+    "vi": "Email nhận hóa đơn"
+  },
+  "buyer.emailInvalid": {
+    "en": "Invalid email",
+    "vi": "Email không hợp lệ"
+  },
+  "buyer.name": {
+    "en": "Buyer name",
+    "vi": "Họ tên người mua"
+  },
+  "buyer.personalHint": {
+    "en": "Optional for individuals; the invoice uses your account name and email.",
+    "vi": "Cá nhân không bắt buộc điền; hóa đơn vẫn được xuất theo tên và email tài khoản."
+  },
+  "buyer.required": {
+    "en": "Required",
+    "vi": "Bắt buộc"
+  },
+  "buyer.taxCode": {
+    "en": "Tax code (MST)",
+    "vi": "Mã số thuế"
+  },
+  "buyer.taxCodeInvalid": {
+    "en": "Invalid tax code",
+    "vi": "Mã số thuế không hợp lệ"
+  },
+  "buyer.type": {
+    "en": "Buyer type",
+    "vi": "Loại người mua"
+  },
+  "buyer.typeCompany": {
+    "en": "Company / organization",
+    "vi": "Doanh nghiệp / tổ chức"
+  },
+  "buyer.typePersonal": {
+    "en": "Individual",
+    "vi": "Cá nhân"
   },
   "chat.answerError": {
     "en": "Something went wrong while generating the answer. Please try again.",
@@ -979,6 +1195,110 @@
     "en": "Now watching {citation}. We'll let you know when it changes.",
     "vi": "Đã theo dõi {citation}. Mình sẽ báo khi điều khoản thay đổi."
   },
+  "checkoutPage.cardHint": {
+    "en": "You will be taken to a secure card payment page. You can cancel renewal at any time.",
+    "vi": "Bạn sẽ được chuyển sang trang thanh toán thẻ an toàn. Có thể hủy gia hạn bất cứ lúc nào."
+  },
+  "checkoutPage.invoiceHint": {
+    "en": "The e-invoice is emailed to you after a successful payment.",
+    "vi": "Hóa đơn điện tử được gửi qua email sau khi thanh toán thành công."
+  },
+  "checkoutPage.invoiceToggle": {
+    "en": "Issue the invoice to a company / custom details",
+    "vi": "Xuất hóa đơn cho doanh nghiệp / thông tin riêng"
+  },
+  "checkoutPage.method.card": {
+    "en": "International card",
+    "vi": "Thẻ quốc tế"
+  },
+  "checkoutPage.method.cardDesc": {
+    "en": "Visa, Mastercard… renews automatically every month.",
+    "vi": "Visa, Mastercard… tự động gia hạn hằng tháng."
+  },
+  "checkoutPage.method.payos": {
+    "en": "VietQR bank transfer (PayOS)",
+    "vi": "Chuyển khoản VietQR (PayOS)"
+  },
+  "checkoutPage.method.payosDesc": {
+    "en": "Scan the QR code with any Vietnamese banking app; confirmed automatically within seconds.",
+    "vi": "Quét mã QR bằng ứng dụng ngân hàng bất kỳ, xác nhận tự động trong vài giây."
+  },
+  "checkoutPage.method.unavailable": {
+    "en": "Temporarily unavailable",
+    "vi": "Tạm thời chưa khả dụng"
+  },
+  "checkoutPage.method.vnpay": {
+    "en": "VNPay",
+    "vi": "VNPay"
+  },
+  "checkoutPage.method.vnpayDesc": {
+    "en": "Domestic ATM card, bank account or VNPAY-QR.",
+    "vi": "Thẻ ATM nội địa, tài khoản ngân hàng hoặc VNPAY-QR."
+  },
+  "checkoutPage.methodTitle": {
+    "en": "Payment method",
+    "vi": "Phương thức thanh toán"
+  },
+  "checkoutPage.pay": {
+    "en": "Pay now",
+    "vi": "Thanh toán"
+  },
+  "checkoutPage.perMonth": {
+    "en": "{price}/month",
+    "vi": "{price}/tháng"
+  },
+  "checkoutPage.period.1": {
+    "en": "1 month",
+    "vi": "1 tháng"
+  },
+  "checkoutPage.period.12": {
+    "en": "12 months",
+    "vi": "12 tháng"
+  },
+  "checkoutPage.period.3": {
+    "en": "3 months",
+    "vi": "3 tháng"
+  },
+  "checkoutPage.periodHint": {
+    "en": "Paid in advance, no auto-renewal. Longer periods are discounted.",
+    "vi": "Trả trước, không tự gia hạn. Kỳ dài hơn được giảm giá."
+  },
+  "checkoutPage.periodTitle": {
+    "en": "Billing period",
+    "vi": "Kỳ thanh toán"
+  },
+  "checkoutPage.prepaidNote": {
+    "en": "If your plan is still active, the new period starts when the current one ends.",
+    "vi": "Đang còn hạn thì kỳ mới được cộng nối tiếp ngày hết hạn hiện tại."
+  },
+  "checkoutPage.sandbox": {
+    "en": "Test environment: payments are simulated and no money is charged.",
+    "vi": "Môi trường thử nghiệm: thanh toán được giả lập, không trừ tiền thật."
+  },
+  "checkoutPage.save": {
+    "en": "Save {pct}%",
+    "vi": "Tiết kiệm {pct}%"
+  },
+  "checkoutPage.summary": {
+    "en": "Order summary",
+    "vi": "Tóm tắt đơn hàng"
+  },
+  "checkoutPage.title": {
+    "en": "Checkout",
+    "vi": "Thanh toán"
+  },
+  "checkoutPage.total": {
+    "en": "Total",
+    "vi": "Tổng cộng"
+  },
+  "checkoutPage.vatExempt": {
+    "en": "Software services are not subject to VAT.",
+    "vi": "Dịch vụ phần mềm thuộc đối tượng không chịu thuế GTGT."
+  },
+  "checkoutPage.vatIncluded": {
+    "en": "Price includes {rate}% VAT.",
+    "vi": "Giá đã gồm thuế GTGT {rate}%."
+  },
   "common.back": {
     "en": "Back",
     "vi": "Quay lại"
@@ -1179,6 +1499,34 @@
     "en": "Your documents",
     "vi": "Tài liệu của bạn"
   },
+  "einvoice.buyer": {
+    "en": "Buyer",
+    "vi": "Người mua"
+  },
+  "einvoice.itemName": {
+    "en": "Hỏi Luật service — {plan} plan, {months} month(s)",
+    "vi": "Dịch vụ Hỏi Luật — gói {plan}, {months} tháng"
+  },
+  "einvoice.lookupCode": {
+    "en": "Lookup code",
+    "vi": "Mã tra cứu"
+  },
+  "einvoice.mockTitle": {
+    "en": "TEST INVOICE (no legal value)",
+    "vi": "HÓA ĐƠN THỬ NGHIỆM (không có giá trị pháp lý)"
+  },
+  "einvoice.number": {
+    "en": "Invoice number",
+    "vi": "Số hóa đơn"
+  },
+  "einvoice.total": {
+    "en": "Total",
+    "vi": "Tổng tiền thanh toán"
+  },
+  "einvoice.unit": {
+    "en": "Package",
+    "vi": "Gói"
+  },
   "email.friend": {
     "en": "there",
     "vi": "bạn"
@@ -1191,6 +1539,14 @@
     "en": "You're invited to join {org}",
     "vi": "Lời mời tham gia {org}"
   },
+  "email.invoice.body": {
+    "en": "Thank you for your payment. Your e-invoice has been issued:\n\nInvoice number: {number}\nLookup code: {lookup}\nTotal: {amount} VND\n\nDownload: {link}",
+    "vi": "Cảm ơn bạn đã thanh toán. Hóa đơn điện tử đã được phát hành:\n\nSố hóa đơn: {number}\nMã tra cứu: {lookup}\nTổng tiền: {amount} đ\n\nTải hóa đơn: {link}"
+  },
+  "email.invoice.subject": {
+    "en": "E-invoice {number} — Hỏi Luật",
+    "vi": "Hóa đơn điện tử {number} — Hỏi Luật"
+  },
   "email.lead.body": {
     "en": "New Business plan enquiry:\n\nName: {name}\nEmail: {email}\nCompany: {company}\nTeam size: {team_size}\nLanguage: {lang}\n\n{message}\n\nReview it and assign a plan at {link}",
     "vi": "Yêu cầu tư vấn gói Business mới:\n\nHọ tên: {name}\nEmail: {email}\nCông ty: {company}\nSố thành viên: {team_size}\nNgôn ngữ: {lang}\n\n{message}\n\nXem và đặt gói tại {link}"
@@ -1198,6 +1554,22 @@
   "email.lead.subject": {
     "en": "Business plan enquiry: {company}",
     "vi": "Liên hệ gói Business: {company}"
+  },
+  "email.renewal.body": {
+    "en": "Your organization's {plan} plan expires on {date}. Renew now to avoid interruption: {link}",
+    "vi": "Gói {plan} của tổ chức bạn hết hạn vào {date}. Gia hạn để không bị gián đoạn: {link}"
+  },
+  "email.renewal.expiredBody": {
+    "en": "Your {plan} plan expired on {date}. You keep its benefits until {grace}; after that your organization moves to the Free plan (your data is kept). Renew: {link}",
+    "vi": "Gói {plan} đã hết hạn vào {date}. Bạn vẫn dùng được các quyền lợi của gói đến {grace}; sau đó tổ chức sẽ chuyển về gói Free (dữ liệu được giữ nguyên). Gia hạn: {link}"
+  },
+  "email.renewal.expiredSubject": {
+    "en": "Your {plan} plan has expired",
+    "vi": "Gói {plan} đã hết hạn"
+  },
+  "email.renewal.subject": {
+    "en": "Your {plan} plan expires in {days} day(s)",
+    "vi": "Gói {plan} hết hạn sau {days} ngày"
   },
   "email.reset.body": {
     "en": "Click the link below to reset your password (valid for 1 hour, single use):\n{link}\n\nIf you didn't request this, you can ignore this email.",
@@ -1263,9 +1635,17 @@
     "en": "API keys only work with the public API (/api/v1/ask).",
     "vi": "API key chỉ dùng cho API công khai (/api/v1/ask)."
   },
+  "err.billingStripeActive": {
+    "en": "Your organization has an auto-renewing card subscription. Cancel it in the billing portal before paying in advance.",
+    "vi": "Tổ chức đang có gói tự gia hạn bằng thẻ quốc tế. Hủy gói đó trong trang quản lý thanh toán trước khi trả trước."
+  },
   "err.billingUnavailable": {
     "en": "Payments are not configured.",
     "vi": "Thanh toán chưa được cấu hình."
+  },
+  "err.buyerFieldRequired": {
+    "en": "Please complete the company invoice details.",
+    "vi": "Vui lòng điền đủ thông tin xuất hóa đơn cho doanh nghiệp."
   },
   "err.conversationNotFound": {
     "en": "Conversation not found.",
@@ -1278,6 +1658,10 @@
   "err.documentNotFound": {
     "en": "Document not found.",
     "vi": "Không tìm thấy tài liệu."
+  },
+  "err.emailInvalid": {
+    "en": "The email address is not valid.",
+    "vi": "Email không hợp lệ."
   },
   "err.emailTaken": {
     "en": "This email is already registered.",
@@ -1411,6 +1795,10 @@
     "en": "There is no question to regenerate an answer for yet.",
     "vi": "Chưa có câu hỏi nào để tạo lại câu trả lời."
   },
+  "err.orderNotFound": {
+    "en": "Payment order not found.",
+    "vi": "Không tìm thấy đơn thanh toán."
+  },
   "err.orgNotFound": {
     "en": "Organization not found.",
     "vi": "Không tìm thấy tổ chức."
@@ -1442,6 +1830,22 @@
   "err.passwordWrong": {
     "en": "Incorrect password.",
     "vi": "Mật khẩu không đúng."
+  },
+  "err.paymentGatewayError": {
+    "en": "Could not reach the payment gateway. Please try again in a few minutes.",
+    "vi": "Không kết nối được cổng thanh toán. Vui lòng thử lại sau ít phút."
+  },
+  "err.paymentMethodUnavailable": {
+    "en": "This payment method is not available right now.",
+    "vi": "Phương thức thanh toán này hiện chưa khả dụng."
+  },
+  "err.paymentSignatureInvalid": {
+    "en": "The data returned by the payment gateway is not valid.",
+    "vi": "Dữ liệu trả về từ cổng thanh toán không hợp lệ."
+  },
+  "err.periodInvalid": {
+    "en": "Invalid billing period (1, 3 or 12 months).",
+    "vi": "Kỳ thanh toán không hợp lệ (1, 3 hoặc 12 tháng)."
   },
   "err.planApiKeys": {
     "en": "API keys are available on the Business plan.",
@@ -1507,6 +1911,14 @@
     "en": "You're asking too fast. Please try again in {seconds} seconds.",
     "vi": "Bạn gửi câu hỏi quá nhanh. Vui lòng thử lại sau {seconds} giây."
   },
+  "err.refundNotPaid": {
+    "en": "Only paid orders can be refunded.",
+    "vi": "Chỉ hoàn tiền cho đơn đã thanh toán."
+  },
+  "err.refundTooLarge": {
+    "en": "The refund exceeds the amount paid.",
+    "vi": "Số tiền hoàn vượt quá số đã thanh toán."
+  },
   "err.registerChallengeFailed": {
     "en": "We couldn't verify this sign-up request. Please reload the page and try again.",
     "vi": "Không xác minh được yêu cầu đăng ký. Vui lòng tải lại trang rồi thử lại."
@@ -1542,6 +1954,10 @@
   "err.shareNotFound": {
     "en": "This share link doesn't exist.",
     "vi": "Link chia sẻ không tồn tại."
+  },
+  "err.taxCodeInvalid": {
+    "en": "The tax code is not valid.",
+    "vi": "Mã số thuế không hợp lệ."
   },
   "err.tooManyStreams": {
     "en": "Too many answers are streaming from your network at once. Please wait a moment.",
@@ -2431,6 +2847,46 @@
     "en": "Repeat new password",
     "vi": "Nhập lại mật khẩu mới"
   },
+  "payqr.cancel": {
+    "en": "Cancel order",
+    "vi": "Hủy đơn"
+  },
+  "payqr.expiredSoon": {
+    "en": "The code has expired. If you already transferred, the payment is still recorded when it arrives.",
+    "vi": "Mã đã hết hạn. Nếu bạn đã chuyển khoản, hệ thống vẫn tự ghi nhận khi tiền về."
+  },
+  "payqr.instructions": {
+    "en": "Open your banking app, scan the VietQR code and keep the amount and transfer note unchanged.",
+    "vi": "Mở ứng dụng ngân hàng, quét mã VietQR và giữ nguyên số tiền, nội dung chuyển khoản."
+  },
+  "payqr.months": {
+    "en": "{n} month(s)",
+    "vi": "{n} tháng"
+  },
+  "payqr.openGateway": {
+    "en": "Open the PayOS payment page",
+    "vi": "Mở trang thanh toán PayOS"
+  },
+  "payqr.orderCode": {
+    "en": "Order code",
+    "vi": "Mã đơn"
+  },
+  "payqr.qrAlt": {
+    "en": "VietQR payment code",
+    "vi": "Mã VietQR thanh toán"
+  },
+  "payqr.simulate": {
+    "en": "Simulate payment",
+    "vi": "Giả lập đã thanh toán"
+  },
+  "payqr.title": {
+    "en": "Scan to pay",
+    "vi": "Quét mã để thanh toán"
+  },
+  "payqr.waiting": {
+    "en": "Waiting for payment… code valid for {time}",
+    "vi": "Đang chờ thanh toán… mã còn hiệu lực {time}"
+  },
   "plan.business.name": {
     "en": "Business",
     "vi": "Business"
@@ -2714,6 +3170,58 @@
   "reset.title": {
     "en": "Reset password",
     "vi": "Đặt lại mật khẩu"
+  },
+  "result.failedBody": {
+    "en": "The order was canceled, expired or declined by the bank. You have not been charged for it.",
+    "vi": "Đơn đã bị hủy, hết hạn hoặc ngân hàng từ chối. Bạn chưa bị trừ tiền cho đơn này."
+  },
+  "result.failedTitle": {
+    "en": "Payment not completed",
+    "vi": "Thanh toán không thành công"
+  },
+  "result.invoiceNote": {
+    "en": "Your e-invoice will be emailed and shown under Billing.",
+    "vi": "Hóa đơn điện tử sẽ được gửi qua email và hiển thị trong mục Thanh toán."
+  },
+  "result.metaTitle": {
+    "en": "Payment result",
+    "vi": "Kết quả thanh toán"
+  },
+  "result.missing": {
+    "en": "No order code in the link.",
+    "vi": "Không tìm thấy mã đơn trong đường dẫn."
+  },
+  "result.paidBody": {
+    "en": "Your {plan} plan is active until {date}.",
+    "vi": "Gói {plan} đã được kích hoạt đến {date}."
+  },
+  "result.paidTitle": {
+    "en": "Payment successful",
+    "vi": "Thanh toán thành công"
+  },
+  "result.pendingBody": {
+    "en": "Please wait a moment…",
+    "vi": "Vui lòng đợi trong giây lát…"
+  },
+  "result.pendingLong": {
+    "en": "The bank has not confirmed yet. You can close this page: the plan activates automatically when the money arrives and we email your invoice.",
+    "vi": "Ngân hàng chưa xác nhận. Bạn có thể đóng trang này: gói sẽ tự kích hoạt khi tiền về và chúng tôi gửi email hóa đơn."
+  },
+  "result.pendingTitle": {
+    "en": "Confirming your payment",
+    "vi": "Đang xác nhận thanh toán"
+  },
+  "result.startChat": {
+    "en": "Start asking",
+    "vi": "Bắt đầu hỏi đáp"
+  },
+  "result.tryAgain": {
+    "en": "Try again",
+    "vi": "Thử lại"
+  },
+  "result.viewBilling": {
+    "en": "View billing",
+    "vi": "Xem thanh toán"
   },
   "sales.company": {
     "en": "Company / organization",
