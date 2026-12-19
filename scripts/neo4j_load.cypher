@@ -62,3 +62,8 @@ CALL (n, ancestors) {
 }
 REMOVE n:Unresolved SET n:SubProvision
 MERGE (n)-[:THUOC_DIEU]->(p);
+
+// Đích chưa xác định của cạnh chờ xác nhận (uncertain, chưa áp vào hiệu lực): tách khỏi Unresolved.
+MATCH (n:Node) WHERE n.id STARTS WITH '?' REMOVE n:Unresolved SET n:PendingTarget;
+// Văn bản ngoài corpus được nêu tên (ext/<tên>): nhãn riêng.
+MATCH (n:Node) WHERE n.id STARTS WITH 'ext/' REMOVE n:Unresolved SET n:External;
