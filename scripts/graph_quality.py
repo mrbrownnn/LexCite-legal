@@ -218,7 +218,10 @@ def amend_scope(pw: str) -> tuple[int, int, list[str]]:
         if not RE_NAMES_LAW.search(h):
             continue  # tiêu đề không nói sửa văn bản nào (vd. Điều 'Hiệu lực thi hành'): không chấm
         total += n
-        names_target = tdoc in h or (len(title) > 8 and title.lower() in h.lower())
+        # văn bản đích không có trong corpus, chỉ biết tên: id giữ chỗ "ext/<tên>" (core/graph/extract_edges.py)
+        ext_name = tdoc[4:] if tdoc.startswith("ext/") else ""
+        names_target = tdoc in h or (len(title) > 8 and title.lower() in h.lower()) or (
+            bool(ext_name) and ext_name.lower() in h.lower())
         other_ids = [x for x in RE_SO_HIEU.findall(h) if x != tdoc]
         if not names_target and (other_ids or RE_NAMES_LAW.search(h)):
             bad += n
