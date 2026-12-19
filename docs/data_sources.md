@@ -246,3 +246,5 @@ Workflow chạy hằng ngày lúc 02:00 giờ Việt Nam (cron `0 19 * * *` UTC)
 4. Tải corpus và báo cáo lên làm artifact.
 5. Nếu manifest đổi, đẩy nhánh `corpus-update/auto` và mở hoặc cập nhật PR bằng `gh` với `GITHUB_TOKEN`. **Không bao giờ tự merge.** Repo cần bật "Allow GitHub Actions to create and approve pull requests" thì PR mới được tạo; nếu chưa bật, workflow chỉ cảnh báo và vẫn đẩy nhánh.
 
+
+**Giới hạn đã gặp (18/12/2026):** vbpl.vn trả HTTP 403 cho cả `robots.txt` khi request đến từ GitHub-hosted runner. Crawler không crawl host khi không đọc được robots.txt, nên không tải được văn bản nào. Workflow vì vậy có bước kiểm tra truy cập: nếu vbpl.vn chặn, job dừng sớm với cảnh báo và không dựng corpus. Muốn cập nhật thật, đặt biến repo `CORPUS_RUNNER` bằng nhãn của một self-hosted runner truy cập được vbpl.vn. Không vượt rào chặn bằng proxy hay đổi User-Agent.

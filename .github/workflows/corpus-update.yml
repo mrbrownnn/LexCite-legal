@@ -31,14 +31,33 @@ env:
 
 jobs:
   update:
-    runs-on: ubuntu-latest
+    # vbpl.vn trả 403 cho cả robots.txt từ IP của GitHub-hosted runner (đo 18/12/2026). Crawler không crawl host
+    # khi không đọc được robots.txt, nên đặt biến repo CORPUS_RUNNER (ví dụ nhãn của self-hosted runner tại VN)
+    # để job tải được nguồn. Trên ubuntu-latest, job chỉ kiểm tra rồi dừng với cảnh báo.
+    runs-on: ${{ vars.CORPUS_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7
+
+      - name: Kiểm tra truy cập nguồn chính thức
+        id: reach
+        run: |
+          code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 60 -A 'legal-rag-ingest/0.1' https://vbpl.vn/robots.txt || echo 000)
+          echo "vbpl.vn/robots.txt: HTTP $code"
+          if [ "$code" = "200" ]; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+            msg="vbpl.vn không truy cập được từ runner này (robots.txt HTTP $code). Bỏ qua cập nhật corpus; đặt biến repo CORPUS_RUNNER trỏ tới runner truy cập được vbpl.vn."
+            echo "::warning::$msg"
+            { echo "## Cập nhật corpus: bỏ qua"; echo; echo "$msg"; } >> "$GITHUB_STEP_SUMMARY"
+          fi
       - uses: astral-sh/setup-uv@v10.4.2
+        if: steps.reach.outputs.ok == 'true'
         with:
           python-version: "3.12"
       - name: Cài thư viện
+        if: steps.reach.outputs.ok == 'true'
         run: |
           uv venv -p 3.12 .venv
           uv pip install -p .venv/bin/python -e '.[dev]'
@@ -46,6 +65,7 @@ jobs:
       # HTML gốc (data/raw) và corpus của lần chạy trước: cache bất biến nên mỗi lần lưu một khóa mới,
       # khôi phục bản gần nhất theo tiền tố. ETag/Last-Modified trong *.meta.json giúp không tải lại trang không đổi.
       - name: Khôi phục data/raw và corpus trước
+        if: steps.reach.outputs.ok == 'true'
         uses: actions/cache/restore@v5
         with:
           path: |
@@ -55,6 +75,7 @@ jobs:
           restore-keys: corpus-raw-
 
       - name: Chạy update_job
+        if: steps.reach.outputs.ok == 'true'
         id: update
         run: |
           mkdir -p out
@@ -77,7 +98,7 @@ jobs:
           PY
 
       - name: Lưu data/raw và corpus vào cache
-        if: always() && steps.update.outcome == 'success'
+        if: steps.reach.outputs.ok == 'true' && (always() && steps.update.outcome == 'success')
         uses: actions/cache/save@v5
         with:
           path: |
@@ -86,6 +107,7 @@ jobs:
           key: corpus-raw-${{ github.run_id }}
 
       - name: Eval gate (corpus thật, offline)
+        if: steps.reach.outputs.ok == 'true'
         id: gate
         continue-on-error: true
         run: |
@@ -99,7 +121,7 @@ jobs:
           cat out/eval_real_offline.md >> "$GITHUB_STEP_SUMMARY"
 
       - name: Lưu corpus và báo cáo (artifact)
-        if: always()
+        if: steps.reach.outputs.ok == 'true' && (always())
         uses: actions/upload-artifact@v7
         with:
           name: corpus-real-${{ steps.update.outputs.today }}
@@ -110,7 +132,7 @@ jobs:
           retention-days: 30
 
       - name: Mở / cập nhật PR khi manifest đổi
-        if: steps.update.outcome == 'success'
+        if: steps.reach.outputs.ok == 'true' && (steps.update.outcome == 'success')
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GATE: ${{ steps.gate.outcome }}
@@ -142,7 +164,7 @@ jobs:
           fi
 
       - name: Gate thất bại
-        if: steps.gate.outcome == 'failure'
+        if: steps.reach.outputs.ok == 'true' && (steps.gate.outcome == 'failure')
         run: |
           echo "::error::Eval gate trên corpus thật không đạt (xem out/eval_real_offline.md trong artifact)."
           exit 1
