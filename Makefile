@@ -6,7 +6,7 @@ COMPOSE ?= docker compose
 DEV_DATABASE_URL ?= postgresql://legal:legal@localhost:5433/legal
 DEV_REDIS_URL ?= redis://localhost:6380/0
 
-.PHONY: help dev up down logs graph-up graph-load ingest ingest-pg eval eval-gate test lint fmt migrate jobs-daily alert-check \
+.PHONY: help dev up down logs seed-users graph-up graph-load ingest ingest-pg eval eval-gate test lint fmt migrate jobs-daily alert-check \
         backup verify-backup restore models-up obs-up install e2e
 
 help: ## Liệt kê các lệnh
@@ -40,6 +40,9 @@ models-up: ## Bật TEI bge-m3 + bge-reranker-v2-m3 (profile models) và cho api
 
 obs-up: ## Bật otel-collector + Jaeger + Prometheus + Grafana (profile observability) và cho api xuất span
 	OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4318 $(COMPOSE) --profile observability up -d
+
+seed-users: ## Tạo tài khoản test dev (*@example.com, mật khẩu MockTest@2026; chỉ chạy khi ENV=dev/test)
+	$(PY) -m scripts.seed_dev_users
 
 graph-up: ## Bật Neo4j (profile graph) tại http://localhost:7474
 	$(COMPOSE) --profile graph up -d --wait neo4j
