@@ -37,6 +37,14 @@ RE_AFTER_NHU_SAU = re.compile(r"như sau\s*:\s*(.*)", re.DOTALL)
 RE_QUOTED_PHRASE = re.compile(r"[“\"]([^”\"]+)[”\"]")
 RE_DIEU_HEAD = re.compile(r"^(?:Điều|ĐIỀU)\s+(\d+[a-zA-Z]?)\b")
 _ORDER = {EdgeType.THAY_THE: 0, EdgeType.SUA_DOI_BO_SUNG: 1, EdgeType.BAI_BO: 2}
+# Nội dung là điều khoản hiệu lực ("Luật này có hiệu lực thi hành từ ngày ..."): chỉ hợp lệ khi điều khoản bị sửa
+# cũng là điều khoản hiệu lực (Điều "Hiệu lực thi hành"); nếu không, đó là dấu hiệu trích nhầm đích / nhầm đoạn.
+RE_EFFECT_CLAUSE = re.compile(
+    r"^(?:\d+[a-z]?\.\s*|[a-zđ]\)\s*)?(?:Bộ luật|Luật|Nghị định|Thông tư(?: liên tịch)?|Nghị quyết|Pháp lệnh|Quyết định)"
+    r"\s+này\s+có hiệu lực(?:\s+thi hành)?\b", re.IGNORECASE)
+RE_EFFECT_HEADING = re.compile(
+    r"^(?:Điều|ĐIỀU)\s+\S+\s+(?:.*hiệu lực thi hành|.*điều khoản thi hành|hiệu lực(?:\s+và\s+.*thi hành)?\s*$)",
+    re.IGNORECASE)
 
 
 def _min_date(a: date | None, b: date | None) -> date | None:
@@ -278,6 +286,14 @@ class _Applier:
                 self.new_version(anc, new_text, when, by, c)
         self.mark_partial(e.dst.split(":")[0])
 
+    def is_effect_provision(self, pid: str) -> bool:
+        """Điều khoản thuộc Điều "Hiệu lực thi hành" (hoặc chính nó là câu "... này có hiệu lực ...")."""
+        dieu = ":".join(pid.split(":")[:2])
+        heading = (self.corpus.articles.get(dieu) or "").split("\n", 1)[0]
+        if RE_EFFECT_HEADING.match(heading):
+            return True
+        return any(RE_EFFECT_CLAUSE.match(c.text or "") for c in self.corpus.chunks_for_provision(pid))
+
     def amend(self, e: Edge) -> None:
         if e.dst.startswith("ext/"):
             return  # văn bản bị sửa không có trong corpus (chỉ biết tên): không có gì để áp dụng
@@ -294,6 +310,8 @@ class _Applier:
         # Một câu dẫn sửa nhiều điều khoản: lấy đúng đoạn của điều khoản này.
         if sum(1 for x in self.corpus.out_edges(e.src, {EdgeType.SUA_DOI_BO_SUNG}) if x.method != "replace_phrase") > 1:
             body = segment_for(body, comp) or body
+        if RE_EFFECT_CLAUSE.match(body) and not self.is_effect_provision(e.dst):
+            return
         old = self.current(e.dst, when)
         template = next((c for c in old if c.provision_id == e.dst), old[0] if old else None)
 

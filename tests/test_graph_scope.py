@@ -89,3 +89,24 @@ def test_omnibus_law_versions_only_on_named_targets():
                       ("45/2099/QH99:D56", "Thời hạn gốc."), ("45/2099/QH99:D16:K3", "Khoản 3 gốc của Bộ luật.")]:
         assert any(text in x.text for x in c.chunks_for_provision(pid, later)), pid
     assert not any(ch.doc_id.startswith("ext/") for ch in c.chunks.values())
+
+
+def test_effectiveness_clause_is_not_applied_to_a_non_effectiveness_provision():
+    goc = _law("31/2099/QH99", "Luật Đất đai thử", (
+        "Điều 197. Đất xây dựng khu chung cư\n1. Đất khu chung cư gốc.\n"
+        "Điều 252. Hiệu lực thi hành\n1. Luật này có hiệu lực thi hành từ ngày 01 tháng 01 năm 2100."))
+    sua = _law("43/2099/QH99", "Luật sửa đổi Luật Đất đai thử", (
+        "Điều 1. Sửa đổi, bổ sung một số điều của Luật Đất đai thử số 31/2099/QH99\n"
+        "1. Sửa đổi, bổ sung khoản 1 Điều 197 như sau:\n\"1. Luật này có hiệu lực thi hành từ ngày 01 tháng 8 năm 2099.\".\n"
+        "2. Sửa đổi, bổ sung khoản 1 Điều 252 như sau:\n\"1. Luật này có hiệu lực thi hành từ ngày 01 tháng 8 năm 2099.\".\n"
+        "Điều 2. Hiệu lực thi hành\nLuật này có hiệu lực thi hành từ ngày 01 tháng 7 năm 2099."))
+    c = _corpus(
+        (_doc("31/2099/QH99", "Luật Đất đai thử", issued=date(2099, 1, 1), eff=date(2100, 1, 1)), goc),
+        (_doc("43/2099/QH99", "Luật sửa đổi Luật Đất đai thử", issued=date(2099, 6, 1), eff=date(2099, 7, 1),
+              extra={"amends": ["31/2099/QH99"]}), sua),
+    )
+    at = date(2101, 1, 1)
+    # Nội dung là điều khoản hiệu lực nhưng đích không phải Điều "Hiệu lực thi hành": không áp dụng.
+    assert [x.text for x in c.chunks_for_provision("31/2099/QH99:D197:K1", at)] == ["1. Đất khu chung cư gốc."]
+    assert [x.text for x in c.chunks_for_provision("31/2099/QH99:D252:K1", at)] == [
+        "1. Luật này có hiệu lực thi hành từ ngày 01 tháng 8 năm 2099."]
