@@ -6,7 +6,7 @@ COMPOSE ?= docker compose
 DEV_DATABASE_URL ?= postgresql://legal:legal@localhost:5433/legal
 DEV_REDIS_URL ?= redis://localhost:6380/0
 
-.PHONY: help dev up down logs seed-users graph-up graph-load ingest ingest-pg eval eval-gate test lint fmt migrate jobs-daily alert-check \
+.PHONY: help dev up down logs seed-users graph-up graph-load graph-quality ingest ingest-pg eval eval-gate test lint fmt migrate jobs-daily alert-check \
         backup verify-backup restore models-up obs-up install e2e
 
 help: ## Liệt kê các lệnh
@@ -50,6 +50,9 @@ graph-up: ## Bật Neo4j (profile graph) tại http://localhost:7474
 graph-load: ## Xuất corpus (CORPUS=data/corpus.real.json) ra CSV và nạp vào Neo4j
 	$(PY) -m scripts.export_neo4j --corpus $(or $(CORPUS),data/corpus.real.json) --out data/neo4j/import
 	$(COMPOSE) --profile graph exec -T neo4j cypher-shell -u neo4j -p $${NEO4J_PASSWORD:-legalgraph} -f /scripts/neo4j_load.cypher
+
+graph-quality: ## Đo chất lượng topology graph bằng Cypher (cần make graph-up && make graph-load)
+	$(PY) -m scripts.graph_quality --out eval/results/graph_topology.md
 
 ingest: ## Dựng data/corpus.json từ data/manifest.jsonl
 	$(PY) -m core.ingest.cli --manifest data/manifest.jsonl --out data/corpus.json
