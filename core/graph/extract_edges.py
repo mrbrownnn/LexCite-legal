@@ -245,6 +245,8 @@ RE_EFFECT_ARTICLE = re.compile(
     r"^\s*(?:Hiệu lực|Điều khoản thi hành|(?:Quy định|Điều khoản)\s+chuyển tiếp|Tổ chức thực hiện"
     r"|Trách nhiệm thi hành)", re.IGNORECASE)
 RE_NAME_TAIL = re.compile(r"\s+(?:như sau|số\s+\S|đã\s+(?:được\s+)?sửa đổi|được\s+sửa đổi|ngày\s+\d).*$")
+RE_SCOPE_ARTICLE = re.compile(r"^\s*Phạm vi điều chỉnh", re.IGNORECASE)
+RE_AMEND_ARTICLE = re.compile(r"^\s*(?:Sửa đổi|Bổ sung|Bãi bỏ|Thay thế|Thay|Bỏ)\b")
 
 
 def external_doc_id(kind: str, name: str) -> str:
@@ -365,7 +367,10 @@ def _preferring(resolve: DocResolver, prefer: tuple[str, ...], before) -> DocRes
     return r
 
 
-def extract_edges(parsed: ParseResult, doc: Document, resolve: DocResolver) -> ExtractResult:
+def extract_edges(parsed: ParseResult, doc: Document, resolve: DocResolver,
+                  has_article: Callable[[str], bool] | None = None) -> ExtractResult:
+    """`has_article(id Điều)`: Điều có trong corpus không (để gán dẫn chiếu không ghi tên văn bản của văn bản
+    hướng dẫn về luật được hướng dẫn). Không truyền: coi như Điều của văn bản được hướng dẫn có tồn tại."""
     res = ExtractResult()
     by_id = parsed.by_id()
     this = doc.doc_id
@@ -385,6 +390,7 @@ def extract_edges(parsed: ParseResult, doc: Document, resolve: DocResolver) -> E
         return next((a for a in ancestors(n) if a.level == NodeLevel.DIEU), None)
 
     # --- Văn bản hướng dẫn: phần căn cứ + Điều 1 phạm vi điều chỉnh (bỏ câu "Căn cứ ...").
+    guided: set[str] = set()
     scope_lines = parsed.preamble.splitlines()
     articles = parsed.articles()
     if articles:
@@ -402,6 +408,27 @@ def extract_edges(parsed: ParseResult, doc: Document, resolve: DocResolver) -> E
             for t in targets:
                 e = Edge(this, t, EdgeType.HUONG_DAN, evidence=m.group(0)[:300], confidence=0.8 if refs else 0.6)
                 (res.edges if refs else res.uncertain).append(e)
+                guided.add(target_doc)
+    guided.update(g for g in doc.extra.get("guides") or () if g != this)
+
+    def implicit_target(dst: str, dieu_id: str | None, in_scope: bool) -> tuple[str | None, bool]:
+        """Dẫn chiếu không ghi tên văn bản trong văn bản hướng dẫn: (đích, chắc chắn?).
+
+        Trong Điều "Phạm vi điều chỉnh", hoặc khi Điều được dẫn không có trong văn bản này nhưng có trong luật
+        được hướng dẫn, "khoản 5 Điều 118" là của luật được hướng dẫn (nếu chỉ có đúng một luật)."""
+        art = ":".join(dst.split(":")[:2])
+        if not guided or art == dieu_id or dst.split(":")[0] != this:
+            return dst, True
+        missing = art not in by_id
+        if not (in_scope or missing):
+            return dst, True
+        if len(guided) != 1:
+            return dst, not missing
+        g = next(iter(guided))
+        g_dst = g + dst[len(this):]
+        if has_article is not None and not has_article(g + art[len(this):]):
+            return dst, not missing
+        return g_dst, True
 
     # Khối sửa đổi nhiều điểm/khoản của một Điều: node_id -> id Điều bị sửa (ngữ cảnh cho câu dẫn con).
     container_ctx: dict[str, str] = {}
@@ -517,13 +544,27 @@ def extract_edges(parsed: ParseResult, doc: Document, resolve: DocResolver) -> E
         # --- Dẫn chiếu trong cùng văn bản hoặc sang văn bản khác (bỏ qua câu dẫn sửa đổi/bãi bỏ).
         if not amending:
             plain = _strip_quotes(text)
+            in_scope = dieu is not None and bool(RE_SCOPE_ARTICLE.match(dieu.title or ""))
+            # Trong Điều sửa đổi ("Điều 7. Thay thế ... cụm từ tại các nghị định ..."), dẫn chiếu không ghi tên văn bản
+            # là của văn bản bị sửa mà Điều / khoản chứa nó nêu tên.
+            in_amend_article = dieu is not None and bool(RE_AMEND_ARTICLE.match(dieu.title or ""))
+            amended = amend_doc() if in_amend_article else None
             for m in RE_DAN_CHIEU.finditer(plain):
                 tgt_doc = _resolve_target_doc(m, this, this, resolve)
                 if not tgt_doc:
                     continue
+                unqualified = not m.group("kind")
                 for dst in _refs_in(m.group("span"), this, tgt_doc, resolve, enclosing):
+                    sure = True
+                    if unqualified and amended and amended != this and dst.split(":")[0] == this \
+                            and ":".join(dst.split(":")[:2]) != (dieu.node_id if dieu is not None else None):
+                        dst = amended + dst[len(this):]
+                    elif unqualified:
+                        dst, sure = implicit_target(dst, dieu.node_id if dieu is not None else None, in_scope)
                     if dst != node.node_id and not node.node_id.startswith(dst + ":"):
-                        res.edges.append(Edge(node.node_id, dst, EdgeType.DAN_CHIEU, evidence=m.group(0)[:300]))
+                        e = Edge(node.node_id, dst, EdgeType.DAN_CHIEU, evidence=m.group(0)[:300],
+                                 confidence=1.0 if sure else 0.4)
+                        (res.edges if sure else res.uncertain).append(e)
             khoan = node if node.level == NodeLevel.KHOAN else next(
                 (a for a in parents if a.level == NodeLevel.KHOAN), None)
             if khoan is not None:

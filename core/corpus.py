@@ -72,8 +72,13 @@ class Corpus:
         self.edges, self.uncertain_edges = [], []
         from core.graph.manifest_edges import confirmed_by_manifest, manifest_edges, reconcile
 
+        article_ids = {n.node_id for p in self._parsed.values() for n in p.articles()}
+
+        def has_article(aid: str) -> bool:
+            return aid in article_ids
+
         for doc_id, parsed in self._parsed.items():
-            r = extract_edges(parsed, self.docs[doc_id], self.resolve_doc)
+            r = extract_edges(parsed, self.docs[doc_id], self.resolve_doc, has_article)
             self.edges += r.edges
             self.uncertain_edges += r.uncertain
         # Metadata chính thức (manifest) thắng regex: cạnh thay thế cả văn bản trái với nó -> uncertain;
