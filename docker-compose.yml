@@ -160,6 +160,27 @@ services:
     ports:
       - "127.0.0.1:3001:3000"
 
+  # ---------- profile "graph": Neo4j để khám phá graph pháp lý bằng Cypher (hệ thống chạy không cần nó).
+  # make graph-up rồi make graph-load; mở http://localhost:7474 (neo4j / NEO4J_PASSWORD).
+  neo4j:
+    profiles: ["graph"]
+    image: neo4j:5-community
+    environment:
+      NEO4J_AUTH: neo4j/${NEO4J_PASSWORD:-legalgraph}
+      NEO4J_server_memory_heap_max__size: 1G
+    ports:
+      - "127.0.0.1:7474:7474"
+      - "127.0.0.1:7687:7687"
+    volumes:
+      - neo4jdata:/data
+      - ./data/neo4j/import:/import:ro
+      - ./scripts/neo4j_load.cypher:/scripts/neo4j_load.cypher:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:7474 >/dev/null || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
 volumes:
   pgdata:
   redisdata:
@@ -167,3 +188,4 @@ volumes:
   tei-models:
   promdata:
   grafanadata:
+  neo4jdata:
