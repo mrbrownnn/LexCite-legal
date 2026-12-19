@@ -257,6 +257,8 @@ class _Applier:
         return when
 
     def repeal(self, e: Edge) -> None:
+        if e.dst.startswith("ext/"):
+            return
         if e.dst in self.docs:
             return self.replace_doc(e)
         when = self.event_date(e)
@@ -277,6 +279,8 @@ class _Applier:
         self.mark_partial(e.dst.split(":")[0])
 
     def amend(self, e: Edge) -> None:
+        if e.dst.startswith("ext/"):
+            return  # văn bản bị sửa không có trong corpus (chỉ biết tên): không có gì để áp dụng
         when = self.event_date(e)
         by = e.src.split(":")[0]
         base_id = e.dst.split(":")[0]

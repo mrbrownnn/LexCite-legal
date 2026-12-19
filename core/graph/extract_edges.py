@@ -240,38 +240,86 @@ def _first_line(text: str) -> str:
 
 
 RE_OF_DOC = re.compile(r"của\s+(?P<kind>" + DOC_KIND + r")(?P<name>[^,;.:()“”\"]*)")
+# Điều "Hiệu lực thi hành" / chuyển tiếp / tổ chức thực hiện: không bao giờ là câu dẫn sửa đổi điều khoản.
+RE_EFFECT_ARTICLE = re.compile(
+    r"^\s*(?:Hiệu lực|Điều khoản thi hành|(?:Quy định|Điều khoản)\s+chuyển tiếp|Tổ chức thực hiện"
+    r"|Trách nhiệm thi hành)", re.IGNORECASE)
+RE_NAME_TAIL = re.compile(r"\s+(?:như sau|số\s+\S|đã\s+(?:được\s+)?sửa đổi|được\s+sửa đổi|ngày\s+\d).*$")
+
+
+def external_doc_id(kind: str, name: str) -> str:
+    """Id giữ chỗ cho văn bản được nêu tên nhưng không có trong corpus (không có số hiệu): "ext/Luật Lưu trữ"."""
+    return "ext/" + re.sub(r"\s+", " ", f"{kind} {name}").strip()
+
+
+def _named_target(txt: str, doc: Document, resolve: DocResolver) -> str | None:
+    """Văn bản (khác văn bản đang xét) mà một câu dẫn / tiêu đề sửa đổi nêu đích danh, None nếu không nêu.
+
+    "... Điều 197 của Luật Nhà ở số 27/2023/QH15"            -> 27/2023/QH15 (theo số hiệu)
+    "Sửa đổi, bổ sung một số điều của Luật Lưu trữ"           -> doc_id khớp tên, hoặc "ext/Luật Lưu trữ"
+    "... của Luật Kế toán số 88/2015/QH13 đã được sửa đổi, bổ sung một số điều theo Luật số 38/2019/QH14"
+                                                              -> 88/2015/QH13 (bỏ danh sách văn bản sửa đổi)
+    """
+    t = _drop_amended_lists(txt or "")
+    for m in RE_SO_HIEU.finditer(t):
+        if m.group(0) != doc.doc_id:
+            return resolve("", m.group(0)) or m.group(0)
+    for m in RE_OF_DOC.finditer(t):
+        name = RE_NAME_TAIL.sub("", m.group("name")).strip()
+        if not name or name.startswith("này"):
+            continue
+        r = resolve(f"{m.group('kind')} {name}", None)
+        if r == doc.doc_id:
+            continue
+        return r or external_doc_id(m.group("kind"), name)
+    return None
 
 
 def _amend_target_doc(node: Node, parents: list[Node], doc: Document, preamble: str,
                       resolve: DocResolver) -> str | None:
-    """Văn bản bị sửa đổi: tìm số hiệu / tên văn bản ở câu dẫn của nút, rồi các nút cha, tên văn bản, phần căn cứ."""
-    own = [node.title if node.level == NodeLevel.DIEU else "", _first_line(node.text)]
-    for txt in own:
-        # Câu dẫn của chính nút nêu tên văn bản ("... Điều 5 của Luật Thuế giá trị gia tăng"): dùng đúng văn bản đó,
-        # kể cả khi không có trong corpus (None), thay vì rơi về văn bản sửa đổi chính ở tiêu đề.
-        if RE_SO_HIEU.search(txt or ""):
+    """Văn bản bị sửa đổi bởi một câu dẫn.
+
+    Tìm từ trong ra ngoài: câu dẫn của chính nút, rồi các nút cha (tiêu đề Điều, câu dẫn khoản, tiêu đề
+    Chương/Mục). Nút gần nhất nêu tên văn bản quyết định — kể cả khi văn bản đó không có trong corpus (trả về
+    số hiệu hoặc id "ext/..."), để Điều 2 của một luật sửa nhiều luật không rơi về luật ở Điều 1 / tên văn bản.
+    Không nút nào nêu tên: văn bản bị sửa duy nhất (trường `amends` chính thức hoặc tên văn bản sửa đổi), rồi
+    phần căn cứ. Văn bản sửa nhiều văn bản mà câu dẫn không nêu tên: None (không đoán).
+    """
+    for n in (node, *parents):
+        heads = [n.title] if n.level != NodeLevel.KHOAN and n.level != NodeLevel.DIEM else []
+        heads.append(_first_line(n.text))
+        for h in heads:
+            if h and (t := _named_target(fix_so_hieu_typos(h, resolve, tuple(doc.extra.get("amends") or ())),
+                                         doc, resolve)):
+                return t
+    amends = [a for a in doc.extra.get("amends") or () if a != doc.doc_id]
+    # "(đã được sửa đổi bởi Nghị định số X)": văn bản sửa đổi văn bản bị sửa, không phải văn bản bị sửa thứ hai.
+    title = _drop_amended_lists(re.sub(r"\([^)]*\)", " ", doc.title or ""))
+    title_named = []
+    for m in RE_SO_HIEU.finditer(title):
+        if m.group(0) != doc.doc_id:
+            title_named.append(resolve("", m.group(0)) or m.group(0))
+    if not title_named:
+        for m in RE_OF_DOC.finditer(title):
+            # "Luật sửa đổi ... của Bộ luật Lao động, Luật Lưu trữ và Luật Việc làm": tên văn bản đầu tiên +
+            # số văn bản được liệt kê (dấu phẩy / "và" trước một loại văn bản).
+            rest = title[m.start("kind"):]
+            parts = re.split(r"\s*(?:,|\bvà\b)\s*(?=(?:" + DOC_KIND + r")\b)", rest)
+            for part in parts:
+                pm = re.match(r"(?P<kind>" + DOC_KIND + r")(?P<name>.*)", part)
+                name = RE_NAME_TAIL.sub("", pm.group("name")).strip() if pm else ""
+                if name and not name.startswith("này"):
+                    r = resolve(f"{pm.group('kind')} {name}", None)
+                    if r != doc.doc_id:
+                        title_named.append(r or external_doc_id(pm.group("kind"), name))
             break
-        for m in RE_OF_DOC.finditer(txt or ""):
-            name = m.group("name").strip()
-            if name and not name.startswith("này"):
-                r = resolve(f"{m.group('kind')} {name}", None)
-                return r if r != doc.doc_id else None
-    texts = [_first_line(node.text)]
-    for p in parents:
-        texts.append(f"{p.title} {_first_line(p.text)}")
-    texts.append(doc.title)
-    for txt in texts:
-        if not txt:
-            continue
-        for m in RE_SO_HIEU.finditer(txt):
-            if m.group(0) != doc.doc_id:
-                return resolve("", m.group(0)) or m.group(0)
-        for m in RE_OF_DOC.finditer(txt):
-            name = m.group("name").strip()
-            if name.startswith("này") or not name:
-                continue
-            if (r := resolve(f"{m.group('kind')} {name}", None)) and r != doc.doc_id:
-                return r
+    title_named = list(dict.fromkeys(title_named))
+    if len(title_named) > 1 or len(amends) > 1:
+        return None
+    if title_named:
+        return title_named[0]
+    if amends:
+        return amends[0]
     # Phần căn cứ thường liệt kê nhiều văn bản: ưu tiên số hiệu có trong corpus.
     sos = [s for s in RE_SO_HIEU.findall(preamble or "") if s != doc.doc_id]
     for s in sos:
@@ -389,8 +437,9 @@ def extract_edges(parsed: ParseResult, doc: Document, resolve: DocResolver) -> E
             return _amend_target_doc(node, parents, doc, parsed.preamble, resolve)
 
         # --- Sửa đổi, bổ sung (chỉ ở văn bản sửa đổi; câu dẫn kết thúc bằng "như sau:").
-        m = RE_SUA_DOI.match(head) or RE_SUA_DOI_PASSIVE.match(head)
-        if m is None and (ctx is not None or quoted_follows(node, head)):
+        in_effect_article = dieu is not None and bool(RE_EFFECT_ARTICLE.match(dieu.title or ""))
+        m = None if in_effect_article else (RE_SUA_DOI.match(head) or RE_SUA_DOI_PASSIVE.match(head))
+        if m is None and not in_effect_article and (ctx is not None or quoted_follows(node, head)):
             m = RE_SUA_DOI_CHILD.match(head)
         body = _lower_ref(m.group("body")) if m else ""
         if m and ctx is not None and "Điều" not in body:
@@ -424,7 +473,7 @@ def extract_edges(parsed: ParseResult, doc: Document, resolve: DocResolver) -> E
         # --- Thay / bỏ cụm từ.
         raw_head = text.split("\n", 1)[0]
         for rx in (RE_THAY_CUM_TU, RE_BO_CUM_TU):
-            for m in rx.finditer(raw_head):
+            for m in ([] if in_effect_article else rx.finditer(raw_head)):
                 amending = True
                 target_doc = amend_doc()
                 for dst in _refs_in(m.group("body"), this, target_doc, resolve):

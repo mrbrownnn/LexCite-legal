@@ -265,7 +265,8 @@ def test_passive_amendment_title_without_colon_and_pre_effective_amendment():
     amend = {(e.src, e.dst) for e in c.edges if e.type == EdgeType.SUA_DOI_BO_SUNG}
     assert ("26/2012/QH13:D1:K1", "04/2007/QH12:D19:K1") in amend
     assert ("09/2026/QH16:D1", "109/2025/QH15:D7:K1") in amend
-    assert not any(src == "09/2026/QH16:D2" for src, _ in amend)  # Luật Thuế GTGT không có trong corpus
+    # Luật Thuế GTGT không có trong corpus: cạnh trỏ tới id giữ chỗ, không rơi về văn bản khác
+    assert {dst for src, dst in amend if src == "09/2026/QH16:D2"} == {"ext/Luật Thuế giá trị gia tăng:D7:K1"}
     assert [x.text for x in c.chunks_for_provision("04/2007/QH12:D19:K1", date(2014, 1, 1))] == [
         "1. Mức giảm trừ là 9 triệu đồng/tháng."]
     # Sửa trước khi luật gốc có hiệu lực: bản gốc không bao giờ áp dụng, không có hai phiên bản song song.
