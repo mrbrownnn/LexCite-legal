@@ -7,6 +7,7 @@
 #   CONFIRM=yes scripts/restore.sh FILE  # không hỏi (dùng trong script)
 #   scripts/restore.sh FILE --dry-run    # chỉ bước 1 (giống verify_backup.sh nhưng giữ DB tạm)
 # Nên dừng api trước khi hoán đổi (docker compose stop api), rồi khởi động lại.
+# shellcheck source=scripts/_pg.sh
 source "$(dirname "$0")/_pg.sh"
 
 file="${1:-}"

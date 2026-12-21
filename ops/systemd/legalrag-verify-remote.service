@@ -1,0 +1,15 @@
+# Diễn tập khôi phục từ bản off-site (tải về, giải mã, pg_restore vào DB tạm, kiểm tra số dòng) — chứng minh
+# bản sao ngoài máy chủ dùng được. Với age cần BACKUP_AGE_IDENTITY (tốt nhất chạy trên máy khác máy chủ production).
+[Unit]
+Description=legal-rag weekly restore drill from off-site backup
+After=docker.service
+Requires=docker.service
+OnFailure=legalrag-alert.service
+
+[Service]
+Type=oneshot
+User=deploy
+WorkingDirectory=/srv/legalrag
+EnvironmentFile=/etc/legalrag/backup.env
+Environment=VERIFY_FROM_REMOTE=1
+ExecStart=/srv/legalrag/scripts/verify_backup.sh

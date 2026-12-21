@@ -1,0 +1,16 @@
+# pg_dump + mã hóa + đẩy off-site + diễn tập khôi phục bản vừa tạo (scripts/backup.sh, scripts/verify_backup.sh).
+# Biến: /etc/legalrag/backup.env (quyền 600): BACKUP_REMOTE, BACKUP_PASSPHRASE hoặc BACKUP_AGE_RECIPIENTS,
+# AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY / AWS_ENDPOINT_URL (s3://) hoặc RCLONE_CONFIG_* (rclone), BACKUP_KEEP ...
+[Unit]
+Description=legal-rag Postgres backup (encrypted, off-site)
+After=docker.service
+Requires=docker.service
+OnFailure=legalrag-alert.service
+
+[Service]
+Type=oneshot
+User=deploy
+WorkingDirectory=/srv/legalrag
+EnvironmentFile=/etc/legalrag/backup.env
+ExecStart=/srv/legalrag/scripts/backup.sh
+ExecStart=/srv/legalrag/scripts/verify_backup.sh
