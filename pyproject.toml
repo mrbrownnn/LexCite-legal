@@ -5,6 +5,7 @@ description = "Hỏi đáp pháp luật Việt Nam có dẫn nguồn (RAG + know
 requires-python = ">=3.12"
 dependencies = [
     "anthropic>=1.0",
+    "openai>=1.100",
     "pydantic>=2.7",
     "pydantic-settings>=2.3",
     "httpx>=0.27",

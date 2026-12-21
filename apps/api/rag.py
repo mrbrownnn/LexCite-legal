@@ -53,17 +53,21 @@ def build_llm(settings: Settings):
     """LLM qua core.llm.build_llm_from_env (có FailoverLLM nếu cấu hình LLM_SECONDARY); offline khi không có khóa."""
     from core.llm_offline import OfflineLLM
 
-    if settings.llm_provider != "anthropic":
+    provider = settings.llm_provider
+    if provider not in ("anthropic", "openai"):
         return OfflineLLM()
     import os
 
     from core.llm import build_llm_from_env
 
-    os.environ["LLM_PROVIDER"] = "anthropic"
-    os.environ["LLM_SMALL_MODEL"] = settings.LLM_SMALL_MODEL
-    os.environ["LLM_FALLBACK_MODEL"] = settings.LLM_FALLBACK_MODEL
-    if settings.ANTHROPIC_API_KEY:
-        os.environ.setdefault("ANTHROPIC_API_KEY", settings.ANTHROPIC_API_KEY)
+    os.environ["LLM_PROVIDER"] = provider
+    if provider == "anthropic":
+        os.environ["LLM_SMALL_MODEL"] = settings.LLM_SMALL_MODEL
+        os.environ["LLM_FALLBACK_MODEL"] = settings.LLM_FALLBACK_MODEL
+        if settings.ANTHROPIC_API_KEY:
+            os.environ.setdefault("ANTHROPIC_API_KEY", settings.ANTHROPIC_API_KEY)
+    elif settings.OPENAI_API_KEY:
+        os.environ.setdefault("OPENAI_API_KEY", settings.OPENAI_API_KEY)
     return build_llm_from_env()
 
 

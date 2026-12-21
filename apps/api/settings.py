@@ -35,8 +35,9 @@ class Settings(BaseSettings):
     TEI_EMBED_URL: str = "http://localhost:8080"
     RERANKER: Literal["lexical", "tei", "st"] = "lexical"
     TEI_RERANK_URL: str = "http://localhost:8081"
-    LLM_PROVIDER: Literal["anthropic", "offline", ""] = ""
+    LLM_PROVIDER: Literal["anthropic", "openai", "offline", ""] = ""
     ANTHROPIC_API_KEY: str = ""
+    OPENAI_API_KEY: str = ""
     LLM_SMALL_MODEL: str = "claude-haiku-5-5"
     LLM_FALLBACK_MODEL: str = "claude-sonnet-5-5"
     LLM_DAILY_COST_CAP_USD: float = 50.0
@@ -186,7 +187,9 @@ class Settings(BaseSettings):
     def llm_provider(self) -> str:
         if self.LLM_PROVIDER:
             return self.LLM_PROVIDER
-        return "anthropic" if (self.ANTHROPIC_API_KEY or os.getenv("ANTHROPIC_API_KEY")) else "offline"
+        if self.ANTHROPIC_API_KEY or os.getenv("ANTHROPIC_API_KEY"):
+            return "anthropic"
+        return "openai" if (self.OPENAI_API_KEY or os.getenv("OPENAI_API_KEY")) else "offline"
 
     @property
     def log_format(self) -> str:

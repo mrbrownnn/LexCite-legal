@@ -34,6 +34,24 @@ SERVER_FALLBACK_MODELS = {"claude-sonnet-5-5", "claude-opus-5-5"}
 SERVER_FALLBACK_BETA = "server-side-fallback-2026-07-01"
 
 
+def _load_price_overrides() -> None:
+    """LLM_PRICES_JSON={"model": [in, out, cache_read]} bổ sung/ghi đè bảng giá (nhà cung cấp khác)."""
+    import json
+
+    raw = os.getenv("LLM_PRICES_JSON", "").strip()
+    if not raw:
+        return
+    try:
+        for model, vals in json.loads(raw).items():
+            pin, pout, *rest = (float(v) for v in vals)
+            PRICES[model] = (pin, pout, rest[0] if rest else pin)
+    except (ValueError, TypeError, AttributeError):
+        log.warning("LLM_PRICES_JSON không hợp lệ, bỏ qua")
+
+
+_load_price_overrides()
+
+
 def price_key(model: str) -> str:
     """Bỏ tiền tố nền tảng (Bedrock: "anthropic.", "global.anthropic.", "us.anthropic.")."""
     return model.rsplit("anthropic.", 1)[-1] if "anthropic." in model else model
@@ -349,7 +367,7 @@ def _secondary_anthropic() -> AnthropicLLM | None:
 
 
 def build_llm_from_env() -> LLM:
-    """LLM_PROVIDER=anthropic|offline; LLM_SECONDARY=none|offline|anthropic_alt.
+    """LLM_PROVIDER=anthropic|openai|offline; LLM_SECONDARY=none|offline|anthropic_alt.
 
     anthropic_alt dùng LLM_SECONDARY_BEDROCK_REGION hoặc LLM_SECONDARY_BASE_URL (+ LLM_SECONDARY_API_KEY),
     và luôn có OfflineLLM làm phương án cuối cùng.
@@ -359,7 +377,12 @@ def build_llm_from_env() -> LLM:
     provider = os.getenv("LLM_PROVIDER", "anthropic").lower()
     if provider == "offline":
         return OfflineLLM()
-    primary: LLM = AnthropicLLM()
+    if provider == "openai":
+        from core.llm_openai import OpenAILLM
+
+        primary: LLM = OpenAILLM()
+    else:
+        primary = AnthropicLLM()
     secondary = os.getenv("LLM_SECONDARY", "none").lower()
     if secondary == "offline":
         return FailoverLLM(primary, OfflineLLM())
