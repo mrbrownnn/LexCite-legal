@@ -1,0 +1,110 @@
+name: Eval weekly (LLM)
+
+# Thứ Hai ~08:00 giờ Việt Nam (01:00 UTC): sinh câu trả lời + giám khảo LLM trên một phần bộ golden với ngân sách
+# cố định. Nhà cung cấp theo biến repo LLM_PROVIDER (anthropic | openai, mặc định anthropic) và secret tương ứng
+# ANTHROPIC_API_KEY / OPENAI_API_KEY. Thiếu secret -> bỏ qua (không lỗi).
+# Corpus: bản thật từ cache của workflow "Corpus update" nếu có, nếu không thì corpus demo.
+on:
+  schedule:
+    - cron: "0 1 * * 1"
+  workflow_dispatch:
+    inputs:
+      budget_usd:
+        description: "Ngân sách LLM tối đa (USD)"
+        default: "1.00"
+      limit:
+        description: "Số câu golden sinh câu trả lời"
+        default: "20"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: eval-weekly
+  cancel-in-progress: false
+
+env:
+  LLM_PROVIDER: ${{ vars.LLM_PROVIDER || 'anthropic' }}
+  BUDGET_USD: ${{ inputs.budget_usd || vars.EVAL_WEEKLY_BUDGET_USD || '1.00' }}
+  LIMIT: ${{ inputs.limit || vars.EVAL_WEEKLY_LIMIT || '20' }}
+  EMBEDDER: hashing
+  RERANKER: lexical
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Kiểm tra secret
+        id: key
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: |
+          case "$LLM_PROVIDER" in
+            openai) key="$OPENAI_API_KEY"; name=OPENAI_API_KEY ;;
+            anthropic) key="$ANTHROPIC_API_KEY"; name=ANTHROPIC_API_KEY ;;
+            *) key=""; name="(LLM_PROVIDER=$LLM_PROVIDER không hỗ trợ)" ;;
+          esac
+          if [ -n "$key" ]; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+            msg="Thiếu secret $name: bỏ qua eval LLM hằng tuần."
+            echo "::notice::$msg"
+            { echo "## Eval LLM hằng tuần: bỏ qua"; echo; echo "$msg"; } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - uses: actions/checkout@v7
+        if: steps.key.outputs.ok == 'true'
+      - uses: astral-sh/setup-uv@v10.4.2
+        if: steps.key.outputs.ok == 'true'
+        with:
+          python-version: "3.12"
+      - name: Cài thư viện
+        if: steps.key.outputs.ok == 'true'
+        run: |
+          uv venv -p 3.12 .venv
+          uv pip install -p .venv/bin/python -e '.[dev]'
+
+      - name: Khôi phục corpus thật (nếu có)
+        if: steps.key.outputs.ok == 'true'
+        uses: actions/cache/restore@v5
+        with:
+          path: data/corpus.real.json
+          key: corpus-raw-none
+          restore-keys: corpus-raw-
+
+      - name: Chọn corpus và bộ câu hỏi
+        if: steps.key.outputs.ok == 'true'
+        id: data
+        run: |
+          if [ -s data/corpus.real.json ]; then
+            echo "args=--corpus data/corpus.real.json --golden eval/datasets/golden_real.draft.jsonl --unanswerable eval/datasets/golden_real.unanswerable.draft.jsonl --thresholds eval/thresholds_real_offline.json" >> "$GITHUB_OUTPUT"
+          else
+            .venv/bin/python -m core.ingest.cli --manifest data/manifest.jsonl --out data/corpus.json
+            echo "args=--corpus data/corpus.json" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: eval.run --generate --judge
+        if: steps.key.outputs.ok == 'true'
+        env:
+          ANTHROPIC_API_KEY: ${{ env.LLM_PROVIDER == 'anthropic' && secrets.ANTHROPIC_API_KEY || '' }}
+          OPENAI_API_KEY: ${{ env.LLM_PROVIDER == 'openai' && secrets.OPENAI_API_KEY || '' }}
+        run: |
+          mkdir -p out
+          .venv/bin/python -m eval.run ${{ steps.data.outputs.args }} --dialogues eval/datasets/none.jsonl \
+            --generate --judge --gen-limit "$LIMIT" --max-cost-usd "$BUDGET_USD" \
+            --today "$(TZ=Asia/Ho_Chi_Minh date +%F)" --out out/eval_weekly.md
+          cat out/eval_weekly.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Lưu báo cáo
+        if: steps.key.outputs.ok == 'true' && always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: eval-weekly
+          path: |
+            out/
+            eval/results/generation_detail.json
+          if-no-files-found: ignore
+          retention-days: 30

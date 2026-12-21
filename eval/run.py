@@ -172,11 +172,16 @@ def make_backends(kind_embed: str, kind_rerank: str, cache_dir: Path):
     return embedder, reranker
 
 
-async def eval_generation(pipe: RAGPipeline, golden: list[dict], today: date, judge: bool, lang: str = "vi") -> dict:
+async def eval_generation(pipe: RAGPipeline, golden: list[dict], today: date, judge: bool, lang: str = "vi",
+                          max_cost_usd: float | None = None) -> dict:
+    """max_cost_usd: dừng khi tổng chi phí (sinh + giám khảo) vượt ngân sách; các câu còn lại không chạy."""
     rubric = (ROOT / "judge_rubric.md").read_text(encoding="utf-8")
     precs, recs, kw, faith, corr, costs, lats, fallbacks, unverified = [], [], [], [], [], [], [], 0, 0
-    rows = []
+    rows, spent, skipped = [], 0.0, 0
     for item in golden:
+        if max_cost_usd is not None and spent >= max_cost_usd:
+            skipped += 1
+            continue
         state = ConversationState(f"eval-{item['id']}")
         if item.get("as_of"):
             state.as_of_date = item["as_of"]
@@ -191,15 +196,17 @@ async def eval_generation(pipe: RAGPipeline, golden: list[dict], today: date, ju
         ans = final["answer"]
         kw.append(mean([k.lower() in ans.lower() for k in item.get("answer_keywords", [])]) if item.get("answer_keywords") else 1.0)
         costs.append(final["cost_usd"])
+        spent += final["cost_usd"]
         lats.append(final["latency_ms"])
         fallbacks += final["status"] == "regenerated"
         unverified += bool(final.get("verification", {}).get("failed"))
         if judge and final.get("sources"):
             srcs = "\n".join(f"[{s['n']}] {s['article_text']}" for s in final["sources"])
-            text, _ = await pipe.llm.complete(
+            text, judge_usage = await pipe.llm.complete(
                 rubric, f"Câu hỏi: {item['question']}\n\nNguồn:\n{srcs}\n\nCâu trả lời:\n{ans}\n\n"
                         f"Ý bắt buộc: {', '.join(item.get('answer_keywords', []))}",
                 model=pipe.llm.fallback_model, purpose="judge", max_tokens=1000)
+            spent += float(getattr(judge_usage, "cost_usd", 0.0) or 0.0)
             if m := re.search(r"\{.*\}", text, re.DOTALL):
                 try:
                     j = json.loads(m.group(0))
@@ -214,8 +221,9 @@ async def eval_generation(pipe: RAGPipeline, golden: list[dict], today: date, ju
     return {
         "citation_precision": mean(precs), "citation_recall": mean(recs), "keyword_hit": mean(kw),
         "faithfulness": mean(faith) if faith else None, "correctness": mean(corr) if corr else None,
-        "fallback_rate": fallbacks / len(golden) if golden else 0, "unverified_rate": unverified / len(golden) if golden else 0,
-        "cost_per_query_usd": mean(costs), "latency_p50_ms": percentile(lats, 50), "latency_p95_ms": percentile(lats, 95),
+        "fallback_rate": fallbacks / len(rows) if rows else 0, "unverified_rate": unverified / len(rows) if rows else 0,
+        "cost_per_query_usd": mean(costs), "cost_total_usd": round(spent, 4), "answered": len(rows),
+        "skipped_budget": skipped, "latency_p50_ms": percentile(lats, 50), "latency_p95_ms": percentile(lats, 95),
     }
 
 
@@ -253,6 +261,9 @@ def main() -> int:
     ap.add_argument("--latency", action="store_true", help="đo độ trễ embed/rerank (không cache)")
     ap.add_argument("--generate", action="store_true")
     ap.add_argument("--judge", action="store_true", help="chấm bằng LLM theo rubric (cần --generate)")
+    ap.add_argument("--gen-limit", type=int, default=0, help="chỉ sinh câu trả lời cho N câu đầu (0 = tất cả)")
+    ap.add_argument("--max-cost-usd", type=float, default=None,
+                    help="ngân sách LLM cho --generate/--judge: dừng khi tổng chi phí vượt mức này")
     ap.add_argument("--gate", action="store_true")
     ap.add_argument("--thresholds", default=ROOT / "thresholds.json", type=Path,
                     help="ngưỡng cho --gate; khóa nào vắng mặt thì không kiểm tra")
@@ -286,8 +297,8 @@ def main() -> int:
                          use_definitions=(os.getenv("USE_DEFINITIONS", "").lower() in ("1", "true", "yes"))
                          if os.getenv("USE_DEFINITIONS") else RAGConfig().use_definitions)
 
-    from core.llm import AnthropicLLM
-    llm = AnthropicLLM() if args.generate else None
+    from core.llm import build_llm_from_env
+    llm = build_llm_from_env() if args.generate else None  # LLM_PROVIDER=anthropic|openai
     lines = [f"# Kết quả đánh giá ({date.today().isoformat()})", "",
              (f"Corpus: {len(corpus.docs)} văn bản, {len(corpus.chunks)} chunk. Bộ câu hỏi: {len(golden)} có đáp án, "
              f"{len(unans)} không có căn cứ, {len(dialogues)} hội thoại. Embedder: {args.embedder}, reranker: {args.reranker}."),
@@ -331,7 +342,8 @@ def main() -> int:
 
     gen = None
     if args.generate:
-        gen = asyncio.run(eval_generation(full, golden, today, args.judge, args.lang))
+        gen_set = golden[: args.gen_limit] if args.gen_limit else golden
+        gen = asyncio.run(eval_generation(full, gen_set, today, args.judge, args.lang, max_cost_usd=args.max_cost_usd))
         dia = asyncio.run(eval_dialogues(full, dialogues, today)) if dialogues else {}
         lines += ["", "## Câu trả lời", "", "| Chỉ số | Giá trị |", "|---|---|"]
         for k, v in {**gen, **dia}.items():
