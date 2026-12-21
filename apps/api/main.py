@@ -80,6 +80,27 @@ async def _load_translations(st) -> None:
         log.warning("không nạp được bản dịch từ DB, dùng seed: %s", exc)
 
 
+# API chỉ trả JSON / SSE / file tải về: CSP chặn mọi thứ. Trang tài liệu Swagger (chỉ ngoài prod) nạp script từ CDN
+# nên không đặt CSP ở đó.
+API_CSP = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+DOCS_PREFIXES = ("/api/docs", "/api/openapi.json")
+
+
+def security_header_values(settings: Settings, path: str) -> dict[str, str]:
+    headers = {
+        "X-Content-Type-Options": "nosniff",
+        "Referrer-Policy": "no-referrer",
+        "X-Frame-Options": "DENY",
+        "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()",
+        "Cross-Origin-Resource-Policy": "same-site",
+    }
+    if not path.startswith(DOCS_PREFIXES):
+        headers["Content-Security-Policy"] = API_CSP
+    if settings.is_prod:
+        headers["Strict-Transport-Security"] = "max-age=63072000; includeSubDomains"
+    return headers
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
     settings.check_runtime()
@@ -203,9 +224,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if hasattr(request.app.state, "redis"):
             await catalog.refresh_if_stale(request.app.state)
         resp = await call_next(request)
-        resp.headers.setdefault("X-Content-Type-Options", "nosniff")
-        resp.headers.setdefault("Referrer-Policy", "no-referrer")
-        resp.headers.setdefault("X-Frame-Options", "DENY")
+        for k, v in security_header_values(settings, request.url.path).items():
+            resp.headers.setdefault(k, v)
         return resp
 
     # Ngoài cùng: span HTTP gốc + X-Trace-Id + metric/log truy cập + đếm 5xx cho alert_check.py.
