@@ -396,12 +396,14 @@ class PgRetriever:
 
 # ---------------------------------------------------------------- graph
 async def amendment_chain(pool, provision_id: str, *, types: Sequence[EdgeType] = AMEND_TYPES,
-                          max_depth: int = 10) -> list[Edge]:
+                          max_depth: int = 10, with_depth: bool = False) -> list[Edge] | list[tuple[Edge, int]]:
     """Mọi cạnh sửa đổi/thay thế/bãi bỏ tác động tới một điều khoản, theo bắc cầu (dùng cho "theo dõi văn bản").
 
     Một cạnh tác động tới nút X nếu đích của nó là X, là điều khoản con của X (sửa khoản 1 khi theo dõi
     cả Điều), hoặc là tổ tiên của X (thay thế cả văn bản). Từ mỗi điều khoản sửa đổi tìm tiếp các cạnh
     sửa đổi chính nó (văn bản sửa đổi bị sửa đổi tiếp), tối đa max_depth bước. Kết quả theo thứ tự độ sâu.
+    Bản trong bộ nhớ (cùng ngữ nghĩa, cho kho từ file): core.graph.amendments.amendment_chain_memory.
+    API: GET /corpus/amendments?provision_id=...
     """
     rows = await pool.fetch(
         """WITH RECURSIVE chain(src, dst, type, evidence, confidence, method, depth) AS (
@@ -420,6 +422,8 @@ async def amendment_chain(pool, provision_id: str, *, types: Sequence[EdgeType] 
            FROM chain GROUP BY src, dst, type ORDER BY min(depth), src, dst""",
         provision_id, [str(t) for t in types], max_depth,
     )
+    if with_depth:
+        return [(_row_to_edge(r), int(r["depth"])) for r in rows]
     return [_row_to_edge(r) for r in rows]
 
 

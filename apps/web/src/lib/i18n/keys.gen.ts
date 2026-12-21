@@ -840,6 +840,14 @@ export const MESSAGE_KEYS = [
   "sidebar.renameLabel",
   "sidebar.saveName",
   "sidebar.untitled",
+  "sources.amendments.amended",
+  "sources.amendments.effective",
+  "sources.amendments.empty",
+  "sources.amendments.error",
+  "sources.amendments.loading",
+  "sources.amendments.repealed",
+  "sources.amendments.replaced",
+  "sources.amendments.title",
   "sources.cardLabel",
   "sources.close",
   "sources.collapse",
@@ -1783,6 +1791,14 @@ export type MessageParams = {
   "sidebar.renameLabel": null;
   "sidebar.saveName": null;
   "sidebar.untitled": null;
+  "sources.amendments.amended": null;
+  "sources.amendments.effective": { date: string | number };
+  "sources.amendments.empty": null;
+  "sources.amendments.error": null;
+  "sources.amendments.loading": null;
+  "sources.amendments.repealed": null;
+  "sources.amendments.replaced": null;
+  "sources.amendments.title": null;
   "sources.cardLabel": { citation: string | number; n: string | number };
   "sources.close": null;
   "sources.collapse": null;

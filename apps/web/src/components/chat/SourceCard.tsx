@@ -1,10 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { BellPlus, ChevronDown, ExternalLink, ScanText } from "lucide-react";
+import { BellPlus, ChevronDown, ExternalLink, History, ScanText } from "lucide-react";
 import type { Source } from "@/lib/types";
 import { ValidityBadge } from "./ValidityBadge";
 import { HighlightedText } from "./HighlightedText";
+import { AmendmentHistory } from "./AmendmentHistory";
 import { useI18n } from "@/lib/i18n/I18nProvider";
 import { displayCitation } from "@/lib/citations";
 
@@ -23,6 +24,7 @@ export function SourceCard({
   cited?: boolean;
 }) {
   const [open, setOpen] = useState(defaultOpen);
+  const [history, setHistory] = useState(false);
   const { t, locale } = useI18n();
   const citation = displayCitation(source, locale);
   const [prevKey, setPrevKey] = useState(flashKey);
@@ -32,6 +34,7 @@ export function SourceCard({
     if (flashKey !== undefined) setOpen(true);
   }
   const bodyId = `source-body-${source.n}`;
+  const historyId = `source-history-${source.n}`;
   return (
     <article
       id={`source-${source.n}`}
@@ -79,6 +82,16 @@ export function SourceCard({
             {t("sources.openOriginal")}
           </a>
         )}
+        <button
+          type="button"
+          className="btn-ghost px-2 py-1 text-xs"
+          aria-expanded={history}
+          aria-controls={historyId}
+          onClick={() => setHistory((v) => !v)}
+        >
+          <History className="h-3.5 w-3.5" aria-hidden />
+          {t("sources.amendments.title")}
+        </button>
         {onWatch && (
           <button type="button" className="btn-ghost px-2 py-1 text-xs" onClick={() => onWatch(source)}>
             <BellPlus className="h-3.5 w-3.5" aria-hidden />
@@ -86,6 +99,11 @@ export function SourceCard({
           </button>
         )}
       </div>
+      {history && (
+        <div id={historyId} className="mt-2 rounded-lg bg-surface-2 p-3">
+          <AmendmentHistory provisionId={source.dieu_id} />
+        </div>
+      )}
       {open && (
         <div
           id={bodyId}

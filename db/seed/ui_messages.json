@@ -3355,6 +3355,38 @@
     "en": "Untitled",
     "vi": "Không tiêu đề"
   },
+  "sources.amendments.amended": {
+    "en": "Amended",
+    "vi": "Sửa đổi, bổ sung"
+  },
+  "sources.amendments.effective": {
+    "en": "effective {date}",
+    "vi": "hiệu lực {date}"
+  },
+  "sources.amendments.empty": {
+    "en": "No amendments recorded for this article.",
+    "vi": "Chưa ghi nhận sửa đổi nào cho Điều này."
+  },
+  "sources.amendments.error": {
+    "en": "Couldn't load the amendment history.",
+    "vi": "Không tải được lịch sử sửa đổi."
+  },
+  "sources.amendments.loading": {
+    "en": "Loading amendment history…",
+    "vi": "Đang tải lịch sử sửa đổi…"
+  },
+  "sources.amendments.repealed": {
+    "en": "Repealed",
+    "vi": "Bãi bỏ"
+  },
+  "sources.amendments.replaced": {
+    "en": "Replaced",
+    "vi": "Thay thế"
+  },
+  "sources.amendments.title": {
+    "en": "Amendment history",
+    "vi": "Lịch sử sửa đổi"
+  },
   "sources.cardLabel": {
     "en": "Source {n}: {citation}",
     "vi": "Nguồn {n}: {citation}"
