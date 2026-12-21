@@ -268,7 +268,7 @@ CREATE TABLE legal_edges (
     evidence   text NOT NULL DEFAULT '',
     confidence real NOT NULL DEFAULT 1,
     method     text NOT NULL DEFAULT 'regex',
-    verified   boolean,                              -- dành cho kết quả duyệt tay; chưa có code ghi/đọc
+    verified   boolean,                              -- kết quả duyệt tay (/admin/graph, 009_edge_review.sql)
     PRIMARY KEY (src, dst, type)
 );
 CREATE INDEX legal_edges_dst_idx ON legal_edges(dst, type);
