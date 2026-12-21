@@ -5,8 +5,10 @@ COMPOSE ?= docker compose
 # Dev trên máy: compose mở postgres ở 5433, redis ở 6380.
 DEV_DATABASE_URL ?= postgresql://legal:legal@localhost:5433/legal
 DEV_REDIS_URL ?= redis://localhost:6380/0
+PROD_COMPOSE ?= $(COMPOSE) -f docker-compose.yml -f docker-compose.prod.yml
 
-.PHONY: help dev up down logs seed-users graph-up graph-load graph-quality ingest ingest-pg eval eval-gate eval-candidates test lint fmt migrate jobs-daily alert-check \
+.PHONY: help dev up down logs seed-users graph-up graph-load graph-quality ingest ingest-pg eval eval-gate eval-candidates test lint fmt migrate \
+        jobs-daily jobs-billing corpus-update load-corpus prod-up prod-load-corpus alert-check \
         backup verify-backup restore models-up obs-up install e2e
 
 help: ## Liệt kê các lệnh
@@ -88,18 +90,37 @@ fmt: ## Tự sửa lỗi lint/format Python
 migrate: ## Áp dụng db/migrations (DATABASE_URL, mặc định compose dev)
 	DATABASE_URL=$${DATABASE_URL:-$(DEV_DATABASE_URL)} $(PY) -m apps.api.migrate
 
-jobs-daily: ## Job cập nhật hằng ngày: crawl, nạp lại, Postgres, báo corpus:reload
+jobs-daily: ## Job nghiệp vụ hằng ngày (apps/api/jobs.py daily): nhắc gia hạn, hết hạn, dọn dữ liệu, báo điều khoản
+	DATABASE_URL=$${DATABASE_URL:-$(DEV_DATABASE_URL)} REDIS_URL=$${REDIS_URL:-$(DEV_REDIS_URL)} \
+	  $(PY) -m apps.api.jobs daily
+
+jobs-billing: ## Job thanh toán (mỗi 5 phút): đối soát đơn PayOS/VNPay + phát hành hóa đơn
+	DATABASE_URL=$${DATABASE_URL:-$(DEV_DATABASE_URL)} REDIS_URL=$${REDIS_URL:-$(DEV_REDIS_URL)} \
+	  $(PY) -m apps.api.jobs billing
+
+corpus-update: ## Cập nhật corpus: crawl theo manifest, dựng lại, nạp Postgres, báo corpus:reload
 	DATABASE_URL=$${DATABASE_URL:-$(DEV_DATABASE_URL)} REDIS_URL=$${REDIS_URL:-$(DEV_REDIS_URL)} \
 	  $(PY) -m core.ingest.update_job
 
-alert-check: ## Kiểm tra ngưỡng lỗi / p95 / chi phí LLM, cảnh báo Telegram
-	DATABASE_URL=$${DATABASE_URL:-$(DEV_DATABASE_URL)} $(PY) scripts/alert_check.py
+load-corpus: ## Nạp corpus JSON vào Postgres (CORPUS=data/corpus.real.json; idempotent, xóa văn bản đã gỡ)
+	DATABASE_URL=$${DATABASE_URL:-$(DEV_DATABASE_URL)} REDIS_URL=$${REDIS_URL:-$(DEV_REDIS_URL)} \
+	  $(PY) -m scripts.load_corpus --corpus $(or $(CORPUS),data/corpus.real.json) $(LOAD_ARGS)
 
-backup: ## pg_dump vào backups/ (giữ 7 bản) rồi diễn tập khôi phục
+prod-up: ## Production: stack + TEI, kho văn bản từ Postgres (docker-compose.prod.yml)
+	$(PROD_COMPOSE) up -d --wait
+
+prod-load-corpus: ## Production: nạp ./data/<CORPUS_FILE> (mặc định corpus.real.json) vào Postgres bằng image api
+	$(PROD_COMPOSE) --profile tools run --rm loader
+
+alert-check: ## Kiểm tra lỗi / p95 / chi phí LLM / job / thanh toán / ghi trễ / backup, báo Telegram + email
+	DATABASE_URL=$${DATABASE_URL:-$(DEV_DATABASE_URL)} REDIS_URL=$${REDIS_URL:-$(DEV_REDIS_URL)} \
+	  $(PY) scripts/alert_check.py
+
+backup: ## pg_dump (mã hóa + đẩy off-site nếu cấu hình) rồi diễn tập khôi phục
 	scripts/backup.sh
 	scripts/verify_backup.sh
 
-verify-backup: ## Khôi phục bản dump mới nhất vào DB tạm và đếm dòng
+verify-backup: ## Khôi phục bản mới nhất (VERIFY_FROM_REMOTE=1: tải từ off-site) vào DB tạm, kiểm tra
 	scripts/verify_backup.sh
 
 restore: ## Khôi phục: make restore FILE=backups/legal-....dump

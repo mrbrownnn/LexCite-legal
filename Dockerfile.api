@@ -27,10 +27,14 @@ COPY eval ./eval
 COPY db ./db
 COPY scripts ./scripts
 COPY data/manifest.jsonl ./data/manifest.jsonl
-# Corpus demo dựng từ tests/fixtures; production nạp từ Postgres hoặc mount data/corpus.json.
+# Corpus demo dựng từ tests/fixtures (dev, CI, e2e). Production đọc kho văn bản từ Postgres
+# (CORPUS_SOURCE=postgres, docker-compose.prod.yml) nên không cần nó: build với --build-arg DEMO_CORPUS=0.
+ARG DEMO_CORPUS=1
 COPY tests/fixtures ./tests/fixtures
 
-RUN python -m core.ingest.cli --manifest data/manifest.jsonl --out data/corpus.json \
+RUN if [ "$DEMO_CORPUS" = "1" ]; then \
+        python -m core.ingest.cli --manifest data/manifest.jsonl --out data/corpus.json; \
+    fi \
     && useradd --system --uid 10001 --home-dir /app --shell /usr/sbin/nologin app \
     && mkdir -p /app/keys /app/data/raw \
     && chown -R app:app /app/keys /app/data

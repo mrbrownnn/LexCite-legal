@@ -1,0 +1,104 @@
+# Production: chồng lên docker-compose.yml. Kho văn bản thật đọc từ Postgres, embedding/rerank bằng TEI tự host.
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d          # (make prod-up)
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml run --rm loader  # nạp corpus (make prod-load-corpus)
+# Chuẩn bị: .env có POSTGRES_PASSWORD, ENV=prod, khóa LLM, ...; file corpus đặt ở ./data/corpus.real.json
+# (hoặc CORPUS_FILE=<đường dẫn trong ./data>). Xem docs/operations.md mục "Production với corpus thật".
+#
+# Tài nguyên tối thiểu gợi ý (CPU): 8 vCPU / 16 GB RAM. bge-m3 + bge-reranker-v2-m3 trên CPU chiếm ~2.5 GB RAM mỗi
+# model; có GPU thì đổi image TEI sang tag GPU (ví dụ ghcr.io/huggingface/text-embeddings-inference:1.8) và bỏ giới hạn CPU.
+
+x-prod-env: &prod-env
+  ENV: prod
+  CORPUS_SOURCE: postgres
+  RETRIEVER: postgres
+  EMBEDDER: tei
+  RERANKER: tei
+  TEI_EMBED_URL: http://tei-embed:80
+  TEI_RERANK_URL: http://tei-rerank:80
+
+services:
+  postgres:
+    # Không mở cổng Postgres ra ngoài máy chủ (chỉ 127.0.0.1 cho backup/psql tại chỗ).
+    ports: !override
+      - "127.0.0.1:5433:5432"
+    deploy:
+      resources:
+        limits: {cpus: "2", memory: 4g}
+
+  redis:
+    ports: !override
+      - "127.0.0.1:6380:6379"
+    deploy:
+      resources:
+        limits: {cpus: "0.5", memory: 512m}
+
+  api:
+    environment:
+      <<: *prod-env
+      COOKIE_SECURE: "true"
+      # scripts/alert_check.py (chạy trong container này) cảnh báo khi backup / diễn tập khôi phục quá hạn.
+      ALERT_BACKUP_DIR: /app/backups
+    volumes:
+      - jwtkeys:/app/keys
+      - ./backups:/app/backups:ro
+    depends_on:
+      tei-embed:
+        condition: service_healthy
+      tei-rerank:
+        condition: service_healthy
+    ports: !override
+      - "127.0.0.1:8000:8000"
+    deploy:
+      resources:
+        limits: {cpus: "2", memory: 2g}
+
+  web:
+    ports: !override
+      - "127.0.0.1:${WEB_PORT:-3000}:3000"
+    deploy:
+      resources:
+        limits: {cpus: "1", memory: 1g}
+
+  tei-embed:
+    profiles: !reset []
+    ports: !reset []
+    healthcheck: &tei-health
+      test: ["CMD-SHELL", "curl -fsS http://localhost:80/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 60
+      start_period: 120s   # lần đầu tải model từ Hugging Face (volume tei-models giữ lại cho lần sau)
+    deploy:
+      resources:
+        limits: {cpus: "3", memory: 4g}
+
+  tei-rerank:
+    profiles: !reset []
+    ports: !reset []
+    healthcheck: *tei-health
+    deploy:
+      resources:
+        limits: {cpus: "3", memory: 4g}
+
+  # Nạp corpus vào Postgres (chạy một lần / sau mỗi lần corpus đổi). Idempotent, xem scripts/load_corpus.py.
+  loader:
+    profiles: ["tools"]
+    image: ${API_IMAGE:-legalrag-api:local}
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      <<: *prod-env
+      DATABASE_URL: postgresql://${POSTGRES_USER:-legal}:${POSTGRES_PASSWORD:-legal}@postgres:5432/${POSTGRES_DB:-legal}
+      REDIS_URL: redis://redis:6379/0
+    command: ["python", "-m", "scripts.load_corpus", "--corpus", "/corpus/${CORPUS_FILE:-corpus.real.json}"]
+    volumes:
+      - ./data:/corpus:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      tei-embed:
+        condition: service_healthy
+    restart: "no"
