@@ -29,6 +29,8 @@ backups/
 
 # Kết quả đánh giá (giữ latest.md để xem trong PR)
 eval/results/*.json
+# Bản nháp từ phản hồi người dùng (make eval-candidates): có thể còn dữ liệu cá nhân; duyệt rồi chép sang golden
+eval/datasets/feedback*.draft.jsonl
 
 # Khác
 .DS_Store

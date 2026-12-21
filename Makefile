@@ -6,7 +6,7 @@ COMPOSE ?= docker compose
 DEV_DATABASE_URL ?= postgresql://legal:legal@localhost:5433/legal
 DEV_REDIS_URL ?= redis://localhost:6380/0
 
-.PHONY: help dev up down logs seed-users graph-up graph-load graph-quality ingest ingest-pg eval eval-gate test lint fmt migrate jobs-daily alert-check \
+.PHONY: help dev up down logs seed-users graph-up graph-load graph-quality ingest ingest-pg eval eval-gate eval-candidates test lint fmt migrate jobs-daily alert-check \
         backup verify-backup restore models-up obs-up install e2e
 
 help: ## Liệt kê các lệnh
@@ -65,6 +65,9 @@ eval: ## Chạy bộ đánh giá truy xuất (offline)
 
 eval-gate: ## Đánh giá + thoát mã 1 nếu tụt dưới ngưỡng (CI)
 	$(PY) -m eval.run --gate
+
+eval-candidates: ## Xuất eval_candidates (phản hồi 👎) ra eval/datasets/feedback.draft.jsonl để duyệt tay
+	DATABASE_URL=$${DATABASE_URL:-$(DEV_DATABASE_URL)} $(PY) -m eval.export_candidates $(ARGS)
 
 e2e: ## E2E Playwright trên stack compose thật (E2E_BASE_URL mặc định http://localhost:3000)
 	$(COMPOSE) up -d --build --wait
