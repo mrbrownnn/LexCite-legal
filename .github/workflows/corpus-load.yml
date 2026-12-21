@@ -1,0 +1,130 @@
+name: Corpus load
+
+# Sau khi PR cập nhật corpus (corpus-update.yml, nhánh corpus-update/auto) được người rà soát merge vào main:
+# dựng lại corpus thật từ manifest đã merge, chạy eval gate, rồi nạp vào Postgres production (scripts/load_corpus.py:
+# idempotent, chỉ embed chunk đổi, chặn khi corpus mất > 20% văn bản) và phát corpus:reload để api nạp lại.
+#
+# Cần (Settings > Secrets and variables > Actions, environment "production" có Required reviewers):
+#   biến CORPUS_RUNNER       nhãn self-hosted runner truy cập được vbpl.vn (GitHub-hosted runner bị chặn 403).
+#                            Không đặt -> workflow bỏ qua.
+#   biến CORPUS_LOAD_MODE    "ssh" (mặc định) hoặc "direct".
+#   ssh:    PROD_SSH_KEY, PROD_SSH_HOST, PROD_SSH_USER, PROD_SSH_KNOWN_HOSTS (dùng chung với deploy.yml). Corpus được
+#           chép lên /srv/legalrag/data/ rồi nạp bằng service `loader` (docker-compose.prod.yml) trong mạng compose,
+#           dùng TEI của production; DB không phải mở ra ngoài.
+#   direct: PROD_DATABASE_URL, PROD_REDIS_URL, PROD_TEI_EMBED_URL — runner kết nối thẳng (VPN / mạng nội bộ).
+on:
+  push:
+    branches: [main]
+    paths:
+      - data/manifest.real.jsonl
+  workflow_dispatch:
+    inputs:
+      reembed:
+        description: "Embed lại mọi chunk (sau khi đổi model embedding)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: corpus-load
+  cancel-in-progress: false
+
+env:
+  MANIFEST: data/manifest.real.jsonl
+  CORPUS: data/corpus.real.json
+  EMBEDDER: hashing
+  RERANKER: lexical
+  LLM_PROVIDER: offline
+
+jobs:
+  load:
+    if: vars.CORPUS_RUNNER != ''
+    runs-on: ${{ vars.CORPUS_RUNNER }}
+    environment:
+      name: production
+      url: ${{ vars.PRODUCTION_URL }}
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          python-version: "3.12"
+      - name: Cài thư viện
+        run: |
+          uv venv -p 3.12 .venv
+          uv pip install -p .venv/bin/python -e '.[dev]'
+
+      - name: Khôi phục data/raw (cache của corpus-update)
+        uses: actions/cache/restore@v5
+        with:
+          path: |
+            data/raw
+            data/corpus.real.json
+          key: corpus-raw-${{ github.run_id }}
+          restore-keys: corpus-raw-
+
+      - name: Dựng corpus từ manifest đã merge
+        run: |
+          # Không đặt DATABASE_URL/REDIS_URL: update_job chỉ tải lại file đổi (ETag) và ghi corpus, việc nạp làm ở dưới.
+          env -u DATABASE_URL -u REDIS_URL .venv/bin/python -m core.ingest.update_job \
+            --manifest "$MANIFEST" --corpus "$CORPUS" --summary-md out/summary.md
+          cat out/summary.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Eval gate (corpus thật, offline)
+        run: |
+          .venv/bin/python -m eval.run --gate --thresholds eval/thresholds_real_offline.json \
+            --corpus "$CORPUS" --today "$(TZ=Asia/Ho_Chi_Minh date +%F)" \
+            --golden eval/datasets/golden_real.draft.jsonl \
+            --unanswerable eval/datasets/golden_real.unanswerable.draft.jsonl \
+            --golden-en eval/datasets/golden_real_en.draft.jsonl \
+            --unanswerable-en eval/datasets/golden_real_en.unanswerable.draft.jsonl \
+            --dialogues eval/datasets/none.jsonl --out out/eval_real_offline.md
+
+      - name: Nạp Postgres production qua SSH (service loader)
+        if: vars.CORPUS_LOAD_MODE != 'direct'
+        env:
+          SSH_KEY: ${{ secrets.PROD_SSH_KEY }}
+          SSH_HOST: ${{ secrets.PROD_SSH_HOST }}
+          SSH_USER: ${{ secrets.PROD_SSH_USER }}
+          KNOWN_HOSTS: ${{ secrets.PROD_SSH_KNOWN_HOSTS }}
+          LOAD_ARGS: ${{ inputs.reembed && '--reembed' || '' }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > "$HOME/.ssh/id_corpus" && chmod 600 "$HOME/.ssh/id_corpus"
+          printf '%s\n' "$KNOWN_HOSTS" > "$HOME/.ssh/known_hosts_corpus"
+          trap 'rm -f "$HOME/.ssh/id_corpus"' EXIT
+          ssh_opts=(-i "$HOME/.ssh/id_corpus" -o "UserKnownHostsFile=$HOME/.ssh/known_hosts_corpus")
+          name="corpus.real.$(date +%Y%m%d%H%M%S).json"
+          scp "${ssh_opts[@]}" "$CORPUS" "$SSH_USER@$SSH_HOST:/srv/legalrag/data/$name"
+          # Dùng đúng image api đang chạy (chứa scripts/load_corpus.py tương ứng schema hiện tại).
+          ssh "${ssh_opts[@]}" "$SSH_USER@$SSH_HOST" "cd /srv/legalrag \
+            && export COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml \
+            && export API_IMAGE=\$(docker inspect --format '{{.Config.Image}}' \$(docker compose ps -q api)) \
+            && docker compose --profile tools run --rm loader \
+                 python -m scripts.load_corpus --corpus /corpus/$name --no-migrate $LOAD_ARGS \
+            && ln -sfn $name data/corpus.real.json \
+            && ls -1t data/corpus.real.2*.json | tail -n +4 | xargs -r rm -f --"
+
+      - name: Nạp Postgres production trực tiếp
+        if: vars.CORPUS_LOAD_MODE == 'direct'
+        env:
+          DATABASE_URL: ${{ secrets.PROD_DATABASE_URL }}
+          REDIS_URL: ${{ secrets.PROD_REDIS_URL }}
+          TEI_EMBED_URL: ${{ secrets.PROD_TEI_EMBED_URL }}
+          EMBEDDER: tei
+          LOAD_ARGS: ${{ inputs.reembed && '--reembed' || '' }}
+        run: |
+          test -n "$DATABASE_URL" && test -n "$TEI_EMBED_URL" || { echo "::error::thiếu PROD_DATABASE_URL / PROD_TEI_EMBED_URL"; exit 1; }
+          .venv/bin/python -m scripts.load_corpus --corpus "$CORPUS" --no-migrate $LOAD_ARGS | tee out/load.json
+          echo '```json' >> "$GITHUB_STEP_SUMMARY"; cat out/load.json >> "$GITHUB_STEP_SUMMARY"; echo '```' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Lưu báo cáo
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: corpus-load-${{ github.run_id }}
+          path: out/
+          if-no-files-found: ignore
+          retention-days: 30
