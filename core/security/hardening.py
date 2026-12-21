@@ -4,17 +4,37 @@ Phần thêm vào là hằng số theo ngôn ngữ (canary cố định theo mô
 vẫn ổn định để nhà cung cấp API cache được. Mã ranh giới nguồn thay đổi theo câu hỏi nên nằm ở tin nhắn user.
 
 Canary: chuỗi ngẫu nhiên đặt trong system prompt; xuất hiện trong câu trả lời nghĩa là system prompt bị lộ
-(OWASP LLM07). Đặt PROMPT_CANARY trong môi trường production để mỗi nơi triển khai có một giá trị riêng.
+(OWASP LLM07). PROMPT_CANARY (apps/api/settings.py) bắt buộc khi ENV=prod để mọi replica dùng chung một giá trị
+bí mật; không đặt thì mỗi tiến trình sinh một giá trị ngẫu nhiên (không bao giờ dùng hằng số đoán được).
+Luôn đọc qua `canary()` vì API có thể đặt lại giá trị lúc khởi động (`set_canary`).
 """
 from __future__ import annotations
 
 import hashlib
 import os
+import secrets
 
 from core.i18n_messages import norm_lang
 
-_SEED = os.getenv("PROMPT_CANARY") or os.getenv("SECRET_KEY") or "legal-rag-canary"
-CANARY = "cnr-" + hashlib.sha256(("canary:" + _SEED).encode()).hexdigest()[:16]
+
+def _derive(seed: str) -> str:
+    return "cnr-" + hashlib.sha256(("canary:" + seed).encode()).hexdigest()[:16]
+
+
+_canary = _derive(os.getenv("PROMPT_CANARY") or secrets.token_hex(16))
+
+
+def canary() -> str:
+    """Canary hiện hành của tiến trình."""
+    return _canary
+
+
+def set_canary(seed: str) -> str:
+    """Đặt canary từ bí mật cấu hình (PROMPT_CANARY). Seed rỗng: giữ giá trị hiện tại."""
+    global _canary
+    if seed:
+        _canary = _derive(seed)
+    return _canary
 
 SECURITY_RULES = {
     "vi": """
@@ -47,9 +67,9 @@ HARDENING_NOTE = {
 }
 
 
-def harden_system(system: str, lang: str = "vi", canary: str = CANARY) -> str:
+def harden_system(system: str, lang: str = "vi", canary_value: str | None = None) -> str:
     """System prompt + quy tắc an toàn + canary (ổn định theo ngôn ngữ và môi trường)."""
-    return system.rstrip("\n") + "\n" + SECURITY_RULES[norm_lang(lang)].format(canary=canary)
+    return system.rstrip("\n") + "\n" + SECURITY_RULES[norm_lang(lang)].format(canary=canary_value or canary())
 
 
 def hardening_note(lang: str = "vi") -> str:

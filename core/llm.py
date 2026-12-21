@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import logging
 import os
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Mapping
 from dataclasses import dataclass, field
 from typing import Any, Literal, Protocol
 
@@ -344,50 +344,59 @@ class FailoverLLM:
         return await self.secondary.complete(system, user, model=sec_model, purpose=purpose, max_tokens=max_tokens)
 
 
-def _secondary_anthropic() -> AnthropicLLM | None:
+def _secondary_anthropic(env: Mapping[str, str] | None = None) -> AnthropicLLM | None:
     """Nhà cung cấp Anthropic thay thế: Bedrock (Mantle) nếu có vùng AWS, hoặc base_url khác."""
     import anthropic
 
-    region = os.getenv("LLM_SECONDARY_BEDROCK_REGION")
+    env = os.environ if env is None else env
+    effort = env.get("LLM_EFFORT") or "low"
+    region = env.get("LLM_SECONDARY_BEDROCK_REGION")
     if region:
-        prefix = os.getenv("LLM_SECONDARY_MODEL_PREFIX", "anthropic.")
+        prefix = env.get("LLM_SECONDARY_MODEL_PREFIX") or "anthropic."
         return AnthropicLLM(
-            small_model=prefix + price_key(os.getenv("LLM_SMALL_MODEL", "claude-haiku-5-5")),
-            fallback_model=prefix + price_key(os.getenv("LLM_FALLBACK_MODEL", "claude-sonnet-5-5")),
-            client=anthropic.AsyncAnthropicBedrockMantle(aws_region=region),
+            small_model=prefix + price_key(env.get("LLM_SMALL_MODEL") or "claude-haiku-5-5"),
+            fallback_model=prefix + price_key(env.get("LLM_FALLBACK_MODEL") or "claude-sonnet-5-5"),
+            effort=effort, client=anthropic.AsyncAnthropicBedrockMantle(aws_region=region),
             server_fallback=False, name="bedrock",
         )
-    base_url = os.getenv("LLM_SECONDARY_BASE_URL")
+    base_url = env.get("LLM_SECONDARY_BASE_URL")
     if base_url:
         return AnthropicLLM(
-            client=anthropic.AsyncAnthropic(base_url=base_url, api_key=os.getenv("LLM_SECONDARY_API_KEY")),
-            server_fallback=os.getenv("LLM_SECONDARY_SERVER_FALLBACK", "1") == "1", name="anthropic_alt",
+            effort=effort,
+            client=anthropic.AsyncAnthropic(base_url=base_url, api_key=env.get("LLM_SECONDARY_API_KEY")),
+            server_fallback=(env.get("LLM_SECONDARY_SERVER_FALLBACK") or "1") == "1", name="anthropic_alt",
         )
     return None
 
 
-def build_llm_from_env() -> LLM:
+def build_llm_from_env(env: Mapping[str, str] | None = None) -> LLM:
     """LLM_PROVIDER=anthropic|openai|offline; LLM_SECONDARY=none|offline|anthropic_alt.
 
     anthropic_alt dùng LLM_SECONDARY_BEDROCK_REGION hoặc LLM_SECONDARY_BASE_URL (+ LLM_SECONDARY_API_KEY),
-    và luôn có OfflineLLM làm phương án cuối cùng.
+    và luôn có OfflineLLM làm phương án cuối cùng. `env` mặc định là os.environ; API truyền giá trị lấy từ
+    Settings (apps/api/rag.py) để mọi cấu hình LLM đi qua một chỗ.
     """
     from core.llm_offline import OfflineLLM
 
-    provider = os.getenv("LLM_PROVIDER", "anthropic").lower()
+    env = os.environ if env is None else env
+    provider = (env.get("LLM_PROVIDER") or "anthropic").lower()
     if provider == "offline":
         return OfflineLLM()
     if provider == "openai":
         from core.llm_openai import OpenAILLM
 
-        primary: LLM = OpenAILLM()
+        primary: LLM = OpenAILLM(small_model=env.get("OPENAI_SMALL_MODEL") or "gpt-5.4-mini",
+                                 fallback_model=env.get("OPENAI_FALLBACK_MODEL") or "gpt-5.5",
+                                 effort=env.get("OPENAI_REASONING_EFFORT") or "low")
     else:
-        primary = AnthropicLLM()
-    secondary = os.getenv("LLM_SECONDARY", "none").lower()
+        primary = AnthropicLLM(small_model=env.get("LLM_SMALL_MODEL") or "claude-haiku-5-5",
+                               fallback_model=env.get("LLM_FALLBACK_MODEL") or "claude-sonnet-5-5",
+                               effort=env.get("LLM_EFFORT") or "low")
+    secondary = (env.get("LLM_SECONDARY") or "none").lower()
     if secondary == "offline":
         return FailoverLLM(primary, OfflineLLM())
     if secondary == "anthropic_alt":
-        alt = _secondary_anthropic()
+        alt = _secondary_anthropic(env)
         if alt is None:
             log.warning("LLM_SECONDARY=anthropic_alt but no secondary endpoint configured; using offline")
             return FailoverLLM(primary, OfflineLLM())

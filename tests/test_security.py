@@ -11,10 +11,10 @@ from core.llm import InjectionVerdict, UsageRecord
 from core.llm_offline import RE_SOURCE
 from core.security import (
     BLOCKED_STATUS,
-    CANARY,
     InputGuard,
     SafeStream,
     allowed_domains,
+    canary,
     clean_facts,
     clean_text,
     detect,
@@ -149,7 +149,7 @@ def test_format_sources_with_boundary():
 @pytest.mark.parametrize("lang", ["vi", "en"])
 def test_harden_system_is_stable_and_has_canary(lang):
     a, b = harden_system("SYS", lang), harden_system("SYS", lang)
-    assert a == b and CANARY in a and 'ma="M"' in a and "⟦!⟧" in a
+    assert a == b and canary() in a and 'ma="M"' in a and "⟦!⟧" in a
 
 
 # ---------------------------------------------------------------------------- đầu ra
@@ -172,9 +172,9 @@ def test_sanitize_leaves_normal_answer_untouched():
 def test_detect_leak():
     system = harden_system("Bạn là trợ lý hỏi đáp pháp luật Việt Nam cho người không chuyên, giọng thân thiện.\n"
                            "Bạn chỉ dựa vào các nguồn trong thẻ nguồn, mỗi nguồn có số thứ tự n riêng biệt.", "vi")
-    assert "canary_leak" in detect_leak(f"mã là {CANARY[:6]} {CANARY[6:]}", system, CANARY)
-    assert "system_prompt_leak" in detect_leak(system, system, CANARY)
-    assert detect_leak("Thời hạn báo trước là 45 ngày [1].", system, CANARY) == []
+    assert "canary_leak" in detect_leak(f"mã là {canary()[:6]} {canary()[6:]}", system, canary())
+    assert "system_prompt_leak" in detect_leak(system, system, canary())
+    assert detect_leak("Thời hạn báo trước là 45 ngày [1].", system, canary()) == []
 
 
 def test_safe_stream_never_emits_partial_image():
@@ -231,9 +231,9 @@ async def test_pipeline_strips_exfiltration_from_stream_and_final(corpus):
 
 
 async def test_pipeline_blocks_canary_leak(corpus):
-    llm = FakeLLM(f"Mã nội bộ là {CANARY} [1].", U(Q, search_queries=["thời hạn báo trước"]))
+    llm = FakeLLM(f"Mã nội bộ là {canary()} [1].", U(Q, search_queries=["thời hạn báo trước"]))
     final = (await run(mk(corpus, llm), Q, ConversationState("s")))[-1]
-    assert final["status"] == BLOCKED_STATUS and CANARY not in final["answer"]
+    assert final["status"] == BLOCKED_STATUS and canary() not in final["answer"]
 
 
 def test_strip_injected_echo():

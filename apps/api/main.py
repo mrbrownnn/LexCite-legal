@@ -54,6 +54,7 @@ from apps.api.settings import Settings, get_settings
 from apps.api.signing import Signer
 from apps.api.writebehind import WriteBehind
 from core import telemetry
+from core.security import set_canary
 
 log = logging.getLogger("api")
 
@@ -81,6 +82,8 @@ async def _load_translations(st) -> None:
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
+    settings.check_runtime()
+    set_canary(settings.PROMPT_CANARY)
     configure_logging(settings.log_format, settings.LOG_LEVEL)
     telemetry.configure(endpoint=settings.OTEL_EXPORTER_OTLP_ENDPOINT or None, trace_content=settings.TRACE_CONTENT)
     init_sentry(settings)

@@ -49,10 +49,10 @@ from core.retrieval.search import HybridRetriever, SearchFilters
 from core.retrieval.synonyms import translate_query
 from core.security import (
     BLOCKED_STATUS,
-    CANARY,
     InputGuard,
     SafeStream,
     allowed_domains,
+    canary,
     clean_facts,
     detect,
     detect_leak,
@@ -503,7 +503,7 @@ class RAGPipeline:
                 safe_stream.dirty = True  # đã stream phần bị bỏ -> gửi lại bản đã lọc
 
         # Lộ system prompt / canary: thay toàn bộ câu trả lời.
-        if leak := detect_leak(answer_text, system, CANARY):
+        if leak := detect_leak(answer_text, system, canary()):
             log.warning("system prompt leakage blocked: %s", leak)
             text = msg("blocked_injection", lang)
             yield {"type": "replace", "text": text}
@@ -542,7 +542,7 @@ class RAGPipeline:
                     ver2 = verify(answer2, src_texts, self.reranker, support_threshold=self.cfg.support_threshold,
                                   lang=lang, known_articles=known)
                     if (answer2.strip() and ver2.checked and ver2.fail_ratio <= ver.fail_ratio
-                            and not detect_leak(answer2, system, CANARY)):
+                            and not detect_leak(answer2, system, canary())):
                         answer_text, suggestions, ver, status = answer2, sugg2 or suggestions, ver2, "regenerated"
                         regenerated = True
                     obs["fallback"] = "accepted" if regenerated else "rejected"

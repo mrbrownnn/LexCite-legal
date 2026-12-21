@@ -60,15 +60,12 @@ def build_llm(settings: Settings):
 
     from core.llm import build_llm_from_env
 
-    os.environ["LLM_PROVIDER"] = provider
-    if provider == "anthropic":
-        os.environ["LLM_SMALL_MODEL"] = settings.LLM_SMALL_MODEL
-        os.environ["LLM_FALLBACK_MODEL"] = settings.LLM_FALLBACK_MODEL
-        if settings.ANTHROPIC_API_KEY:
-            os.environ.setdefault("ANTHROPIC_API_KEY", settings.ANTHROPIC_API_KEY)
-    elif settings.OPENAI_API_KEY:
+    # SDK đọc khóa từ biến môi trường; .env chỉ nạp vào Settings nên chuyển sang đây.
+    if provider == "anthropic" and settings.ANTHROPIC_API_KEY:
+        os.environ.setdefault("ANTHROPIC_API_KEY", settings.ANTHROPIC_API_KEY)
+    elif provider == "openai" and settings.OPENAI_API_KEY:
         os.environ.setdefault("OPENAI_API_KEY", settings.OPENAI_API_KEY)
-    return build_llm_from_env()
+    return build_llm_from_env(settings.llm_env())
 
 
 def rag_config(settings: Settings) -> RAGConfig:

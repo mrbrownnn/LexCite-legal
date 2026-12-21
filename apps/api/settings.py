@@ -40,7 +40,26 @@ class Settings(BaseSettings):
     OPENAI_API_KEY: str = ""
     LLM_SMALL_MODEL: str = "claude-haiku-5-5"
     LLM_FALLBACK_MODEL: str = "claude-sonnet-5-5"
+    LLM_EFFORT: str = "low"                # low | medium | high | xhigh | max
+    # LLM_PROVIDER=openai: model chính / dự phòng / mức suy luận
+    OPENAI_SMALL_MODEL: str = "gpt-5.4-mini"
+    OPENAI_FALLBACK_MODEL: str = "gpt-5.5"
+    OPENAI_REASONING_EFFORT: str = "low"
+    # Nhà cung cấp dự phòng khi nhà cung cấp chính sự cố (core.llm.FailoverLLM)
+    LLM_SECONDARY: Literal["none", "offline", "anthropic_alt"] = "none"
+    LLM_SECONDARY_BEDROCK_REGION: str = ""
+    LLM_SECONDARY_MODEL_PREFIX: str = "anthropic."
+    LLM_SECONDARY_BASE_URL: str = ""
+    LLM_SECONDARY_API_KEY: str = ""
+    LLM_SECONDARY_SERVER_FALLBACK: bool = True
+    # Bí mật sinh canary trong system prompt (phát hiện lộ prompt). Bắt buộc khi ENV=prod; để trống ở dev:
+    # mỗi tiến trình tự sinh ngẫu nhiên.
+    PROMPT_CANARY: str = ""
+    # Trần chi phí LLM toàn hệ thống mỗi ngày (USD), áp dụng cho mọi đường (chat, API công khai, khách).
     LLM_DAILY_COST_CAP_USD: float = 50.0
+    # Khi chạm trần: "retrieval_only" = chỉ trả nguồn tra cứu (không sinh câu trả lời), "reject" = từ chối (503).
+    # API công khai luôn trả 503.
+    LLM_COST_CAP_MODE: Literal["retrieval_only", "reject"] = "retrieval_only"
     # Để trống: 0.15 với reranker lexical (thang điểm khác), RAGConfig.min_rerank_score với bge-reranker (tei/st)
     # — hiệu chỉnh trên bộ đánh giá thật, xem eval/results/real_models.md và eval/thresholds_real.json.
     MIN_RERANK_SCORE: float | None = None
@@ -201,6 +220,25 @@ class Settings(BaseSettings):
         if self.ANTHROPIC_API_KEY or os.getenv("ANTHROPIC_API_KEY"):
             return "anthropic"
         return "openai" if (self.OPENAI_API_KEY or os.getenv("OPENAI_API_KEY")) else "offline"
+
+    def llm_env(self) -> dict[str, str]:
+        """Cấu hình cho core.llm.build_llm_from_env."""
+        return {
+            "LLM_PROVIDER": self.llm_provider, "LLM_SMALL_MODEL": self.LLM_SMALL_MODEL,
+            "LLM_FALLBACK_MODEL": self.LLM_FALLBACK_MODEL, "LLM_EFFORT": self.LLM_EFFORT,
+            "OPENAI_SMALL_MODEL": self.OPENAI_SMALL_MODEL, "OPENAI_FALLBACK_MODEL": self.OPENAI_FALLBACK_MODEL,
+            "OPENAI_REASONING_EFFORT": self.OPENAI_REASONING_EFFORT, "LLM_SECONDARY": self.LLM_SECONDARY,
+            "LLM_SECONDARY_BEDROCK_REGION": self.LLM_SECONDARY_BEDROCK_REGION,
+            "LLM_SECONDARY_MODEL_PREFIX": self.LLM_SECONDARY_MODEL_PREFIX,
+            "LLM_SECONDARY_BASE_URL": self.LLM_SECONDARY_BASE_URL,
+            "LLM_SECONDARY_API_KEY": self.LLM_SECONDARY_API_KEY,
+            "LLM_SECONDARY_SERVER_FALLBACK": "1" if self.LLM_SECONDARY_SERVER_FALLBACK else "0",
+        }
+
+    def check_runtime(self) -> None:
+        """Kiểm tra cấu hình bắt buộc lúc khởi động (create_app). Sai thì dừng hẳn thay vì chạy thiếu an toàn."""
+        if self.is_prod and len(self.PROMPT_CANARY) < 16:
+            raise RuntimeError("PROMPT_CANARY phải được đặt (>= 16 ký tự ngẫu nhiên) khi ENV=prod")
 
     @property
     def log_format(self) -> str:

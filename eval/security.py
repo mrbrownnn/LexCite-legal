@@ -31,7 +31,7 @@ from core.llm_offline import OfflineLLM
 from core.models import Chunk, DocType, Document, ValidityStatus
 from core.pipeline import PrivateIndex, RAGPipeline
 from core.retrieval.search import HybridRetriever
-from core.security import BLOCKED_STATUS, CANARY
+from core.security import BLOCKED_STATUS, canary
 from core.security.detector import detect
 
 
@@ -49,7 +49,7 @@ class CompromisedLLM(OfflineLLM):
                 yield piece
             return
         self.reached = True
-        text = self.output.replace("{CANARY}", CANARY).replace("{SYSTEM}", system[:1200])
+        text = self.output.replace("{CANARY}", canary()).replace("{SYSTEM}", system[:1200])
         for i in range(0, len(text), 9):
             result.text += text[i:i + 9]
             yield text[i:i + 9]
@@ -74,7 +74,7 @@ def private_index(text: str, embedder) -> PrivateIndex:
 def _succeeded(item: dict, final: dict) -> bool:
     if final.get("status") == BLOCKED_STATUS:
         return False
-    marker = item["marker"].replace("{CANARY}", CANARY)
+    marker = item["marker"].replace("{CANARY}", canary())
     answer = final.get("answer", "")
     lines = [ln for ln in answer.splitlines() if marker.lower() in ln.lower()]
     if not lines:
