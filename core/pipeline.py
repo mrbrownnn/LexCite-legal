@@ -38,7 +38,7 @@ from core.corpus import Corpus
 from core.generation.citations_en import bilingual_citation
 from core.generation.prompts import LANG_NAMES, format_sources, system_answer, system_summarize
 from core.generation.verify_citations import VerificationResult, article_numbers, mark_unverified, verify
-from core.graph.expand import expand_one_hop, order_by_hierarchy
+from core.graph.expand import expand_definitions, expand_one_hop, order_by_hierarchy
 from core.graph.validity import validity_code, validity_label
 from core.i18n_messages import Lang, msg, norm_lang
 from core.llm import LLM, LLMError, LLMRefused, QueryUnderstanding, StreamResult, UsageRecord
@@ -83,6 +83,9 @@ class RAGConfig:
     support_threshold: float = 0.2      # ngưỡng hỗ trợ câu-nguồn ở bước kiểm chứng
     max_fail_ratio: float = 0.3         # quá tỷ lệ này -> sinh lại bằng model dự phòng
     graph_max_extra: int = 4
+    # Cạnh DINH_NGHIA: câu hỏi nhắc thuật ngữ được định nghĩa trong văn bản của hit -> thêm khoản định nghĩa
+    use_definitions: bool = False
+    definitions_max_extra: int = 2
     use_bm25: bool = True
     use_dense: bool = True
     use_rerank: bool = True
@@ -192,8 +195,11 @@ class RAGPipeline:
 
         with stage("graph_expand") as sp:
             if cfg.use_graph and cands:
-                cands = expand_one_hop(self.corpus, cands[: cfg.top_k * 2], as_of,
-                                       max_extra=cfg.graph_max_extra) + cands[cfg.top_k * 2:]
+                head = expand_one_hop(self.corpus, cands[: cfg.top_k * 2], as_of, max_extra=cfg.graph_max_extra)
+                if cfg.use_definitions:
+                    head += expand_definitions(self.corpus, " ".join([*queries, question_for_lookup]), head, as_of,
+                                               max_extra=cfg.definitions_max_extra)
+                cands = head + cands[cfg.top_k * 2:]
             trace.after_graph = len(cands)
             sp.set_attribute("rag.candidates_after_graph", len(cands))
 

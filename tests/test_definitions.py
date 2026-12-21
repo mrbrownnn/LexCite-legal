@@ -1,0 +1,38 @@
+"""C1: kéo khoản định nghĩa (cạnh DINH_NGHIA) khi câu hỏi nhắc thuật ngữ của văn bản đã tìm thấy."""
+from core.graph.expand import expand_definitions
+from core.models import ScoredChunk
+
+BLLD = "45/2019/QH14"
+
+
+def hit(corpus, pid, today, score=0.9):
+    return ScoredChunk(corpus.chunks_for_provision(pid, today)[0], score, source="rerank")
+
+
+def test_pulls_defining_clause(corpus, today):
+    hits = [hit(corpus, f"{BLLD}:D35:K1", today)]
+    extra = expand_definitions(corpus, "Người sử dụng lao động có được đơn phương chấm dứt không?", hits, today)
+    pids = [e.chunk.provision_id for e in extra]
+    assert f"{BLLD}:D3:K2" in pids
+    assert all(e.source == "definition" and e.score < 0.9 for e in extra)
+
+
+def test_longer_term_shadows_shorter(corpus, today):
+    hits = [hit(corpus, f"{BLLD}:D35:K1", today)]
+    extra = expand_definitions(corpus, "người sử dụng lao động", hits, today, max_extra=5)
+    # "người lao động" không xuất hiện độc lập trong câu hỏi -> không kéo D3:K1
+    assert [e.chunk.provision_id for e in extra] == [f"{BLLD}:D3:K2"]
+
+
+def test_bounded_deduped_and_scoped(corpus, today):
+    k2 = hit(corpus, f"{BLLD}:D3:K2", today)
+    hits = [hit(corpus, f"{BLLD}:D35:K1", today), k2]
+    q = "người lao động và người sử dụng lao động"
+    extra = expand_definitions(corpus, q, hits, today, max_extra=5)
+    assert k2.chunk.chunk_id not in {e.chunk.chunk_id for e in extra}
+    assert len(expand_definitions(corpus, q, hits[:1], today, max_extra=1)) == 1
+    assert expand_definitions(corpus, q, hits, today, max_extra=0) == []
+    # văn bản khác (không định nghĩa thuật ngữ này) -> không kéo gì
+    other = [ScoredChunk(c, 0.9) for c in corpus.chunks.values() if c.doc_id == "01/2090/QH99"][:1]
+    assert expand_definitions(corpus, q, other, today) == []
+    assert expand_definitions(corpus, "thời giờ làm việc", hits, today) == []

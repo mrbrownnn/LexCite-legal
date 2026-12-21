@@ -71,6 +71,13 @@ def build_llm(settings: Settings):
     return build_llm_from_env()
 
 
+def rag_config(settings: Settings) -> RAGConfig:
+    cfg = RAGConfig(min_rerank_score=settings.min_rerank_score)
+    if settings.USE_DEFINITIONS is not None:
+        cfg.use_definitions = settings.USE_DEFINITIONS
+    return cfg
+
+
 def private_corpus(rows: list, embedder) -> Corpus:
     """Dựng Corpus riêng từ các dòng legal_documents (doc_id, title, raw_text, created/updated)."""
     from core.ingest.chunk import semantic_chunk
@@ -127,7 +134,7 @@ class RagService:
         self.embedder = build_embedder(s)
         corpus, retriever = await self._build_public()
         self.pipeline = RAGPipeline(corpus, retriever, build_llm(s), build_reranker(s),
-                                    RAGConfig(min_rerank_score=s.min_rerank_score),
+                                    rag_config(s),
                                     cache=SemanticCache(self.embedder))
         log.info("RAG sẵn sàng: %d văn bản, %d chunk, LLM=%s, retriever=%s", len(corpus.docs), len(corpus.chunks),
                  s.llm_provider, s.RETRIEVER)

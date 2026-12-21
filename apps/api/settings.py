@@ -55,6 +55,9 @@ class Settings(BaseSettings):
 
         return RAGConfig().min_rerank_score
 
+    # Kéo khoản định nghĩa (cạnh DINH_NGHIA) khi câu hỏi nhắc thuật ngữ của văn bản đã tìm thấy.
+    USE_DEFINITIONS: bool | None = None
+
     BILLING_PROVIDER: Literal["mock", "stripe"] = "mock"
     STRIPE_SECRET_KEY: str = ""
     STRIPE_WEBHOOK_SECRET: str = ""

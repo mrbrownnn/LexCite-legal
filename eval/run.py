@@ -282,7 +282,9 @@ def main() -> int:
     # Ngưỡng mặc định của RAGConfig được hiệu chỉnh cho bge-reranker-v2-m3 (st/tei); reranker lexical giả lập
     # có thang điểm khác nên giữ 0.15 như trước.
     default_th = RAGConfig().min_rerank_score if args.reranker in ("st", "tei") else 0.15
-    base_cfg = RAGConfig(min_rerank_score=float(os.getenv("MIN_RERANK_SCORE", default_th)))
+    base_cfg = RAGConfig(min_rerank_score=float(os.getenv("MIN_RERANK_SCORE", default_th)),
+                         use_definitions=(os.getenv("USE_DEFINITIONS", "").lower() in ("1", "true", "yes"))
+                         if os.getenv("USE_DEFINITIONS") else RAGConfig().use_definitions)
 
     from core.llm import AnthropicLLM
     llm = AnthropicLLM() if args.generate else None
@@ -296,6 +298,15 @@ def main() -> int:
         r = eval_retrieval(pipe, golden, today, lang=args.lang)
         results[name] = r
         lines.append(f"| {name} | {fmt(r['recall@10'])} | {fmt(r['mrr'])} | {fmt(r.get('recall_multi_hop'))} | {r['stale']} |")
+    # Cạnh DINH_NGHIA (khoản định nghĩa thuật ngữ): dòng so sánh bật/tắt so với cấu hình đầy đủ, không đổi gate.
+    flip = not base_cfg.use_definitions
+    def_name = "+ định nghĩa (DINH_NGHIA)" if flip else "- định nghĩa (DINH_NGHIA)"
+    r = eval_retrieval(RAGPipeline(corpus, retriever, llm, reranker,
+                                   replace(base_cfg, **ABLATIONS[-1][1], use_definitions=flip)),
+                       golden, today, lang=args.lang)
+    results[def_name] = r
+    lines.append(f"| {def_name} | {fmt(r['recall@10'])} | {fmt(r['mrr'])} | {fmt(r.get('recall_multi_hop'))} | "
+                 f"{r['stale']} |")
     if results[ABLATIONS[-1][0]]["misses"]:
         lines += ["", f"Câu trượt ở cấu hình đầy đủ: {', '.join(results[ABLATIONS[-1][0]]['misses'])}"]
     if len(by_dom := results[ABLATIONS[-1][0]]["by_domain"]) > 1:
