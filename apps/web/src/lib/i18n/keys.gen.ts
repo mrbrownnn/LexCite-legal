@@ -375,6 +375,7 @@ export const MESSAGE_KEYS = [
   "composer.disclaimer",
   "composer.inputLabel",
   "composer.placeholder",
+  "composer.privacy",
   "composer.send",
   "composer.stop",
   "documents.badType",
@@ -1346,6 +1347,7 @@ export type MessageParams = {
   "composer.disclaimer": null;
   "composer.inputLabel": null;
   "composer.placeholder": null;
+  "composer.privacy": null;
   "composer.send": null;
   "composer.stop": null;
   "documents.badType": { name: string | number; types: string | number };

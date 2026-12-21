@@ -122,7 +122,7 @@ export function Composer({ onSend, onStop, streaming, disabledReason, autoFocus 
         )}
       </div>
       <p id={hintId} className="mt-1.5 text-center text-xs text-fg-muted">
-        {disabledReason ? disabledReason : t("composer.disclaimer")}
+        {disabledReason ? disabledReason : `${t("composer.disclaimer")} ${t("composer.privacy")}`}
       </p>
     </form>
   );

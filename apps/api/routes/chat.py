@@ -26,8 +26,9 @@ from apps.api.deps import AuthContext, get_auth
 from apps.api.ephemeral import ephemeral_owner
 from apps.api.errors import ApiError, not_found, plan_required, validation
 from apps.api.i18n import LOCALES, catalog, request_locale, tr, user_locale
-from apps.api.metrics import JOB_SECONDS, LLM_COST_CAP_HITS, count_error
+from apps.api.metrics import JOB_SECONDS, LLM_COST_CAP_HITS, PII_MASKED, count_error
 from apps.api.middleware.quota import NO_CHARGE_STATUSES, VN_TZ, day_key, next_reset
+from apps.api.pii import mask_for_llm
 from apps.api.routes import eph_chat
 from apps.api.writebehind import usage_event
 from core import telemetry
@@ -131,6 +132,15 @@ async def cost_gate(request: Request, path: str, *, reject: bool = False,
     return True
 
 
+def llm_question(text: str) -> str:
+    """Câu hỏi đưa vào pipeline (và mọi LLM phía sau): đã che CCCD/CMND, SĐT, email, số tài khoản.
+    Bản gốc chỉ nằm trong lịch sử hội thoại của chính người dùng."""
+    masked, counts = mask_for_llm(text)
+    for kind, n in counts.items():
+        PII_MASKED.labels(kind).inc(n)
+    return masked
+
+
 def check_question(request: Request, text: str) -> str:
     text = (text or "").strip()
     limit = request.app.state.settings.MAX_QUESTION_CHARS
@@ -180,6 +190,7 @@ async def run_pipeline(request: Request, auth: AuthContext, ents: dict, question
     private = None
     if (ents.get("private_docs") or 0) != 0:
         private = await st.rag.private_index(st.db, auth.org_id)
+    question = llm_question(question)
     if retrieval_only:
         async for ev in st.rag.pipeline.answer_retrieval_only(question, state, today=datetime.now(VN_TZ).date(),
                                                               private=private, lang=lang):
@@ -349,7 +360,7 @@ def rebuild_state(conv_id, rows, old: ConversationState | None) -> ConversationS
         state.as_of_date = old.as_of_date
     for r in rows:
         if r["role"] == "user":
-            state.add_user(r["content"])
+            state.add_user(llm_question(r["content"]))
         else:
             state.add_assistant(r["content"], list((r["payload"] or {}).get("citations") or []))
     return state

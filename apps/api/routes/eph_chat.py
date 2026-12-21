@@ -74,7 +74,7 @@ async def ask(request, store: EphemeralStore, owner: str, conv_id, body, *,
               lang: str = "vi",
               allow_fallback: bool = False) -> StreamingResponse:
     """Hỏi trong hội thoại Redis: cùng luồng sự kiện SSE với hội thoại Postgres."""
-    from apps.api.routes.chat import client_final, default_titles, rebuild_state
+    from apps.api.routes.chat import client_final, default_titles, llm_question, rebuild_state
 
     st = request.app.state
     cid = str(conv_id)
@@ -124,9 +124,9 @@ async def ask(request, store: EphemeralStore, owner: str, conv_id, body, *,
         final = None
         try:
             await queue.put(_sse("user_message", {"id": user_msg["id"]}))
-            today = datetime.now(VN_TZ).date()
-            events = (st.rag.pipeline.answer_retrieval_only(question, state, today=today, lang=lang) if retrieval_only
-                      else st.rag.pipeline.answer(question, state, today=today, private=None,
+            today, q = datetime.now(VN_TZ).date(), llm_question(question)
+            events = (st.rag.pipeline.answer_retrieval_only(q, state, today=today, lang=lang) if retrieval_only
+                      else st.rag.pipeline.answer(q, state, today=today, private=None,
                                                   allow_fallback=allow_fallback, lang=lang))
             async for ev in events:
                 typ = ev.get("type")

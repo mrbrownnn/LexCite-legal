@@ -1495,6 +1495,10 @@
     "en": "Ask about Vietnamese law… (Enter to send, Shift+Enter for a new line)",
     "vi": "Hỏi mình về pháp luật Việt Nam… (Enter để gửi, Shift+Enter xuống dòng)"
   },
+  "composer.privacy": {
+    "en": "Don't enter sensitive personal data (ID numbers, phone numbers, bank accounts).",
+    "vi": "Đừng nhập dữ liệu cá nhân nhạy cảm (số CCCD, số điện thoại, số tài khoản ngân hàng)."
+  },
   "composer.send": {
     "en": "Send question",
     "vi": "Gửi câu hỏi"
