@@ -97,7 +97,7 @@ class ConversationState:
 
 
 class ConversationStore:
-    """Lưu trạng thái phiên. Bản trong bộ nhớ; production dùng RedisConversationStore."""
+    """Lưu trạng thái phiên trong bộ nhớ (dùng trong test)."""
 
     def __init__(self) -> None:
         self._data: dict[str, str] = {}
@@ -109,14 +109,3 @@ class ConversationStore:
     async def put(self, state: ConversationState) -> None:
         self._data[state.session_id] = state.to_json()
 
-
-class RedisConversationStore(ConversationStore):
-    def __init__(self, redis, ttl_seconds: int = 7 * 86400, prefix: str = "conv:") -> None:
-        self.redis, self.ttl, self.prefix = redis, ttl_seconds, prefix
-
-    async def get(self, session_id: str) -> ConversationState:
-        raw = await self.redis.get(self.prefix + session_id)
-        return ConversationState.from_json(raw) if raw else ConversationState(session_id=session_id)
-
-    async def put(self, state: ConversationState) -> None:
-        await self.redis.set(self.prefix + state.session_id, state.to_json(), ex=self.ttl)

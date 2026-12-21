@@ -208,7 +208,7 @@ class RateLimitHeaderMiddleware:
 API = "/api/v1"
 AUTH_PATHS = re.compile(rf"^{API}/auth/(login|refresh|logout|verify-email|resend-verification|forgot-password|"
                         r"reset-password|challenge|google/start|google/callback)$")
-PUBLIC_PATHS = re.compile(rf"^({API}/(plans|share/[^/]+|corpus(/.*)?|i18n(/.*)?|status(/.*)?)|/\.well-known/.*)$")
+PUBLIC_PATHS = re.compile(rf"^({API}/(plans|share/[^/]+|corpus(/.*)?|i18n(/.*)?)|/\.well-known/.*)$")
 WEBHOOK_PATHS = re.compile(rf"^{API}/billing/(webhook/(stripe|payos)|ipn/vnpay)$")
 SSE_PATHS = re.compile(rf"^{API}/(guest/)?conversations/[^/]+/messages$")
 EXEMPT = {"/healthz", "/readyz"}

@@ -8,7 +8,6 @@ from core.conversation.memory import (
     SUMMARIZE_EVERY,
     ConversationState,
     ConversationStore,
-    RedisConversationStore,
     parse_as_of,
 )
 from core.conversation.rewrite import (
@@ -85,32 +84,6 @@ def test_json_roundtrip_and_unknown_fields():
 
 
 # ---------------------------------------------------------------------------- stores
-class FakeRedis:
-    def __init__(self):
-        self.data: dict[str, bytes] = {}
-        self.ex: dict[str, int] = {}
-
-    async def get(self, key):
-        return self.data.get(key)
-
-    async def set(self, key, value, ex=None):
-        self.data[key] = value.encode() if isinstance(value, str) else value
-        self.ex[key] = ex
-
-
-async def test_redis_store_roundtrip_ttl_prefix():
-    r = FakeRedis()
-    store = RedisConversationStore(r, ttl_seconds=3600, prefix="t:")
-    fresh = await store.get("abc")
-    assert fresh.session_id == "abc" and fresh.messages == []
-    fresh.add_user("xin chào")
-    fresh.as_of_date = "2020-12-31"
-    await store.put(fresh)
-    assert list(r.data) == ["t:abc"] and r.ex["t:abc"] == 3600
-    loaded = await store.get("abc")
-    assert loaded == fresh  # bytes từ redis vẫn đọc được
-
-
 async def test_memory_store_isolated_sessions():
     store = ConversationStore()
     a = await store.get("a")
