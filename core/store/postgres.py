@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import json
 import os
 import uuid
 from collections.abc import Sequence
@@ -73,11 +74,21 @@ class PaddedEmbedder:
         return np.pad(m, ((0, 0), (0, self.dim - m.shape[1]))).astype(np.float32)
 
 
+def pad_embedder(inner: Embedder) -> Embedder:
+    """Dùng lại một embedder sẵn có cho cột vector(1024): đệm 0 nếu nhỏ hơn 1024 chiều."""
+    return inner if inner.dim == EMBED_DIM else PaddedEmbedder(inner, EMBED_DIM)
+
+
 def make_embedder(settings: Any = None) -> Embedder:
-    """TEIEmbedder nếu có TEI_EMBED_URL (và EMBEDDER khác 'hashing'), ngược lại HashingEmbedder đệm lên 1024."""
+    """Chọn embedder theo EMBEDDER: 'tei' (cần TEI_EMBED_URL), 'st' (bge-m3 trong tiến trình), còn lại
+    HashingEmbedder đệm lên 1024. Không đặt EMBEDDER: dùng TEI nếu có TEI_EMBED_URL."""
     url = _cfg(settings, "TEI_EMBED_URL")
     kind = _cfg(settings, "EMBEDDER", "tei" if url else "hashing").lower()
-    if url and kind != "hashing":
+    if kind == "st":
+        from core.retrieval.local_models import SentenceTransformerEmbedder
+
+        return pad_embedder(SentenceTransformerEmbedder())
+    if url and kind == "tei":
         return TEIEmbedder(url, dim=EMBED_DIM)
     return PaddedEmbedder(HashingEmbedder(), EMBED_DIM)
 
@@ -133,15 +144,17 @@ async def load_corpus_to_postgres(corpus: Corpus, settings_or_dsn: Any, *, org_i
             # 1. Văn bản
             await con.executemany(
                 f"""INSERT INTO legal_documents (doc_id, org_id, title, doc_type, issuer, issued_date, effective_date,
-                        expiry_date, status, legal_field, source_url, ocr, aliases, updated_at)
-                    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13, now())
+                        expiry_date, status, legal_field, source_url, ocr, aliases, extra, updated_at)
+                    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14::jsonb, now())
                     ON CONFLICT (doc_id, {_ORG_KEY}) DO UPDATE SET
                         title=EXCLUDED.title, doc_type=EXCLUDED.doc_type, issuer=EXCLUDED.issuer,
                         issued_date=EXCLUDED.issued_date, effective_date=EXCLUDED.effective_date,
                         expiry_date=EXCLUDED.expiry_date, status=EXCLUDED.status, legal_field=EXCLUDED.legal_field,
-                        source_url=EXCLUDED.source_url, ocr=EXCLUDED.ocr, aliases=EXCLUDED.aliases, updated_at=now()""",
+                        source_url=EXCLUDED.source_url, ocr=EXCLUDED.ocr, aliases=EXCLUDED.aliases,
+                        extra=EXCLUDED.extra, updated_at=now()""",
                 [(d.doc_id, org, d.title, str(d.doc_type), d.issuer, d.issued_date, d.effective_date, d.expiry_date,
-                  str(d.status), d.legal_field, d.source_url, d.ocr, list(d.aliases)) for d in corpus.docs.values()],
+                  str(d.status), d.legal_field, d.source_url, d.ocr, list(d.aliases),
+                  json.dumps(d.extra or {}, ensure_ascii=False, default=str)) for d in corpus.docs.values()],
             )
             stats["documents"] = len(doc_ids)
 
@@ -271,6 +284,13 @@ _CHUNK_COLS = ("chunk_id, provision_id, doc_id, dieu_id, text, breadcrumb, citat
                "amended_by, source_doc_id, kind, legal_field, rank, ocr")
 
 
+def _json(v) -> dict:
+    """jsonb đọc qua asyncpg là chuỗi (không đăng ký codec); DB chưa có cột extra -> {}."""
+    if v is None:
+        return {}
+    return json.loads(v) if isinstance(v, str) else dict(v)
+
+
 def _row_to_chunk(r) -> Chunk:
     return Chunk(
         chunk_id=r["chunk_id"], provision_id=r["provision_id"], doc_id=r["doc_id"], dieu_id=r["dieu_id"],
@@ -298,7 +318,7 @@ async def load_corpus_from_postgres(pool, *, org_id: str | uuid.UUID | None = No
                 doc_id=r["doc_id"], title=r["title"], doc_type=DocType(r["doc_type"]), issuer=r["issuer"],
                 issued_date=r["issued_date"], effective_date=r["effective_date"], expiry_date=r["expiry_date"],
                 status=ValidityStatus(r["status"]), legal_field=r["legal_field"], source_url=r["source_url"],
-                ocr=r["ocr"], aliases=list(r["aliases"] or []),
+                ocr=r["ocr"], aliases=list(r["aliases"] or []), extra=_json(r.get("extra")),
             )
         for r in await con.fetch(f"SELECT {_CHUNK_COLS} FROM legal_chunks WHERE org_id IS NOT DISTINCT FROM $1 "
                                  "ORDER BY chunk_id", org):
@@ -574,6 +594,7 @@ __all__ = [
     "load_corpus_to_postgres",
     "load_org_corpus",
     "make_embedder",
+    "pad_embedder",
     "store_org_chunks",
     "tokens_for",
     "vector_literal",

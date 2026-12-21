@@ -75,8 +75,11 @@ def _chunk_sig(c: Chunk) -> tuple:
 
 
 def _doc_sig(d) -> tuple:
-    x = asdict(d)
-    return tuple(sorted((k, str(v)) for k, v in x.items()))
+    # dict (Document.extra) so theo nội dung, không theo thứ tự khóa: jsonb trong Postgres sắp lại khóa.
+    def norm(v) -> str:
+        return json.dumps(v, sort_keys=True, ensure_ascii=False, default=str) if isinstance(v, dict) else str(v)
+
+    return tuple(sorted((k, norm(v)) for k, v in asdict(d).items()))
 
 
 def diff_corpora(old: Corpus | None, new: Corpus) -> CorpusDiff:

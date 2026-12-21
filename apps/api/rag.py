@@ -142,8 +142,14 @@ class RagService:
     async def start(self) -> None:
         """Dựng pipeline lúc khởi động (corpus từ file hoặc Postgres, retriever trong bộ nhớ hoặc Postgres)."""
         s = self.settings
+        if s.is_prod and (s.CORPUS_SOURCE != "postgres" or s.EMBEDDER == "hashing"):
+            log.warning("ENV=prod nhưng CORPUS_SOURCE=%s, EMBEDDER=%s: production nên chạy docker-compose.prod.yml "
+                        "(kho văn bản từ Postgres, TEI)", s.CORPUS_SOURCE, s.EMBEDDER)
         self.embedder = build_embedder(s)
         corpus, retriever = await self._build_public()
+        if s.CORPUS_SOURCE == "postgres" and not corpus.docs:
+            log.error("kho văn bản trong Postgres rỗng: chạy `make prod-load-corpus` (scripts/load_corpus.py); "
+                      "/readyz trả 503 cho tới khi có dữ liệu")
         self.pipeline = RAGPipeline(corpus, retriever, build_llm(s), build_reranker(s),
                                     rag_config(s),
                                     cache=await self._build_cache())
@@ -191,9 +197,10 @@ class RagService:
                 log.warning("không thấy %s: chạy với kho văn bản rỗng (python -m core.ingest.cli)", path)
         await self._apply_edge_reviews(corpus)
         if s.RETRIEVER == "postgres":
-            from core.store.postgres import PgRetriever, make_embedder
+            from core.store.postgres import PgRetriever, pad_embedder
 
-            retriever = PgRetriever(await self._pg_pool(), make_embedder(s))
+            # Dùng lại embedder của pipeline (không nạp bge-m3 hai lần với EMBEDDER=st).
+            retriever = PgRetriever(await self._pg_pool(), pad_embedder(self.embedder))
         else:
             retriever = await asyncio.to_thread(HybridRetriever, corpus, self.embedder)
         return corpus, retriever
