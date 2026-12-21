@@ -106,6 +106,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         st.writebehind.start()
         st.background = set()
         await _load_translations(st)
+        async def edge_reviews():
+            from core.graph.review import load_edge_reviews
+
+            async with st.db.system_tx() as conn:
+                return await load_edge_reviews(conn)
+
+        st.rag.edge_reviews = edge_reviews
         await st.rag.start()
         st.rag.on_reload = lambda: st.cache.invalidate("corpus")
         reload_task = asyncio.create_task(st.rag.listen_reload(st.redis))

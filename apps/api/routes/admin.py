@@ -1,7 +1,9 @@
 """Trang quản trị (is_admin + bắt buộc 2FA): thống kê, người dùng, chi phí theo gói, phản hồi xấu -> eval,
-yêu cầu tư vấn Business, đặt gói thủ công cho tổ chức và sửa bản dịch giao diện."""
+yêu cầu tư vấn Business, đặt gói thủ công cho tổ chức, sửa bản dịch giao diện và duyệt cạnh graph chưa chắc chắn."""
 from __future__ import annotations
 
+import json
+import logging
 from datetime import UTC, datetime
 from typing import Literal
 from uuid import UUID
@@ -16,7 +18,10 @@ from apps.api.deps import AuthContext, client_ip, require_admin
 from apps.api.errors import not_found, validation
 from apps.api.i18n import LOCALES, load_seed, placeholders
 from apps.api.i18n import invalidate as invalidate_i18n
+from apps.api.rag import RELOAD_CHANNEL
+from core.graph.review import apply_edge_reviews, edge_key, reviewable
 
+log = logging.getLogger(__name__)
 router = APIRouter(prefix="/admin", tags=["admin"], dependencies=[Depends(require_admin)])
 
 PLAN_SQL = ("CASE WHEN s.plan_id IS NULL OR s.status = 'canceled' "
@@ -331,3 +336,81 @@ async def edit_translation(body: I18nEditIn, request: Request):
         rows = await _i18n_rows(conn, body.key)
     await invalidate_i18n(st)
     return _i18n_item(body.key, rows.get(body.key, {}))
+
+
+# ---------------------------------------------------------------------- duyệt cạnh graph chưa chắc chắn
+def _edge_view(corpus, src: str, dst: str, type_: str, **extra) -> dict:
+    def cite(pid: str) -> str:
+        chunks = corpus.chunks_for_provision(pid) if corpus else []
+        if chunks:
+            return next((c.citation for c in chunks if c.provision_id == pid), chunks[0].citation)
+        doc = corpus.docs.get(pid) if corpus else None
+        return doc.display_name if doc else ""
+
+    return {"src": src, "dst": dst, "type": type_, "src_citation": cite(src), "dst_citation": cite(dst), **extra}
+
+
+@router.get("/graph-edges")
+async def graph_edges(request: Request, status: Literal["pending", "approved", "rejected"] = "pending",
+                      q: str = Query("", max_length=200), limit: int = Query(200, ge=1, le=1000)):
+    """Cạnh graph chưa chắc chắn (regex độ tin cậy thấp) chờ duyệt, hoặc lịch sử đã duyệt / đã bác."""
+    st = request.app.state
+    corpus = st.rag.pipeline.corpus if st.rag.pipeline else None
+    needle = q.strip().lower()
+    async with st.db.system_tx() as conn:
+        decided = await conn.fetch(
+            "SELECT r.src, r.dst, r.type, r.verified, r.note, r.reviewed_at, u.email AS reviewed_by "
+            "FROM legal_edge_reviews r LEFT JOIN users u ON u.id = r.reviewed_by ORDER BY r.reviewed_at DESC")
+    if status != "pending":
+        want = status == "approved"
+        rows = [r for r in decided if r["verified"] is want
+                and (not needle or needle in f"{r['src']} {r['dst']}".lower())]
+        return {"total": len(rows), "items": [
+            _edge_view(corpus, r["src"], r["dst"], r["type"], verified=r["verified"], note=r["note"],
+                       reviewed_at=r["reviewed_at"], reviewed_by=r["reviewed_by"]) for r in rows[:limit]]}
+    done = {(r["src"], r["dst"], r["type"]) for r in decided}
+    pending = [e for e in dict.fromkeys(corpus.uncertain_edges if corpus else [])
+               if reviewable(e) and edge_key(e) not in done
+               and (not needle or needle in f"{e.src} {e.dst} {e.evidence}".lower())]
+    pending.sort(key=lambda e: (e.confidence, e.src, e.dst))
+    return {"total": len(pending), "items": [
+        _edge_view(corpus, e.src, e.dst, str(e.type), evidence=e.evidence, confidence=e.confidence, method=e.method)
+        for e in pending[:limit]]}
+
+
+class EdgeReviewIn(BaseModel):
+    src: str = Field(min_length=1, max_length=300)
+    dst: str = Field(min_length=1, max_length=300)
+    type: str = Field(min_length=1, max_length=40)
+    verified: bool
+    note: str | None = Field(default=None, max_length=1000)
+
+
+@router.post("/graph-edges/review")
+async def review_graph_edge(body: EdgeReviewIn, request: Request):
+    """Duyệt (dùng như cạnh chắc chắn) hoặc bác một cạnh graph. Áp ngay vào corpus đang chạy và báo các tiến trình
+    API khác qua kênh corpus:reload ({"edge_reviews": true})."""
+    auth: AuthContext = request.state.auth
+    st = request.app.state
+    corpus = st.rag.pipeline.corpus if st.rag.pipeline else None
+    key = (body.src, body.dst, body.type)
+    known = [e for e in (corpus.uncertain_edges + corpus.edges if corpus else []) if edge_key(e) == key]
+    if not known or not reviewable(known[0]):
+        raise not_found("err.edgeNotFound")
+    async with st.db.system_tx() as conn:
+        await conn.execute(
+            "INSERT INTO legal_edge_reviews (src, dst, type, verified, note, reviewed_by, reviewed_at) "
+            "VALUES ($1, $2, $3, $4, $5, $6, now()) ON CONFLICT (src, dst, type) DO UPDATE SET "
+            "verified = EXCLUDED.verified, note = EXCLUDED.note, reviewed_by = EXCLUDED.reviewed_by, "
+            "reviewed_at = now()", *key, body.verified, body.note, auth.user_id)
+        await conn.execute("UPDATE legal_edges SET verified = $4 WHERE src = $1 AND dst = $2 AND type = $3",
+                           *key, body.verified)
+        await audit(conn, "graph_edge_review", user_id=auth.user_id, ip=client_ip(request), src=body.src,
+                    dst=body.dst, type=body.type, verified=body.verified)
+    res = apply_edge_reviews(corpus, {key: body.verified})
+    await st.cache.invalidate("corpus")
+    try:
+        await st.redis.publish(RELOAD_CHANNEL, json.dumps({"edge_reviews": True}))
+    except Exception as exc:  # noqa: BLE001 - Redis lỗi: tiến trình này đã áp; tiến trình khác áp khi nạp lại
+        log.warning("không báo được %s: %s", RELOAD_CHANNEL, exc)
+    return {"src": body.src, "dst": body.dst, "type": body.type, "verified": body.verified, **res}

@@ -483,6 +483,74 @@
     "en": "View",
     "vi": "Xem"
   },
+  "adminGraph.approve": {
+    "en": "Approve",
+    "vi": "Duyệt"
+  },
+  "adminGraph.approved": {
+    "en": "Approved",
+    "vi": "Đã duyệt"
+  },
+  "adminGraph.approvedMsg": {
+    "en": "Link approved and now in use.",
+    "vi": "Đã duyệt, liên kết được dùng ngay."
+  },
+  "adminGraph.confidence": {
+    "en": "Confidence {value}",
+    "vi": "Độ tin cậy {value}"
+  },
+  "adminGraph.empty": {
+    "en": "Nothing to show.",
+    "vi": "Không có mục nào."
+  },
+  "adminGraph.evidence": {
+    "en": "Evidence",
+    "vi": "Căn cứ"
+  },
+  "adminGraph.intro": {
+    "en": "Links between provisions that the parser extracted with low confidence. Approved links are used for retrieval and amendment history; rejected links are dropped.",
+    "vi": "Các liên kết giữa điều khoản được trích tự động với độ tin cậy thấp. Liên kết được duyệt sẽ dùng khi tìm kiếm và trong lịch sử sửa đổi; liên kết bị bác sẽ bị bỏ."
+  },
+  "adminGraph.pending": {
+    "en": "Pending",
+    "vi": "Chờ duyệt"
+  },
+  "adminGraph.reject": {
+    "en": "Reject",
+    "vi": "Bác"
+  },
+  "adminGraph.rejected": {
+    "en": "Rejected",
+    "vi": "Đã bác"
+  },
+  "adminGraph.rejectedMsg": {
+    "en": "Link rejected.",
+    "vi": "Đã bác liên kết."
+  },
+  "adminGraph.relation": {
+    "en": "Relation",
+    "vi": "Quan hệ"
+  },
+  "adminGraph.search": {
+    "en": "Search by document number or text",
+    "vi": "Tìm theo số hiệu hoặc nội dung"
+  },
+  "adminGraph.source": {
+    "en": "From",
+    "vi": "Từ"
+  },
+  "adminGraph.target": {
+    "en": "To",
+    "vi": "Đến"
+  },
+  "adminGraph.title": {
+    "en": "Graph edge review",
+    "vi": "Duyệt cạnh graph"
+  },
+  "adminGraph.total": {
+    "en": "Total: {n}",
+    "vi": "Tổng: {n}"
+  },
   "adminI18n.back": {
     "en": "Back to admin",
     "vi": "Quay lại trang quản trị"
@@ -1658,6 +1726,10 @@
   "err.documentNotFound": {
     "en": "Document not found.",
     "vi": "Không tìm thấy tài liệu."
+  },
+  "err.edgeNotFound": {
+    "en": "Graph edge not found (or its target is unresolved).",
+    "vi": "Không tìm thấy cạnh graph (hoặc chưa xác định được đích)."
   },
   "err.emailInvalid": {
     "en": "The email address is not valid.",

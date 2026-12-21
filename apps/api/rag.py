@@ -127,6 +127,8 @@ class RagService:
         self._locks: dict[str, asyncio.Lock] = {}
         self._pool = None
         self.on_reload = None  # async callable: huỷ cache đọc phụ thuộc corpus (apps/api/main.py)
+        # async callable -> {(src, dst, type): verified}: quyết định duyệt cạnh graph (bảng legal_edge_reviews)
+        self.edge_reviews = None
 
     async def start(self) -> None:
         """Dựng pipeline lúc khởi động (corpus từ file hoặc Postgres, retriever trong bộ nhớ hoặc Postgres)."""
@@ -162,6 +164,7 @@ class RagService:
                                       if path.exists() else None)
             if not path.exists():
                 log.warning("không thấy %s: chạy với kho văn bản rỗng (python -m core.ingest.cli)", path)
+        await self._apply_edge_reviews(corpus)
         if s.RETRIEVER == "postgres":
             from core.store.postgres import PgRetriever, make_embedder
 
@@ -169,6 +172,25 @@ class RagService:
         else:
             retriever = await asyncio.to_thread(HybridRetriever, corpus, self.embedder)
         return corpus, retriever
+
+    async def _apply_edge_reviews(self, corpus: Corpus) -> None:
+        if self.edge_reviews is None:
+            return
+        from core.graph.review import apply_edge_reviews
+
+        try:
+            res = apply_edge_reviews(corpus, await self.edge_reviews())
+            if res["approved"] or res["rejected"]:
+                log.info("duyệt cạnh graph: %d cạnh được dùng, %d cạnh bị bỏ", res["approved"], res["rejected"])
+        except Exception as exc:  # noqa: BLE001 - thiếu bảng/DB lỗi: chạy với graph gốc
+            log.warning("không áp được quyết định duyệt cạnh graph: %s", exc)
+
+    async def refresh_edge_reviews(self) -> None:
+        """Áp quyết định duyệt cạnh mới lên corpus đang chạy (không dựng lại chỉ mục)."""
+        if self.pipeline is not None:
+            await self._apply_edge_reviews(self.pipeline.corpus)
+            if self.on_reload is not None:
+                await self.on_reload()
 
     async def reload(self, changed_docs: set[str] | None = None) -> None:
         """Nạp lại kho văn bản công khai (sau job cập nhật) và xóa semantic cache của văn bản đổi."""
@@ -198,6 +220,9 @@ class RagService:
                         data = _json.loads(msg.get("data") or "{}")
                     except ValueError:
                         data = {}
+                    if data.get("edge_reviews"):  # trang quản trị vừa duyệt cạnh graph
+                        await self.refresh_edge_reviews()
+                        continue
                     changed = set(data.get("doc_ids") or []) | set(data.get("removed_docs") or [])
                     changed |= set(await redis.smembers(CHANGED_KEY) or [])
                     await self.reload(changed)

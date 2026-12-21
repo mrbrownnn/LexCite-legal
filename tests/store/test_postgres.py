@@ -172,6 +172,30 @@ async def test_amendment_chain(pool):
     assert await amendment_chain(pool, "45/2019/QH14:D35:K1") == []
 
 
+async def test_uncertain_edges_review(pool):
+    """Cạnh chưa chắc chắn: không dùng cho tới khi duyệt; duyệt -> vào edges và amendment_chain; bác -> bỏ."""
+    key = ("98/2098/QH98:D1", f"{BASE}:D4", "SUA_DOI_BO_SUNG")
+    await pool.execute("INSERT INTO legal_edges (src, dst, type, uncertain, confidence) VALUES ($1, $2, $3, true, 0.4) "
+                       "ON CONFLICT DO NOTHING", *key)
+    try:
+        c = await load_corpus_from_postgres(pool)
+        assert key[:2] in {(e.src, e.dst) for e in c.uncertain_edges}
+        assert key[:2] not in {(e.src, e.dst) for e in c.edges}
+        assert not await amendment_chain(pool, f"{BASE}:D4")
+        await pool.execute("INSERT INTO legal_edge_reviews (src, dst, type, verified) VALUES ($1, $2, $3, true)", *key)
+        await pool.execute("UPDATE legal_edges SET verified = true WHERE src = $1 AND dst = $2 AND type = $3", *key)
+        c = await load_corpus_from_postgres(pool)
+        assert key[:2] in {(e.src, e.dst) for e in c.edges}
+        assert key[:2] not in {(e.src, e.dst) for e in c.uncertain_edges}
+        assert [e.src for e in await amendment_chain(pool, f"{BASE}:D4")] == [key[0]]
+        await pool.execute("UPDATE legal_edges SET verified = false WHERE src = $1 AND dst = $2 AND type = $3", *key)
+        c = await load_corpus_from_postgres(pool)
+        assert key[:2] not in {(e.src, e.dst) for e in c.edges + c.uncertain_edges}
+    finally:
+        await pool.execute("DELETE FROM legal_edges WHERE src = $1", key[0])
+        await pool.execute("DELETE FROM legal_edge_reviews WHERE src = $1", key[0])
+
+
 async def test_roundtrip_and_idempotent(pool, pg_ready, json_corpus):
     loaded = await load_corpus_from_postgres(pool)
     assert len(loaded.docs) == len(json_corpus.docs)

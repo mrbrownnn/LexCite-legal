@@ -207,19 +207,32 @@ async def load_corpus_to_postgres(corpus: Corpus, settings_or_dsn: Any, *, org_i
             # 4. Cạnh graph (bảng chung, chỉ kho công khai)
             if org is None:
                 edges = [e for e in dict.fromkeys(corpus.edges) if not e.dst.startswith("?")]
-                keys = [f"{e.src}\x1f{e.dst}\x1f{e.type}" for e in edges]
+                sure = {(e.src, e.dst, e.type) for e in edges}
+                # Cạnh chưa chắc chắn (uncertain = true) cũng lưu để duyệt tay ở trang quản trị (legal_edge_reviews).
+                unsure = [e for e in dict.fromkeys(corpus.uncertain_edges)
+                          if not e.dst.startswith("?") and (e.src, e.dst, e.type) not in sure]
+                unsure = list({(e.src, e.dst, e.type): e for e in unsure}.values())
+                keys = [f"{e.src}\x1f{e.dst}\x1f{e.type}" for e in edges + unsure]
                 await con.execute(
                     "DELETE FROM legal_edges WHERE split_part(src, ':', 1) = ANY($1::text[]) "
                     "AND (src || chr(31) || dst || chr(31) || type) <> ALL($2::text[])",
                     doc_ids, keys,
                 )
                 await con.executemany(
-                    """INSERT INTO legal_edges (src, dst, type, evidence, confidence, method) VALUES ($1,$2,$3,$4,$5,$6)
+                    """INSERT INTO legal_edges (src, dst, type, evidence, confidence, method, uncertain)
+                       VALUES ($1,$2,$3,$4,$5,$6,$7)
                        ON CONFLICT (src, dst, type) DO UPDATE SET evidence=EXCLUDED.evidence,
-                           confidence=EXCLUDED.confidence, method=EXCLUDED.method""",
-                    [(e.src, e.dst, str(e.type), e.evidence, float(e.confidence), e.method) for e in edges],
+                           confidence=EXCLUDED.confidence, method=EXCLUDED.method, uncertain=EXCLUDED.uncertain""",
+                    [(e.src, e.dst, str(e.type), e.evidence, float(e.confidence), e.method, flag)
+                     for flag, group in ((False, edges), (True, unsure)) for e in group],
                 )
+                if await con.fetchval("SELECT to_regclass('legal_edge_reviews') IS NOT NULL"):
+                    await con.execute(
+                        "UPDATE legal_edges e SET verified = r.verified FROM legal_edge_reviews r "
+                        "WHERE e.src = r.src AND e.dst = r.dst AND e.type = r.type "
+                        "AND e.verified IS DISTINCT FROM r.verified")
                 stats["edges"] = len(edges)
+                stats["uncertain_edges"] = len(unsure)
     finally:
         if own_pool:
             await pool.close()
@@ -293,7 +306,11 @@ async def load_corpus_from_postgres(pool, *, org_id: str | uuid.UUID | None = No
         c.articles = {r["dieu_id"]: r["text"] for r in await con.fetch(
             "SELECT dieu_id, text FROM legal_articles WHERE org_id IS NOT DISTINCT FROM $1", org)}
         if org is None:
-            c.edges = [_row_to_edge(r) for r in await con.fetch("SELECT * FROM legal_edges ORDER BY src, dst, type")]
+            rows = await con.fetch("SELECT * FROM legal_edges ORDER BY src, dst, type")
+            # verified (duyệt tay): true -> dùng kể cả cạnh chưa chắc chắn; false -> bỏ.
+            c.edges = [_row_to_edge(r) for r in rows
+                       if r["verified"] is not False and (not r.get("uncertain") or r["verified"] is True)]
+            c.uncertain_edges = [_row_to_edge(r) for r in rows if r.get("uncertain") and r["verified"] is None]
     c._index_edges()
     return c
 
@@ -409,13 +426,14 @@ async def amendment_chain(pool, provision_id: str, *, types: Sequence[EdgeType] 
         """WITH RECURSIVE chain(src, dst, type, evidence, confidence, method, depth) AS (
                SELECT e.src, e.dst, e.type, e.evidence, e.confidence, e.method, 1
                FROM legal_edges e
-               WHERE e.type = ANY($2::text[])
+               WHERE e.type = ANY($2::text[]) AND e.verified IS NOT FALSE AND (NOT e.uncertain OR e.verified)
                  AND (e.dst = $1 OR starts_with(e.dst, $1 || ':') OR starts_with($1, e.dst || ':'))
                UNION
                SELECT e.src, e.dst, e.type, e.evidence, e.confidence, e.method, c.depth + 1
                FROM legal_edges e JOIN chain c
                  ON e.dst = c.src OR starts_with(e.dst, c.src || ':') OR starts_with(c.src, e.dst || ':')
-               WHERE e.type = ANY($2::text[]) AND c.depth < $3
+               WHERE e.type = ANY($2::text[]) AND e.verified IS NOT FALSE AND (NOT e.uncertain OR e.verified)
+                 AND c.depth < $3
            )
            SELECT src, dst, type, min(evidence) AS evidence, max(confidence) AS confidence,
                   min(method) AS method, min(depth) AS depth

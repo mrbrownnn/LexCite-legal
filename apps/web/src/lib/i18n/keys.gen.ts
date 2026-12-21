@@ -122,6 +122,23 @@ export const MESSAGE_KEYS = [
   "adminAi.ttft",
   "adminAi.verifyFail",
   "adminAi.view",
+  "adminGraph.approve",
+  "adminGraph.approved",
+  "adminGraph.approvedMsg",
+  "adminGraph.confidence",
+  "adminGraph.empty",
+  "adminGraph.evidence",
+  "adminGraph.intro",
+  "adminGraph.pending",
+  "adminGraph.reject",
+  "adminGraph.rejected",
+  "adminGraph.rejectedMsg",
+  "adminGraph.relation",
+  "adminGraph.search",
+  "adminGraph.source",
+  "adminGraph.target",
+  "adminGraph.title",
+  "adminGraph.total",
   "adminI18n.back",
   "adminI18n.counts",
   "adminI18n.edit",
@@ -416,6 +433,7 @@ export const MESSAGE_KEYS = [
   "err.conversationNotFound",
   "err.currentPasswordWrong",
   "err.documentNotFound",
+  "err.edgeNotFound",
   "err.emailInvalid",
   "err.emailTaken",
   "err.emailUnverifiedFeature",
@@ -1073,6 +1091,23 @@ export type MessageParams = {
   "adminAi.ttft": null;
   "adminAi.verifyFail": null;
   "adminAi.view": null;
+  "adminGraph.approve": null;
+  "adminGraph.approved": null;
+  "adminGraph.approvedMsg": null;
+  "adminGraph.confidence": { value: string | number };
+  "adminGraph.empty": null;
+  "adminGraph.evidence": null;
+  "adminGraph.intro": null;
+  "adminGraph.pending": null;
+  "adminGraph.reject": null;
+  "adminGraph.rejected": null;
+  "adminGraph.rejectedMsg": null;
+  "adminGraph.relation": null;
+  "adminGraph.search": null;
+  "adminGraph.source": null;
+  "adminGraph.target": null;
+  "adminGraph.title": null;
+  "adminGraph.total": { n: string | number };
   "adminI18n.back": null;
   "adminI18n.counts": { missing: string | number; total: string | number };
   "adminI18n.edit": { key: string | number; locale: string | number };
@@ -1367,6 +1402,7 @@ export type MessageParams = {
   "err.conversationNotFound": null;
   "err.currentPasswordWrong": null;
   "err.documentNotFound": null;
+  "err.edgeNotFound": null;
   "err.emailInvalid": null;
   "err.emailTaken": null;
   "err.emailUnverifiedFeature": null;
