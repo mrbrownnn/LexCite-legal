@@ -1,13 +1,35 @@
 {
   "reranker": "BAAI/bge-reranker-v2-m3 (sigmoid, fp16 on MPS)",
   "embedder": "BAAI/bge-m3",
-  "corpus": "data/corpus.real.json (24 docs, 4672 chunks)",
-  "dataset": "golden_real.draft.jsonl (46) + golden_real.unanswerable.draft.jsonl (9)",
+  "corpus": "data/corpus.real.json (87 docs, 25816 chunks)",
+  "dataset": "golden_real.draft.jsonl (113) + golden_real.unanswerable.draft.jsonl (23)",
+  "calibrated": "2026-12-21",
   "min_rerank_score": 0.5,
-  "min_rerank_score_balanced": 0.64,
-  "at_0.5": {"correct_refusal": 0.667, "false_refusal": 0.0},
-  "at_0.64": {"correct_refusal": 0.778, "false_refusal": 0.087},
-  "note": "0.5 = midpoint between lowest answerable top score (0.524, r45) and highest refused unanswerable (0.485, ru06). Margin is narrow; re-calibrate when the golden set grows. Lexical/hashing offline backends use a different scale (keep 0.15 there).",
-  "recall@10": 1.0,
-  "stale": 0
+  "at_0.45": {
+    "correct_refusal": 0.696,
+    "false_refusal": 0.009
+  },
+  "at_0.5": {
+    "correct_refusal": 0.739,
+    "false_refusal": 0.018,
+    "refusal_precision": 0.895
+  },
+  "at_0.75": {
+    "correct_refusal": 0.783,
+    "false_refusal": 0.088
+  },
+  "note": "0.5 kept: raising it up to 0.7 adds no correct refusals while false refusals grow 2-3.5x. Margin is narrow: r66 (answerable) 0.4848 vs ru06 (unanswerable) 0.4851. ru04/ru05/ru09/ru16/ru20/ru25 are hard negatives scoring 0.73-0.98 that no threshold can reject. ru01/ru02 moved to the answerable set (r112/r113) because the 87-doc corpus answers them. Lexical/hashing offline backends use a different scale (keep 0.15 there).",
+  "recall@10": 0.956,
+  "mrr": 0.839,
+  "stale": 0,
+  "previous": {
+    "dataset": "111 + 9 (2026-12-21, before relabel)",
+    "recall@10": 0.955,
+    "mrr": 0.837,
+    "at_0.5": {
+      "correct_refusal": 0.444,
+      "false_refusal": 0.018,
+      "refusal_precision": 0.667
+    }
+  }
 }
