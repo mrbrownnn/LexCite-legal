@@ -88,11 +88,12 @@ async def purge_history(db: Database) -> int:
 async def notify_watches(db: Database, corpus, email, web_url: str) -> int:
     sent = 0
     async with db.system_tx() as conn:
-        rows = await conn.fetch("SELECT w.user_id, w.org_id, w.provision_id, u.email, u.locale FROM provision_watches w "
-                                "JOIN users u ON u.id = w.user_id WHERE w.notified_at IS NULL")
+        rows = await conn.fetch("SELECT w.user_id, w.org_id, w.provision_id, w.created_at, w.baseline, u.email, u.locale "
+                                "FROM provision_watches w JOIN users u ON u.id = w.user_id WHERE w.notified_at IS NULL")
         by_user: dict = {}
         for r in rows:
-            info = provision_info(corpus, r["provision_id"])
+            # Chỉ thay đổi sau khi bắt đầu theo dõi (so dấu vân tay lúc tạo, hoặc ngày tạo với theo dõi cũ).
+            info = provision_info(corpus, r["provision_id"], baseline=r["baseline"], since=r["created_at"])
             if info and info[1]:
                 by_user.setdefault((r["user_id"], r["email"], r["locale"]), []).append((r["provision_id"], info[0]))
         for (user_id, addr, loc), items in by_user.items():
