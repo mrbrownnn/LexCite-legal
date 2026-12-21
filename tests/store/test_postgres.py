@@ -204,6 +204,11 @@ async def test_roundtrip_and_idempotent(pool, pg_ready, json_corpus):
     assert {(e.src, e.dst, e.type) for e in loaded.edges} == {(e.src, e.dst, e.type) for e in json_corpus.edges}
     c = loaded.chunks[f"{BASE}:D2:K2"]
     assert c == json_corpus.chunks[f"{BASE}:D2:K2"]
+    # Document.extra (official_fields, amends...) giữ nguyên: validity dựa vào nó khi CORPUS_SOURCE=postgres.
+    assert {k: d.extra for k, d in loaded.docs.items()} == {k: d.extra for k, d in json_corpus.docs.items()}
+    from core.ingest.update_job import diff_corpora
+
+    assert diff_corpora(loaded, json_corpus).empty
 
     # Nạp lại: không embed lại chunk không đổi, xóa chunk không còn tồn tại.
     stats = await load_corpus_to_postgres(json_corpus, pg_ready, pool=pool)
@@ -227,3 +232,43 @@ async def test_alert_metrics_from_usage_events(pool, pg_ready):
     m = await collect_metrics(pg_ready, window_minutes=60)
     assert m.requests == 3 and m.errors == 1
     assert m.p95_ms > 2000 and abs(m.cost_today_usd - 0.02) < 1e-9
+
+
+async def test_load_corpus_script_prunes_and_guards(pool, pg_ready, json_corpus):
+    """scripts/load_corpus.load: idempotent, xóa văn bản đã gỡ, chặn khi mất quá nhiều văn bản."""
+    from scripts.load_corpus import UnsafeLoad, load
+
+    out = await load(json_corpus, pg_ready, migrate=False)
+    assert out["loaded"]["embedded"] == 0 and out["diff"]["empty"]
+    assert out["totals"]["documents"] == len(json_corpus.docs) and out["totals"]["missing_embeddings"] == 0
+
+    import copy
+
+    smaller = copy.deepcopy(json_corpus)
+    victim = next(d for d in sorted(smaller.docs) if d != BASE and d != AMEND)
+    del smaller.docs[victim]
+    smaller.chunks = {k: c for k, c in smaller.chunks.items() if victim not in (c.doc_id, c.source_doc_id)}
+    smaller.articles = {k: v for k, v in smaller.articles.items() if k.split(":")[0] != victim}
+    smaller.edges = [e for e in smaller.edges if e.src.split(":")[0] != victim]
+    smaller.docs[BASE].extra = {"official_fields": ["status"], "amends": [AMEND], "notes": "Đã rà soát"}
+    with pytest.raises(UnsafeLoad):
+        await load(smaller, pg_ready, migrate=False, max_removed_ratio=0.0)
+    out = await load(smaller, pg_ready, migrate=False, max_removed_ratio=1.0)
+    assert out["loaded"]["removed_documents"] == 1 and out["diff"]["removed_docs"] == [victim]
+    assert await pool.fetchval("SELECT count(*) FROM legal_documents WHERE doc_id = $1", victim) == 0
+    back = await load_corpus_from_postgres(pool)
+    assert back.docs[BASE].extra == smaller.docs[BASE].extra and back.docs[BASE].is_official("status")
+    # Khôi phục cho các test sau
+    await load(json_corpus, pg_ready, migrate=False)
+    assert await pool.fetchval("SELECT count(*) FROM legal_documents WHERE org_id IS NULL") == len(json_corpus.docs)
+
+
+async def test_alert_ops_from_billing_tables(pool, pg_ready):
+    from scripts.alert_check import collect_ops
+
+    org = await pool.fetchval("INSERT INTO orgs (name) VALUES ('Ops') RETURNING id")
+    await pool.execute(
+        "INSERT INTO payment_orders (org_id, method, provider, plan_id, months, amount_vnd, status, expires_at) "
+        "VALUES ($1, 'payos', 'mock', 'pro', 1, 100000, 'failed', now())", org)
+    m = await collect_ops(pg_ready, hours=6)
+    assert m.failed_orders >= 1 and m.failed_invoices == 0

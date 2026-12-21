@@ -1,0 +1,14 @@
+# Cảnh báo vận hành (scripts/alert_check.py) chạy trong container api: đọc usage_events, job, thanh toán,
+# ghi trễ, sao lưu; gửi Telegram / email theo biến trong /srv/legalrag/.env (TELEGRAM_*, ALERT_EMAIL_TO, SMTP_* ...).
+# Mã thoát 2 = có cảnh báo (đã gửi) nên không coi là lỗi unit.
+[Unit]
+Description=legal-rag alert check
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+User=deploy
+WorkingDirectory=/srv/legalrag
+SuccessExitStatus=2
+ExecStart=/usr/bin/docker compose exec -T api python scripts/alert_check.py

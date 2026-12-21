@@ -1,0 +1,10 @@
+[Unit]
+Description=legal-rag billing job every 5 minutes
+
+[Timer]
+Unit=legalrag-jobs@billing.service
+OnBootSec=3min
+OnUnitActiveSec=5min
+
+[Install]
+WantedBy=timers.target

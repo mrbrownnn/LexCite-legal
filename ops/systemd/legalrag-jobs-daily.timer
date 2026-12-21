@@ -1,0 +1,10 @@
+[Unit]
+Description=legal-rag daily job 01:10
+
+[Timer]
+Unit=legalrag-jobs@daily.service
+OnCalendar=*-*-* 01:10:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

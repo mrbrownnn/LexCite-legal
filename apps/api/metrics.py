@@ -1,6 +1,7 @@
 """Metric vận hành của API.
 
-- Bộ đếm lỗi trong Redis cho scripts/alert_check.py: `metrics:errors:<YYYYMMDDHH>` (UTC, sống 48 giờ).
+- Bộ đếm lỗi trong Redis cho scripts/alert_check.py: `metrics:errors:<YYYYMMDDHH>` (5xx) và
+  `metrics:webhook_errors:<YYYYMMDDHH>` (webhook/IPN thanh toán trả >= 400), UTC, sống 48 giờ.
 - Prometheus (`GET /metrics`): HTTP theo route template, giới hạn tốc độ, hạn mức, job; metric khối AI định nghĩa ở
   core/telemetry.py. Bảo vệ bằng METRICS_TOKEN (Bearer) hoặc chỉ mở cho mạng nội bộ khi không đặt token.
 - ObservabilityMiddleware: span HTTP gốc (OpenTelemetry), header X-Trace-Id, metric HTTP, log truy cập có cấu trúc.
@@ -11,6 +12,7 @@ import hmac
 import ipaddress
 import json
 import logging
+import re
 import time
 from datetime import UTC, datetime
 
@@ -58,10 +60,14 @@ def incr_local(name: str, n: int = 1) -> None:
 
 
 # ---------------------------------------------------------------------------- Redis (alert_check.py)
-async def count_error(redis) -> None:
+WEBHOOK_PATH = re.compile(r"/billing/(webhook/[a-z]+|ipn/[a-z]+)$")
+
+
+async def count_error(redis, kind: str = "errors") -> None:
+    """INCR `metrics:<kind>:<YYYYMMDDHH>` (UTC, sống 48 giờ). kind: errors (5xx) | webhook_errors."""
     if redis is None:
         return
-    key = f"metrics:errors:{datetime.now(UTC):%Y%m%d%H}"
+    key = f"metrics:{kind}:{datetime.now(UTC):%Y%m%d%H}"
     try:
         pipe = redis.pipeline()
         pipe.incr(key)
@@ -193,8 +199,12 @@ class ObservabilityMiddleware:
                 if trace_id:
                     message = {**message, "headers": [*message.get("headers", []),
                                                       (b"x-trace-id", trace_id.encode())]}
+                redis = getattr(getattr(app, "state", None), "redis", None)
                 if status["code"] >= 500:
-                    await count_error(getattr(getattr(app, "state", None), "redis", None))
+                    await count_error(redis)
+                # Webhook/IPN của cổng thanh toán bị từ chối (chữ ký sai, lỗi xử lý): cổng sẽ gọi lại rồi bỏ cuộc.
+                if status["code"] >= 400 and WEBHOOK_PATH.search(scope.get("path", "")):
+                    await count_error(redis, "webhook_errors")
             await send(message)
 
         try:
