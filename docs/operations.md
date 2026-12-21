@@ -13,6 +13,7 @@ Tài liệu cho người triển khai và trực hệ thống. Lệnh tắt nằ
 | Thanh toán / hóa đơn / email | `mock` / `mock` / `console` | PayOS + VNPay sandbox, Stripe test, SePay eInvoice sandbox / Resend (tên miền phụ) | PayOS + VNPay + Stripe live, SePay eInvoice / Resend (mục 13) |
 | `COOKIE_SECURE` | `false` | `true` | `true` |
 | Dữ liệu | corpus demo (`tests/fixtures`) | bản sao kho văn bản production, **không** có dữ liệu người dùng thật | thật |
+| Kho văn bản | file `data/corpus.json` trong bộ nhớ | như prod | Postgres (`CORPUS_SOURCE=postgres`, `RETRIEVER=postgres`), `docker-compose.prod.yml` (mục 5.1) |
 
 Cổng trên máy khi chạy compose: Postgres **5433**, Redis **6380**, API 8000, web 3000 (tránh đụng Postgres/Redis cài sẵn).
 Biến môi trường: xem `.env.example` (mọi biến đều có chú thích). `.env` không bao giờ được commit; trên máy chủ đặt ở
@@ -28,12 +29,20 @@ thủ công   ──► Actions > Deploy > Run workflow (image_tag = sha đã ch
            ──► environment "production" chờ người duyệt ──► backup DB ──► pull + up -d ──► healthz
 ```
 
-Chuẩn bị máy chủ (một lần): cài Docker; `git clone` repo vào `/srv/legalrag` (chỉ cần `docker-compose.yml`, `scripts/`,
-`.env`); `docker login ghcr.io` bằng token chỉ có quyền `read:packages`; tạo user deploy và thêm public key.
+Chuẩn bị máy chủ (một lần): cài Docker; `git clone` repo vào `/srv/legalrag` (chỉ cần `docker-compose.yml`,
+`docker-compose.prod.yml`, `scripts/`, `ops/systemd/`, `.env`); `docker login ghcr.io` bằng token chỉ có quyền
+`read:packages`; tạo user deploy và thêm public key. Trong `/srv/legalrag/.env` đặt
+`COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml` để mọi lệnh `docker compose` (deploy, cron, systemd) dùng cấu hình
+production; rồi nạp kho văn bản lần đầu (mục 5.1).
+
+Đường dẫn kiểm tra sức khỏe: API trả `GET /healthz` (sống) và `GET /readyz` (DB + Redis + kho văn bản đã nạp, 503 nếu
+thiếu); web chuyển tiếp chúng thành `/api/healthz`, `/api/readyz` (`apps/web/next.config.ts`) — workflow deploy và dịch vụ
+uptime gọi qua tên miền web.
 
 Secrets GitHub (Settings > Environments, chỉ ghi tên, không bao giờ ghi giá trị vào repo):
 `STAGING_SSH_KEY`, `STAGING_SSH_HOST`, `STAGING_SSH_USER`, `STAGING_SSH_KNOWN_HOSTS`, `PROD_SSH_KEY`, `PROD_SSH_HOST`,
-`PROD_SSH_USER`, `PROD_SSH_KNOWN_HOSTS`; biến `STAGING_URL`, `PRODUCTION_URL`. Environment `production` bật
+`PROD_SSH_USER`, `PROD_SSH_KNOWN_HOSTS`; biến `STAGING_URL`, `PRODUCTION_URL`. Nạp corpus tự động (mục 5.1): biến
+`CORPUS_RUNNER`, `CORPUS_LOAD_MODE`; chế độ `direct` thêm secret `PROD_DATABASE_URL`, `PROD_REDIS_URL`, `PROD_TEI_EMBED_URL`. Environment `production` bật
 **Required reviewers** và chỉ cho branch `main`.
 
 Quay lui (rollback) phiên bản: chạy lại workflow production với `image_tag` của bản trước. Image cũ vẫn còn trên GHCR.
@@ -57,13 +66,37 @@ Quay lui (rollback) phiên bản: chạy lại workflow production với `image_
 
 - `make backup` = `scripts/backup.sh` (pg_dump định dạng custom vào `backups/<db>-YYYYmmdd-HHMMSS.dump`, quyền 600,
   giữ 7 bản mới nhất, chỉnh bằng `BACKUP_KEEP`) rồi `scripts/verify_backup.sh`.
-- Lịch: cron hằng đêm trên máy chủ, ví dụ `15 2 * * * cd /srv/legalrag && make backup >> /var/log/legalrag-backup.log 2>&1`;
-  thêm một bản trước mỗi lần deploy production (workflow đã làm).
-- **Sao lưu ra ngoài máy chủ**: đồng bộ `backups/` lên object storage khác vùng (S3/R2/B2) có mã hóa phía server và
-  lifecycle 30 ngày, ví dụ `rclone copy backups/ remote:legalrag-backups`. Bản sao chỉ nằm trên cùng máy chủ thì không phải
-  bản sao lưu.
-- **Diễn tập khôi phục** (tự động sau mỗi backup, và làm tay mỗi quý): `scripts/verify_backup.sh [FILE]` nạp bản dump vào
-  một database tạm, đếm dòng các bảng chính, rồi xóa DB tạm. Mã thoát khác 0 = bản sao lưu hỏng → cảnh báo.
+- **Sao lưu ra ngoài máy chủ (mã hóa)**: đặt `BACKUP_REMOTE` thì `backup.sh` mã hóa bản dump rồi đẩy lên object storage
+  khác nhà cung cấp/vùng với máy chủ, và xóa bản off-site cũ hơn `BACKUP_REMOTE_KEEP_DAYS` (30; nên bật thêm lifecycle
+  của bucket). Không có khóa mã hóa thì script dừng, không bao giờ đẩy bản rõ.
+
+  | Biến | Ý nghĩa |
+  |---|---|
+  | `BACKUP_REMOTE` | `s3://bucket/prefix` (aws cli; S3-compatible như R2/B2/MinIO: `AWS_ENDPOINT_URL`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_DEFAULT_REGION`) hoặc `remote:path` của rclone (`RCLONE_CONFIG_<REMOTE>_*` hoặc `rclone.conf`) |
+  | `BACKUP_AGE_RECIPIENTS` | khóa công khai [age](https://age-encryption.org) (phân cách dấu phẩy) — khuyên dùng: máy chủ chỉ giữ khóa công khai, khóa bí mật (`BACKUP_AGE_IDENTITY`, file) cất ngoài máy chủ |
+  | `BACKUP_PASSPHRASE` | hoặc mật khẩu gpg đối xứng (AES256). Đơn giản hơn, cho phép diễn tập off-site ngay trên máy chủ; mất máy chủ = lộ mật khẩu |
+  | `BACKUP_REMOTE_KEEP_DAYS` | số ngày giữ bản off-site (30; `0` = không xóa) |
+  | `VERIFY_MIN_ROWS` | số dòng tối thiểu khi diễn tập, mặc định `legal_documents=1 legal_chunks=1 plans=1` |
+
+  Cất mật khẩu/khóa bí mật ở trình quản lý mật khẩu của nhóm (không chỉ trên máy chủ): mất khóa = mất bản sao lưu.
+- **Diễn tập khôi phục**: `scripts/verify_backup.sh [FILE]` (FILE `.dump`, `.dump.gpg` hoặc `.dump.age`) nạp bản sao lưu
+  vào database tạm, kiểm tra đủ bảng và số dòng tối thiểu, rồi xóa DB tạm; `VERIFY_FROM_REMOTE=1` tải bản off-site mới nhất,
+  giải mã rồi kiểm tra — chứng minh bản ngoài máy chủ dùng được. Thành công ghi `backups/.last_verify_ok`, backup ghi
+  `backups/.last_backup`; `alert_check.py` báo khi một trong hai cũ hơn 26 giờ. Mã thoát khác 0 = bản sao lưu hỏng.
+- **Lịch (systemd, khuyên dùng)** — các unit trong `ops/systemd/`:
+
+  ```
+  sudo install -d -m 700 /etc/legalrag && sudo install -m 600 /dev/null /etc/legalrag/backup.env   # điền biến ở trên
+  sudo cp ops/systemd/legalrag-* /etc/systemd/system/ && sudo systemctl daemon-reload
+  sudo systemctl enable --now legalrag-backup.timer legalrag-verify-remote.timer
+  systemctl list-timers 'legalrag-*'; journalctl -u legalrag-backup.service -n 50
+  ```
+
+  `legalrag-backup.timer`: 02:15 hằng đêm (backup + diễn tập bản vừa tạo); `legalrag-verify-remote.timer`: Chủ nhật 03:30
+  diễn tập từ bản off-site. Unit lỗi gọi `legalrag-alert.service` (`OnFailure=`). Cài `gpg` hoặc `age`, và `aws` hoặc
+  `rclone` trên máy chủ. Chỉnh `User=` cho đúng user deploy. Không dùng systemd thì cron tương đương:
+  `15 2 * * * cd /srv/legalrag && set -a && . /etc/legalrag/backup.env && make backup >> /var/log/legalrag-backup.log 2>&1`.
+  Workflow deploy production chụp thêm một bản trước mỗi lần triển khai.
 - Khôi phục thật: `docker compose stop api` → `make restore FILE=backups/....dump` (nạp vào `<db>_restore`, kiểm tra,
   hỏi xác nhận, rồi đổi tên `<db>` → `<db>_old_<ts>` và `<db>_restore` → `<db>`) → `docker compose start api`.
   DB cũ được giữ để so sánh; xóa tay khi chắc chắn.
@@ -76,7 +109,8 @@ Quay lui (rollback) phiên bản: chạy lại workflow production với `image_
 
 - `make ingest` dựng `data/corpus.json`; `make ingest-pg` nạp Postgres (idempotent: chạy lại chỉ cập nhật, chỉ embed
   chunk đổi nội dung, xóa chunk không còn).
-- Job hằng ngày `make jobs-daily` (`core/ingest/update_job.py`): tải lại theo manifest (`core/ingest/crawl.py`: tôn trọng
+- Cập nhật corpus `make corpus-update` (`core/ingest/update_job.py`; khác `make jobs-daily` là job nghiệp vụ
+  `apps/api/jobs.py daily`): tải lại theo manifest (`core/ingest/crawl.py`: tôn trọng
   robots.txt, giãn cách ≥ 3 giây, ETag/Last-Modified) → dựng lại toàn bộ corpus + graph + hiệu lực → so sánh với bản trước
   → nạp Postgres → nếu có thay đổi: `SADD corpus:changed <doc_id...>` (TTL 7 ngày) và `PUBLISH corpus:reload
   {"doc_ids": [...], "provision_ids": [...], "removed_docs": [...], "at": ...}`. API nghe kênh `corpus:reload` để nạp lại
@@ -88,7 +122,51 @@ Quay lui (rollback) phiên bản: chạy lại workflow production với `image_
   rẻ hơn 50%) lúc nạp; không có lệnh gọi LLM nào cho graph lúc người dùng hỏi. Mỗi lần nạp lớn, lấy mẫu 50 cạnh kiểm tra
   tay (cột `legal_edges.verified`).
 - PDF scan: `core/ingest/ocr.py` (cài `.[ocr]` + Tesseract `vie`), văn bản OCR được gắn cờ `ocr` và giao diện cảnh báo.
-- Đổi embedder (hashing → TEI, hoặc đổi model) phải nạp lại toàn bộ vector: `load_corpus_to_postgres(..., reembed=True)`.
+- Đổi embedder (hashing → TEI, hoặc đổi model) phải nạp lại toàn bộ vector: `make load-corpus LOAD_ARGS=--reembed`
+  (`load_corpus_to_postgres(..., reembed=True)`).
+
+### 5.1 Production với corpus thật (Postgres + TEI)
+
+Production không dùng corpus demo trong image: `docker-compose.prod.yml` đặt `CORPUS_SOURCE=postgres`, `RETRIEVER=postgres`,
+`EMBEDDER=tei`, `RERANKER=tei`, bật `tei-embed` (bge-m3) và `tei-rerank` (bge-reranker-v2-m3) có healthcheck và giới hạn
+CPU/RAM, chỉ mở cổng trên `127.0.0.1`. Image api vẫn chứa corpus demo (dev/CI/e2e) nhưng bỏ qua khi
+`CORPUS_SOURCE=postgres`; build không có nó bằng `--build-arg DEMO_CORPUS=0`. Máy CPU: tối thiểu 8 vCPU / 16 GB RAM.
+
+```
+# 1. Corpus thật (dựng trên máy truy cập được vbpl.vn: make corpus-update, hoặc artifact corpus-real-* của workflow
+#    Corpus update) chép lên máy chủ: /srv/legalrag/data/corpus.real.json
+# 2. Bật stack production (lần đầu TEI tải model ~3 GB vào volume tei-models)
+make prod-up                       # = docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --wait
+# 3. Nạp vào Postgres (migration -> upsert văn bản/chunk/Điều/cạnh -> embed qua TEI -> xóa văn bản đã gỡ -> corpus:reload)
+make prod-load-corpus              # CORPUS_FILE=<tên file trong ./data> nếu khác corpus.real.json
+# 4. Kiểm tra: corpus=true, rồi hỏi thử
+curl -fsS http://127.0.0.1:8000/readyz
+```
+
+`scripts/load_corpus.py` (`make load-corpus CORPUS=...` khi chạy ngoài compose) idempotent: chạy lại chỉ embed chunk mới
+hoặc đổi nội dung; in một dòng JSON thống kê (`loaded`, `totals`, `diff`). Chặn nạp khi corpus có ít hơn `--min-docs` văn
+bản hoặc sẽ xóa hơn 20% văn bản đang có (`--max-removed-ratio`, ghi đè bằng `--force`) — corpus dựng hỏng vì lỗi mạng không
+xóa sạch production. Kho rỗng thì `/readyz` trả 503 và log api báo cần nạp. Job `apps/api/jobs.py daily` đọc kho từ
+Postgres khi `CORPUS_SOURCE=postgres` (email điều khoản theo dõi).
+
+**Tự động sau khi merge PR cập nhật corpus** — workflow `Corpus load` (`.github/workflows/corpus-load.yml`) chạy khi
+`data/manifest.real.jsonl` đổi trên `main` (hoặc chạy tay, có tùy chọn `reembed`), trên self-hosted runner `CORPUS_RUNNER`
+(GitHub-hosted runner bị vbpl.vn chặn), trong environment `production` (chờ người duyệt): dựng lại corpus, eval gate offline,
+rồi nạp:
+
+| `CORPUS_LOAD_MODE` | Cách nạp | Secret cần |
+|---|---|---|
+| `ssh` (mặc định) | `scp` corpus lên `/srv/legalrag/data/`, chạy service `loader` bằng đúng image api đang chạy, TEI trong mạng compose | `PROD_SSH_KEY`, `PROD_SSH_HOST`, `PROD_SSH_USER`, `PROD_SSH_KNOWN_HOSTS` |
+| `direct` | runner kết nối thẳng DB/Redis/TEI (VPN, mạng nội bộ) | `PROD_DATABASE_URL`, `PROD_REDIS_URL`, `PROD_TEI_EMBED_URL` |
+
+Workflow không chạy migration (`--no-migrate`): schema do lần deploy api quản lý. Không đặt `CORPUS_RUNNER` thì workflow bỏ qua.
+
+**Kiểm chứng tại chỗ không cần TEI**: tạo DB riêng (`CREATE DATABASE legal_prod_test` trên Postgres dev cổng 5433, không
+đụng DB `legal` đang dùng), nạp `DATABASE_URL=postgresql://legal:legal@localhost:5433/legal_prod_test EMBEDDER=hashing make
+load-corpus LOAD_ARGS=--no-notify` (87 văn bản, 25 816 chunk, ~1,5 phút; chạy lại: 0 chunk embed, diff rỗng), rồi chạy API
+với `CORPUS_SOURCE=postgres RETRIEVER=postgres EMBEDDER=hashing RERANKER=st` trỏ vào DB đó và hỏi qua `/api/v1/guest/...`.
+`EMBEDDER=st` (bge-m3 trong tiến trình, cùng không gian vector với TEI bge-m3) cũng dùng được nhưng embed 25 816 chunk trên
+laptop mất hơn một giờ; embedder lúc nạp và lúc chạy API phải giống nhau. Xóa DB thử khi xong.
 
 ## 6. Giám sát và cảnh báo
 
@@ -158,8 +236,9 @@ Quay lui (rollback) phiên bản: chạy lại workflow production với `image_
 - **Uptime**: dịch vụ ngoài (UptimeRobot, Better Stack...) gọi `GET /api/healthz` (sống) và `/api/readyz` (DB + Redis)
   mỗi phút, báo khi 2 lần liên tiếp lỗi. API phục vụ `/healthz` và `/readyz`; `/api/healthz`, `/api/readyz` là rewrite
   của web (`apps/web/next.config.ts`), nên kiểm tra qua domain web đo được cả web lẫn API. Gọi thẳng API thì dùng `/healthz`.
-- **Ngưỡng** — `scripts/alert_check.py` chạy mỗi 5 phút (`*/5 * * * * cd /srv/legalrag && docker compose exec -T api python
-  scripts/alert_check.py`), đọc `usage_events` và bộ đếm Redis `metrics:errors:<YYYYMMDDHH>` (API INCR khi trả 5xx):
+- **Ngưỡng** — `scripts/alert_check.py` chạy mỗi 5 phút trong container api (`legalrag-alert.timer`, hoặc cron
+  `*/5 * * * * cd /srv/legalrag && docker compose exec -T api python scripts/alert_check.py`), đọc `usage_events` và bộ
+  đếm Redis `metrics:errors:<YYYYMMDDHH>` (API INCR khi trả 5xx):
 
   | Chỉ số | Mặc định | Biến |
   |---|---|---|
@@ -168,8 +247,32 @@ Quay lui (rollback) phiên bản: chạy lại workflow production với `image_
   | Lỗi 5xx trong giờ hiện tại | > 50 | `ALERT_ERRORS_PER_HOUR` |
   | Chi phí LLM từ 00:00 (giờ VN) | > 80% `LLM_DAILY_COST_CAP_USD` | `ALERT_COST_USD` |
 
-  Có `TELEGRAM_BOT_TOKEN` + `TELEGRAM_CHAT_ID` thì gửi vào nhóm trực (tạo bot bằng @BotFather, thêm bot vào nhóm, lấy
-  chat id qua `getUpdates`). Muốn nhận email thay Telegram: chuyển stdout của cron qua `MAILTO`.
+  Job, thanh toán, ghi trễ, sao lưu (cùng script):
+
+  | Chỉ số | Mặc định | Biến |
+  |---|---|---|
+  | Job cron (`metrics:jobs` trong Redis) lỗi ở lần chạy cuối hoặc quá hạn | `jobs_billing` 30 phút, `jobs_daily` 26 giờ; chưa từng chạy chỉ báo khi `ENV=prod` | `ALERT_JOBS` (`tên=phút,...`) |
+  | Đơn thanh toán `failed` trong cửa sổ | ≥ 3 trong 6 giờ | `ALERT_FAILED_ORDERS`, `ALERT_BILLING_HOURS` |
+  | Hóa đơn điện tử `failed` | ≥ 1 | `ALERT_FAILED_INVOICES` |
+  | Webhook/IPN thanh toán trả ≥ 400 (bộ đếm `metrics:webhook_errors:<YYYYMMDDHH>`) | ≥ 5 | `ALERT_WEBHOOK_ERRORS` |
+  | Stream ghi trễ `wb:events` tồn đọng / thông điệp cũ nhất chờ / `:dead` tăng | > 5000 / > 10 phút / tăng bất kỳ | `ALERT_WB_BACKLOG`, `ALERT_WB_MAX_AGE_MINUTES` |
+  | `backups/.last_backup`, `.last_verify_ok` quá cũ (khi đặt `ALERT_BACKUP_DIR`; prod compose mount `./backups` vào `/app/backups`) | > 26 giờ | `ALERT_BACKUP_MAX_AGE_HOURS` |
+
+  Nơi nhận (đặt trong `/srv/legalrag/.env`, container api đọc): Telegram — `TELEGRAM_BOT_TOKEN` + `TELEGRAM_CHAT_ID` (tạo bot
+  bằng @BotFather, thêm bot vào nhóm trực, lấy chat id qua `getUpdates`); email — `ALERT_EMAIL_TO` (phân cách dấu phẩy), gửi
+  qua Resend khi có `RESEND_API_KEY` (người gửi `ALERT_EMAIL_FROM` hoặc `EMAIL_FROM`), ngược lại SMTP (`SMTP_HOST`,
+  `SMTP_PORT`=587, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_STARTTLS`=true). Bật cả hai để không phụ thuộc một kênh. Thử:
+  `docker compose exec -T api python scripts/alert_check.py --dry-run`.
+
+  Cài timer (cùng thư mục `ops/systemd/`):
+
+  ```
+  sudo cp ops/systemd/legalrag-* /etc/systemd/system/ && sudo systemctl daemon-reload
+  sudo systemctl enable --now legalrag-alert.timer legalrag-jobs-billing.timer legalrag-jobs-daily.timer
+  ```
+
+  `legalrag-alert.service` coi mã thoát 2 (có cảnh báo, đã gửi) là thành công; `legalrag-jobs@billing` / `@daily` chạy
+  `python -m apps.api.jobs <job>` trong container api (thay cho crontab ở mục 13.3).
 - Theo dõi thêm hằng tuần: tỷ lệ `no_basis` (từ chối vì thiếu căn cứ), tỷ lệ phản hồi 👎, kết quả `eval` trên golden set —
   trang `/admin/ai` gom sẵn các số này cùng danh sách câu trả lời điểm rerank thấp để đưa vào eval.
 
@@ -364,7 +467,8 @@ URL/IPN mẫu VNPay.
   backoff mũ, tối đa `EINVOICE_MAX_ATTEMPTS`).
 - `daily`: email D-7 / D-1 / khi hết hạn (mỗi mốc một lần — bảng `subscription_reminders`), `active` hết kỳ -> `past_due`,
   quá `grace_until` -> Free (không xóa dữ liệu).
-- Job `jobs_billing` ghi `job_last_success_timestamp_seconds` như `jobs_daily`; thêm cảnh báo khi > 30 phút.
+- Job `jobs_billing` ghi `job_last_success_timestamp_seconds` như `jobs_daily`; `alert_check.py` báo khi quá 30 phút
+  hoặc lần chạy cuối lỗi (mục 6.2). Có thể dùng `ops/systemd/legalrag-jobs-*.timer` thay crontab trên.
 
 ### 13.4 Bảo mật & sự cố
 
