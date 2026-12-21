@@ -81,13 +81,14 @@ class RAGConfig:
     rerank_candidates: int = 30         # 30 ≈ 50 về chất lượng trên corpus thật, rerank nhanh hơn ~40%
     top_k: int = 8
     max_articles: int = 6               # số Điều tối đa đưa vào model
-    # dưới ngưỡng -> "chưa tìm thấy căn cứ". 0.5 hiệu chỉnh cho bge-reranker-v2-m3 trên corpus thật
-    # (eval/thresholds_real.json, eval/results/real_models.md). Reranker lexical giả lập dùng thang khác (0.15).
+    # dưới ngưỡng -> "chưa tìm thấy căn cứ". 0.5 hiệu chỉnh cho bge-reranker-v2-m3 trên corpus thật 87 văn bản
+    # (21/12/2026, eval/thresholds_real.json, eval/results/real_models.md). Reranker lexical giả lập dùng thang khác (0.15).
     min_rerank_score: float = 0.5
     support_threshold: float = 0.2      # ngưỡng hỗ trợ câu-nguồn ở bước kiểm chứng
     max_fail_ratio: float = 0.3         # quá tỷ lệ này -> sinh lại bằng model dự phòng
     graph_max_extra: int = 4
-    # Cạnh DINH_NGHIA: câu hỏi nhắc thuật ngữ được định nghĩa trong văn bản của hit -> thêm khoản định nghĩa
+    # Cạnh DINH_NGHIA: câu hỏi nhắc thuật ngữ được định nghĩa trong văn bản của hit -> nối khoản định nghĩa
+    # vào sau kết quả rerank (tối đa definitions_max_extra chunk, không trùng)
     use_definitions: bool = False
     definitions_max_extra: int = 2
     use_bm25: bool = True
@@ -203,11 +204,8 @@ class RAGPipeline:
 
         with stage("graph_expand") as sp:
             if cfg.use_graph and cands:
-                head = expand_one_hop(self.corpus, cands[: cfg.top_k * 2], as_of, max_extra=cfg.graph_max_extra)
-                if cfg.use_definitions:
-                    head += expand_definitions(self.corpus, " ".join([*queries, question_for_lookup]), head, as_of,
-                                               max_extra=cfg.definitions_max_extra)
-                cands = head + cands[cfg.top_k * 2:]
+                cands = expand_one_hop(self.corpus, cands[: cfg.top_k * 2], as_of,
+                                       max_extra=cfg.graph_max_extra) + cands[cfg.top_k * 2:]
             trace.after_graph = len(cands)
             sp.set_attribute("rag.candidates_after_graph", len(cands))
 
@@ -235,7 +233,17 @@ class RAGPipeline:
             trace.top_score = ranked[0].score if ranked else 0.0
             sp.set_attributes({"rag.rerank.input": min(len(uniq), cfg.rerank_candidates + len(direct)),
                                "rag.rerank.output": len(ranked), "rag.rerank.top_score": float(trace.top_score)})
-        return order_by_hierarchy(ranked) if ranked and ranked[0].source != "lookup" else ranked, trace
+        ranked = order_by_hierarchy(ranked) if ranked and ranked[0].source != "lookup" else ranked
+        if cfg.use_definitions and ranked:
+            # Sau rerank: khoản định nghĩa hiếm khi tự lọt top (cross-encoder chấm nó thấp vì không phải câu trả
+            # lời), nên nối vào cuối làm ngữ cảnh, không đẩy hit nào ra khỏi danh sách.
+            with stage("definitions") as sp:
+                extra = expand_definitions(self.corpus, " ".join([*queries, question_for_lookup]), ranked, as_of,
+                                           max_extra=cfg.definitions_max_extra)
+                floor = min(h.score for h in ranked)
+                ranked += [ScoredChunk(e.chunk, floor, e.source) for e in extra]
+                sp.set_attribute("rag.definitions", len(extra))
+        return ranked, trace
 
     def build_sources(self, hits: list[ScoredChunk], as_of: date, private: PrivateIndex | None = None,
                       lang: str = "vi") -> list[Source]:

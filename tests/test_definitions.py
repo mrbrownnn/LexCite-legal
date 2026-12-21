@@ -36,3 +36,24 @@ def test_bounded_deduped_and_scoped(corpus, today):
     other = [ScoredChunk(c, 0.9) for c in corpus.chunks.values() if c.doc_id == "01/2090/QH99"][:1]
     assert expand_definitions(corpus, q, other, today) == []
     assert expand_definitions(corpus, "thời giờ làm việc", hits, today) == []
+
+
+async def test_pipeline_appends_definitions_after_rerank(corpus, today):
+    from core.pipeline import RAGConfig, RAGPipeline
+    from core.retrieval.dense import HashingEmbedder
+    from core.retrieval.rerank import LexicalReranker
+    from core.retrieval.search import HybridRetriever
+
+    q = "Người sử dụng lao động phải thông báo thời giờ làm việc thế nào?"  # top 3: Điều 105, Điều 35
+    ret = HybridRetriever(corpus, HashingEmbedder())
+    off = RAGPipeline(corpus, ret, None, LexicalReranker(), RAGConfig(use_lookup=False, top_k=3))
+    on = RAGPipeline(corpus, ret, None, LexicalReranker(), RAGConfig(use_lookup=False, top_k=3, use_definitions=True))
+    base, t_off = await off.retrieve([q], today)
+    hits, t_on = await on.retrieve([q], today)
+    assert [h.chunk.chunk_id for h in hits[: len(base)]] == [h.chunk.chunk_id for h in base]  # không đẩy hit nào ra
+    added = hits[len(base):]
+    assert 0 < len(added) <= 2 and all(h.source == "definition" for h in added)
+    assert f"{BLLD}:D3:K2" in {h.chunk.provision_id for h in added}
+    assert all(h.score <= min(b.score for b in base) for h in added)
+    assert t_on.top_score == t_off.top_score
+
