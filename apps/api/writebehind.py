@@ -212,7 +212,11 @@ class WriteBehind:
         """Dừng worker rồi ghi nốt phần còn lại (best effort)."""
         self._stopping = True
         if self._task is not None:
-            self._task.cancel()
+            # Đợi vòng đang chạy kết thúc tự nhiên: hủy giữa lúc đang ghi một lô sẽ để thông điệp treo (pending)
+            # dưới tên consumer đã chết, phải chờ reclaim_ms mới có replica nhận lại.
+            done, _ = await asyncio.wait({self._task}, timeout=self.interval_ms / 1000 + 5)
+            if not done:
+                self._task.cancel()
             with contextlib.suppress(asyncio.CancelledError, Exception):
                 await self._task
             self._task = None

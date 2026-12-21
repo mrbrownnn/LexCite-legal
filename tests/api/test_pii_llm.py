@@ -17,3 +17,4 @@ async def test_question_masked_before_llm(app, client):
     assert "[ID_NUMBER]" in understanding["standalone_question"]
     conv = (await client.get(f"/api/v1/conversations/{cid}", headers=u["h"])).json()
     assert conv["messages"][0]["content"] == Q
+    await app.state.writebehind.drain()

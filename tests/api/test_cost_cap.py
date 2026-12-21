@@ -26,6 +26,7 @@ async def test_chat_degrades_to_retrieval_only(app, client):
     assert final.get("cost_usd", 0) == 0
     me = (await client.get("/api/v1/me", headers=u["h"])).json()
     assert me["usage"]["questions_today"] == 0   # không tính vào hạn mức
+    await app.state.writebehind.drain()
 
 
 async def test_chat_reject_mode_returns_503(app, client):
@@ -44,6 +45,7 @@ async def test_public_api_returns_503(app, client, new_client):
     key = (await client.post("/api/v1/api-keys", headers=u["h"], json={"name": "cap"})).json()["key"]
     r = await new_client().post("/api/v1/ask", headers=bearer(key), json={"question": QUESTION})
     assert r.status_code == 503 and r.json()["error"] == "llm_budget_exhausted"
+    await app.state.writebehind.drain()
 
 
 async def test_guest_degrades_to_retrieval_only(app, client):
