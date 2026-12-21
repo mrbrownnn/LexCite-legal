@@ -259,7 +259,8 @@ CREATE TABLE legal_articles (
 );
 CREATE UNIQUE INDEX legal_articles_uq ON legal_articles(dieu_id, COALESCE(org_id, '00000000-0000-0000-0000-000000000000'::uuid));
 
--- Graph: nút là id văn bản / điều khoản / khái niệm; cạnh lưu trong bảng này, truy vấn bằng recursive CTE.
+-- Graph: nút là id văn bản / điều khoản / khái niệm; cạnh lưu trong bảng này. Lúc truy vấn, API nạp cạnh vào RAM
+-- (core/graph/expand.py); method: regex | llm | manifest | replace_phrase.
 CREATE TABLE legal_edges (
     src        text NOT NULL,
     dst        text NOT NULL,
@@ -267,7 +268,7 @@ CREATE TABLE legal_edges (
     evidence   text NOT NULL DEFAULT '',
     confidence real NOT NULL DEFAULT 1,
     method     text NOT NULL DEFAULT 'regex',
-    verified   boolean,                              -- kết quả kiểm tra tay (lấy mẫu 50 cạnh)
+    verified   boolean,                              -- dành cho kết quả duyệt tay; chưa có code ghi/đọc
     PRIMARY KEY (src, dst, type)
 );
 CREATE INDEX legal_edges_dst_idx ON legal_edges(dst, type);

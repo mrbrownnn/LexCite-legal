@@ -171,7 +171,7 @@ class Edge:
     type: EdgeType
     evidence: str = ""                # câu gốc làm căn cứ trích cạnh
     confidence: float = 1.0
-    method: str = "regex"             # regex | llm
+    method: str = "regex"             # regex | llm | manifest | replace_phrase
 
 
 @dataclass
