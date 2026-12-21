@@ -106,12 +106,28 @@ async def notify_watches(db: Database, corpus, email, web_url: str) -> int:
     return sent
 
 
-async def daily(db: Database, settings: Settings, email=None, corpus=None) -> dict:
+async def load_public_corpus(settings: Settings):
+    """Kho văn bản công khai cho job: từ Postgres khi CORPUS_SOURCE=postgres (production), ngược lại từ CORPUS_PATH."""
     from core.corpus import Corpus
 
+    if settings.CORPUS_SOURCE == "postgres":
+        from core.store.postgres import create_pool, load_corpus_from_postgres
+
+        pool = await create_pool(settings.DATABASE_URL, min_size=1, max_size=1)
+        try:
+            return await load_corpus_from_postgres(pool)
+        finally:
+            await pool.close()
+    path = Path(settings.CORPUS_PATH)
+    return Corpus.load(path) if path.exists() else Corpus()
+
+
+async def daily(db: Database, settings: Settings, email=None, corpus=None) -> dict:
     if corpus is None:
-        path = Path(settings.CORPUS_PATH)
-        corpus = Corpus.load(path) if path.exists() else Corpus()
+        corpus = await load_public_corpus(settings)
+        if not corpus.docs:
+            log.warning("kho văn bản rỗng (CORPUS_SOURCE=%s): không gửi được email điều khoản theo dõi",
+                        settings.CORPUS_SOURCE)
     email = email or make_email_sender(settings)
     try:
         await catalog.load(db)   # bản dịch quản trị viên đã sửa (email theo ngôn ngữ người dùng)
