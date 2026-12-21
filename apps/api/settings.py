@@ -101,7 +101,11 @@ class Settings(BaseSettings):
     GOOGLE_CLIENT_SECRET: str = ""
 
     ADMIN_REQUIRE_2FA: bool = True
+    # Sentry (apps/api/sentry.py): để trống DSN = tắt. Môi trường mặc định lấy ENV.
     SENTRY_DSN: str = ""
+    SENTRY_ENVIRONMENT: str = ""
+    SENTRY_RELEASE: str = ""
+    SENTRY_TRACES_SAMPLE_RATE: float = Field(default=0.05, ge=0.0, le=1.0)
 
     # Quan sát (docs/operations.md mục 6). OTLP chỉ bật khi có endpoint; TRACE_CONTENT chỉ dùng ở dev.
     OTEL_EXPORTER_OTLP_ENDPOINT: str = ""

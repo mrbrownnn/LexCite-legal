@@ -150,8 +150,11 @@ Quay lui (rollback) phiên bản: chạy lại workflow production với `image_
 
 ### 6.2 Lỗi, uptime, cron cảnh báo
 
-- **Sentry** (`SENTRY_DSN`) cho api và web: lỗi chưa bắt, hiệu năng (sample 10%). Lọc PII trước khi gửi (api đã che
-  email/SĐT/CCCD trong log bằng `apps/api/pii.py`; bật `send_default_pii=False`).
+- **Sentry** — chỉ API, chỉ bật khi đặt `SENTRY_DSN` (`apps/api/sentry.py`): lỗi chưa bắt và trace hiệu năng lấy mẫu
+  `SENTRY_TRACES_SAMPLE_RATE` (mặc định 0.05); `SENTRY_ENVIRONMENT` (mặc định theo `ENV`), `SENTRY_RELEASE` (nên đặt git SHA
+  lúc build). Không gửi PII: `send_default_pii=False`, không gửi thân request (câu hỏi, mật khẩu), query string, cookie,
+  header xác thực/IP, biến cục bộ trong stack frame; email/SĐT/CCCD trong message và breadcrumb bị che bằng
+  `apps/api/pii.py`. **Web (Next.js) chưa có Sentry**: lỗi phía trình duyệt/SSR chỉ thấy qua log container `web`.
 - **Uptime**: dịch vụ ngoài (UptimeRobot, Better Stack...) gọi `GET /api/healthz` (sống) và `/api/readyz` (DB + Redis)
   mỗi phút, báo khi 2 lần liên tiếp lỗi.
 - **Ngưỡng** — `scripts/alert_check.py` chạy mỗi 5 phút (`*/5 * * * * cd /srv/legalrag && docker compose exec -T api python

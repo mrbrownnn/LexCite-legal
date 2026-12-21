@@ -29,6 +29,7 @@ dependencies = [
     "opentelemetry-sdk>=1.30",
     "opentelemetry-exporter-otlp-proto-http>=1.30",
     "prometheus-client>=0.20",
+    "sentry-sdk[fastapi]>=2.20,<3",  # 3.x thay send_default_pii bằng data_collection
 ]
 
 [project.optional-dependencies]

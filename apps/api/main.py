@@ -49,6 +49,7 @@ from apps.api.routes import (
     share,
     watches,
 )
+from apps.api.sentry import init_sentry
 from apps.api.settings import Settings, get_settings
 from apps.api.signing import Signer
 from apps.api.writebehind import WriteBehind
@@ -60,17 +61,6 @@ STATUS_CODES = {400: "bad_request", 401: "unauthorized", 403: "forbidden", 404: 
                 409: "conflict", 413: "payload_too_large", 429: "rate_limited"}
 STATUS_MESSAGES = {404: "err.notFound", 405: "err.methodNotAllowed", 401: "err.loginRequired",
                    403: "err.forbidden"}
-
-
-def _init_sentry(settings: Settings) -> None:
-    if not settings.SENTRY_DSN:
-        return
-    try:
-        import sentry_sdk
-    except ImportError:
-        log.warning("SENTRY_DSN đã đặt nhưng chưa cài sentry-sdk")
-        return
-    sentry_sdk.init(dsn=settings.SENTRY_DSN, environment=settings.ENV, traces_sample_rate=0.05, send_default_pii=False)
 
 
 async def _load_translations(st) -> None:
@@ -93,7 +83,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
     configure_logging(settings.log_format, settings.LOG_LEVEL)
     telemetry.configure(endpoint=settings.OTEL_EXPORTER_OTLP_ENDPOINT or None, trace_content=settings.TRACE_CONTENT)
-    _init_sentry(settings)
+    init_sentry(settings)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
