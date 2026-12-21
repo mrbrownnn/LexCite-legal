@@ -41,15 +41,19 @@ class Settings(BaseSettings):
     LLM_SMALL_MODEL: str = "claude-haiku-5-5"
     LLM_FALLBACK_MODEL: str = "claude-sonnet-5-5"
     LLM_DAILY_COST_CAP_USD: float = 50.0
-    # Để trống: 0.15 với reranker lexical (thang điểm khác), 0.5 với bge-reranker (tei/st) — hiệu chỉnh trên
-    # bộ đánh giá thật, xem eval/results/real_models.md và eval/thresholds_real.json.
+    # Để trống: 0.15 với reranker lexical (thang điểm khác), RAGConfig.min_rerank_score với bge-reranker (tei/st)
+    # — hiệu chỉnh trên bộ đánh giá thật, xem eval/results/real_models.md và eval/thresholds_real.json.
     MIN_RERANK_SCORE: float | None = None
 
     @property
     def min_rerank_score(self) -> float:
         if self.MIN_RERANK_SCORE is not None:
             return self.MIN_RERANK_SCORE
-        return 0.15 if self.RERANKER == "lexical" else 0.5
+        if self.RERANKER == "lexical":
+            return 0.15
+        from core.pipeline import RAGConfig  # một nguồn duy nhất cho ngưỡng bge-reranker (tei/st)
+
+        return RAGConfig().min_rerank_score
 
     BILLING_PROVIDER: Literal["mock", "stripe"] = "mock"
     STRIPE_SECRET_KEY: str = ""
