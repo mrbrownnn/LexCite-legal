@@ -19,7 +19,15 @@ from apps.api.errors import ApiError, not_found
 from apps.api.i18n import request_locale, tr
 from apps.api.net import ip_bucket
 from apps.api.routes import eph_chat
-from apps.api.routes.chat import DEFAULT_TITLE_KEY, AskIn, ConvIn, ConvPatch, check_question, usage_from_final
+from apps.api.routes.chat import (
+    DEFAULT_TITLE_KEY,
+    AskIn,
+    ConvIn,
+    ConvPatch,
+    check_question,
+    cost_gate,
+    usage_from_final,
+)
 
 router = APIRouter(prefix="/guest", tags=["guest"])
 
@@ -99,11 +107,11 @@ async def patch_conversation(conv_id: UUID, body: ConvPatch, request: Request, g
 async def ask(conv_id: UUID, body: AskIn, request: Request, g: Guest = Depends(get_guest)):
     st = request.app.state
 
-    async def enforce() -> None:
-        if await st.quota.cost_today() >= st.settings.LLM_DAILY_COST_CAP_USD:
-            raise ApiError(503, "guest_unavailable", "err.guestUnavailable", signup=True)
+    async def enforce() -> bool:
+        degraded = await cost_gate(request, "guest", error=("guest_unavailable", "err.guestUnavailable"), signup=True)
         await st.ratelimiter.enforce(request, [(f"guest:{g.gid}", GUEST_RATE_PER_MIN)])
         await st.guest_quota.consume(g.ipb, g.gid)
+        return degraded
 
     async def on_final(final: dict, cid: str) -> None:
         ev = usage_from_final(final, org_id=None, conversation_id=cid)

@@ -68,7 +68,7 @@ def _sse(event: str, data: dict) -> str:
 
 async def ask(request, store: EphemeralStore, owner: str, conv_id, body, *,
               check_question: Callable[[object, str], str],
-              enforce: Callable[[], Awaitable[None]],
+              enforce: Callable[[], Awaitable[bool | None]],
               on_final: Callable[[dict, str], Awaitable[None]],
               refund: Callable[[], Awaitable[None]],
               lang: str = "vi",
@@ -96,7 +96,7 @@ async def ask(request, store: EphemeralStore, owner: str, conv_id, body, *,
         question = body.content
     question = check_question(request, question)
     store.check_room(conv)
-    await enforce()  # 429 trả JSON trước khi stream
+    retrieval_only = bool(await enforce())  # 429/503 trả JSON trước khi stream; True = chạm trần chi phí LLM
 
     old_state = ConversationState.from_json(json.dumps(conv["state"])) if conv.get("state") else None
     if edit_idx is not None:
@@ -124,8 +124,11 @@ async def ask(request, store: EphemeralStore, owner: str, conv_id, body, *,
         final = None
         try:
             await queue.put(_sse("user_message", {"id": user_msg["id"]}))
-            async for ev in st.rag.pipeline.answer(question, state, today=datetime.now(VN_TZ).date(), private=None,
-                                                   allow_fallback=allow_fallback, lang=lang):
+            today = datetime.now(VN_TZ).date()
+            events = (st.rag.pipeline.answer_retrieval_only(question, state, today=today, lang=lang) if retrieval_only
+                      else st.rag.pipeline.answer(question, state, today=today, private=None,
+                                                  allow_fallback=allow_fallback, lang=lang))
+            async for ev in events:
                 typ = ev.get("type")
                 if typ == "final":
                     final = ev

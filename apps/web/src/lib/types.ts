@@ -71,6 +71,7 @@ export type AnswerStatus =
   | "out_of_scope"
   | "llm_unavailable"
   | "refused"
+  | "retrieval_only"
   | "blocked_injection";
 
 export type FinalEvent = {

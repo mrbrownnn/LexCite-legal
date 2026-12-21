@@ -37,6 +37,8 @@ JOB_LAST_SUCCESS = Gauge("job_last_success_timestamp_seconds", "Lần chạy th�
 JOB_LAST_DURATION = Gauge("job_last_duration_seconds", "Thời gian lần chạy gần nhất (job cron)", ["job"])
 BACKGROUND_TASKS = Gauge("background_tasks_in_progress", "Tác vụ trả lời đang chạy nền")
 LLM_COST_CAP = Gauge("llm_daily_cost_cap_usd", "Trần chi phí LLM mỗi ngày (LLM_DAILY_COST_CAP_USD)")
+LLM_COST_CAP_HITS = Counter("llm_cost_cap_hits_total",
+                            "Câu hỏi gặp trần chi phí LLM ngày (action: retrieval_only | reject)", ["path", "action"])
 RAG_TRACES_SAVED = Counter("rag_traces_saved_total", "Dòng rag_traces đã ghi", ["reason"])
 
 JOBS_KEY = "metrics:jobs"   # hash Redis: job -> {"ts", "duration", "ok"} do job cron ghi (khác tiến trình API)

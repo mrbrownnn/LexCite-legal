@@ -24,10 +24,10 @@ from apps.api import rag_traces
 from apps.api.billing import entitlements
 from apps.api.deps import AuthContext, get_auth
 from apps.api.ephemeral import ephemeral_owner
-from apps.api.errors import not_found, plan_required, validation
+from apps.api.errors import ApiError, not_found, plan_required, validation
 from apps.api.i18n import LOCALES, catalog, request_locale, tr, user_locale
-from apps.api.metrics import JOB_SECONDS, count_error
-from apps.api.middleware.quota import NO_CHARGE_STATUSES, VN_TZ
+from apps.api.metrics import JOB_SECONDS, LLM_COST_CAP_HITS, count_error
+from apps.api.middleware.quota import NO_CHARGE_STATUSES, VN_TZ, day_key, next_reset
 from apps.api.routes import eph_chat
 from apps.api.writebehind import usage_event
 from core import telemetry
@@ -105,6 +105,32 @@ async def allow_fallback(request: Request, auth: AuthContext, ents: dict) -> boo
     return await st.quota.cost_today() < st.settings.LLM_DAILY_COST_CAP_USD
 
 
+_cap_logged: set[tuple[str, str]] = set()
+
+
+async def cost_gate(request: Request, path: str, *, reject: bool = False,
+                    error: tuple[str, str] = ("llm_budget_exhausted", "err.llmBudgetExhausted"), **extra) -> bool:
+    """Trần chi phí LLM toàn hệ thống trong ngày (LLM_DAILY_COST_CAP_USD), áp dụng cho mọi đường hỏi đáp.
+
+    Chưa chạm trần -> False. Chạm trần -> True (trả lời chế độ chỉ tra cứu, không gọi LLM) khi
+    LLM_COST_CAP_MODE=retrieval_only, hoặc 503 khi `reject` / LLM_COST_CAP_MODE=reject. Gọi trước khi stream.
+    """
+    st = request.app.state
+    cap = st.settings.LLM_DAILY_COST_CAP_USD
+    spent = await st.quota.cost_today()
+    if spent < cap:
+        return False
+    action = "reject" if reject or st.settings.LLM_COST_CAP_MODE == "reject" else "retrieval_only"
+    LLM_COST_CAP_HITS.labels(path, action).inc()
+    if (day_key(), path) not in _cap_logged:  # một dòng log mỗi đường mỗi ngày (metric đếm từng lần)
+        _cap_logged.add((day_key(), path))
+        log.warning("LLM daily cost cap reached: spent=%.2f cap=%.2f path=%s action=%s", spent, cap, path, action)
+    if action == "reject":
+        retry = max(1, int((next_reset() - datetime.now(VN_TZ)).total_seconds()))
+        raise ApiError(503, error[0], error[1], headers={"Retry-After": str(retry)}, **extra)
+    return True
+
+
 def check_question(request: Request, text: str) -> str:
     text = (text or "").strip()
     limit = request.app.state.settings.MAX_QUESTION_CHARS
@@ -149,11 +175,16 @@ async def record_usage(st, auth: AuthContext, final: dict, conversation_id=None,
 
 
 async def run_pipeline(request: Request, auth: AuthContext, ents: dict, question: str, state: ConversationState,
-                       lang: str = "vi"):
+                       lang: str = "vi", retrieval_only: bool = False):
     st = request.app.state
     private = None
     if (ents.get("private_docs") or 0) != 0:
         private = await st.rag.private_index(st.db, auth.org_id)
+    if retrieval_only:
+        async for ev in st.rag.pipeline.answer_retrieval_only(question, state, today=datetime.now(VN_TZ).date(),
+                                                              private=private, lang=lang):
+            yield ev
+        return
     fallback = await allow_fallback(request, auth, ents)
     async for ev in st.rag.pipeline.answer(question, state, today=datetime.now(VN_TZ).date(), private=private,
                                            allow_fallback=fallback, lang=lang):
@@ -350,6 +381,7 @@ async def ask(conv_id: UUID, body: AskIn, request: Request, auth: AuthContext = 
             question = body.content
         lang = body.lang or await user_locale(conn, auth.user_id)
     question = check_question(request, question)
+    degraded = await cost_gate(request, "chat")  # 503 (chế độ reject) trả JSON trước khi stream
     ents = await enforce_limits(request, auth)  # lỗi 429 trả JSON trước khi stream
 
     async with st.db.tenant_tx(auth.org_id) as conn:
@@ -380,7 +412,7 @@ async def ask(conv_id: UUID, body: AskIn, request: Request, auth: AuthContext = 
         t_task = time.perf_counter()
         try:
             await queue.put(sse("user_message", {"id": str(user_msg_id)}))
-            async for ev in run_pipeline(request, auth, ents, question, state, lang):
+            async for ev in run_pipeline(request, auth, ents, question, state, lang, retrieval_only=degraded):
                 typ = ev.get("type")
                 if typ == "final":
                     final = ev
@@ -439,8 +471,10 @@ async def ask_ephemeral(request: Request, auth: AuthContext, owner: str, conv_id
     st = request.app.state
     ents: dict = {}
 
-    async def enforce() -> None:
+    async def enforce() -> bool:
+        degraded = await cost_gate(request, "chat")
         ents.update(await enforce_limits(request, auth))
+        return degraded
 
     async def on_final(final: dict, cid: str) -> None:
         await record_usage(st, auth, final, cid, owner=owner)

@@ -9,8 +9,8 @@ from datetime import UTC, datetime, timedelta, timezone
 from apps.api.errors import ApiError
 
 VN_TZ = timezone(timedelta(hours=7))
-# Không tính vào hạn mức ngày: lỗi phía nhà cung cấp LLM / model từ chối.
-NO_CHARGE_STATUSES = frozenset({"llm_unavailable", "refused"})
+# Không tính vào hạn mức ngày: lỗi phía nhà cung cấp LLM / model từ chối / chỉ tra cứu (chạm trần chi phí LLM).
+NO_CHARGE_STATUSES = frozenset({"llm_unavailable", "refused", "retrieval_only"})
 
 
 def day_key(now: datetime | None = None) -> str:

@@ -307,6 +307,45 @@ class RAGPipeline:
             root.set_attribute("rag.status", status)
             root.end()
 
+    async def answer_retrieval_only(self, question: str, state: ConversationState, *, today: date | None = None,
+                                    private: PrivateIndex | None = None, lang: Lang = "vi") -> AsyncIterator[dict]:
+        """Chế độ chỉ tra cứu (khi chạm trần chi phí LLM): không gọi bất kỳ LLM nào.
+
+        Cổng an toàn chỉ dùng heuristic; truy vấn là chính câu hỏi (+ bản dịch thuật ngữ nếu hỏi tiếng Anh);
+        trả về các nguồn liên quan kèm thông báo rõ ràng, status "retrieval_only" (cost_usd = 0).
+        """
+        t_start = time.perf_counter()
+        today = today or date.today()
+        state.lang = lang
+        decision = self.guard.assess(question)
+        detected = detect_lang(question)
+        if decision.blocked:
+            telemetry.RAG_ANSWERS.labels(BLOCKED_STATUS, lang).inc()
+            yield {"type": "final", "answer": msg("blocked_injection", lang), "sources": [], "suggestions": [],
+                   "status": BLOCKED_STATUS, "lang": lang, "detected_lang": detected,
+                   "security": {"input": decision.public()}, **_usage_summary([], t_start)}
+            return
+        q = decision.text
+        as_of = state.as_of() if state.as_of_date else today
+        queries = [q]
+        if detected == "en" and (vi := translate_query(q)):
+            queries = [vi, q]
+        hits, trace = await self.retrieve(queries, as_of, question_for_lookup=q, private=private)
+        insufficient = not hits or (not trace.direct and self.cfg.use_rerank and self.reranker is not None
+                                    and trace.top_score < self.cfg.min_rerank_score)
+        sources = [] if insufficient else self.build_sources(hits, as_of, private, lang)
+        status = "retrieval_only" if sources else "no_basis"
+        text = msg(status, lang)
+        state.add_user(q)
+        state.add_assistant(text, [])
+        if sources:
+            yield {"type": "sources", "sources": [s.public() for s in sources]}
+        telemetry.RAG_ANSWERS.labels(status, lang).inc()
+        yield {"type": "final", "answer": text, "disclaimer": msg("disclaimer", lang), "lang": lang,
+               "sources": [s.public() for s in sources], "cited": [], "citations": [], "suggestions": [],
+               "status": status, "clarify": None, "detected_lang": detected, "trace": trace.__dict__,
+               **_usage_summary([], t_start)}
+
     @staticmethod
     def _observe_final(root, ev: dict, obs: dict, lang: str) -> None:
         status = ev.get("status", "ok")

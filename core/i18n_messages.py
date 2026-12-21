@@ -59,6 +59,12 @@ MESSAGES: dict[str, dict[str, str]] = {
         "en": ("Sorry, the answering service is temporarily overloaded, so I couldn't write an answer. "
                "You can still review the related legal sources below and try again in a few minutes."),
     },
+    "retrieval_only": {
+        "vi": ("Hệ thống đang tạm ngừng soạn câu trả lời tự động, nên mình chỉ gửi các điều khoản pháp luật "
+               "liên quan nhất bên dưới để bạn tự tham khảo. Đây chưa phải câu trả lời cho câu hỏi của bạn."),
+        "en": ("Automatic answer writing is temporarily paused, so here are only the most relevant legal "
+               "provisions for you to review yourself. This is not an answer to your question."),
+    },
     "blocked_injection": {
         "vi": ("Mình không thể thực hiện yêu cầu này vì nó có dấu hiệu cố thay đổi cách hệ thống hoạt động "
                "(ví dụ yêu cầu bỏ qua chỉ dẫn, tiết lộ cấu hình hay chèn liên kết). Bạn hãy hỏi trực tiếp về "

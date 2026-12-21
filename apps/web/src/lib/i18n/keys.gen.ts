@@ -311,6 +311,7 @@ export const MESSAGE_KEYS = [
   "chat.status.partial",
   "chat.status.refused",
   "chat.status.regenerated",
+  "chat.status.retrievalOnly",
   "chat.stopped",
   "chat.thanks",
   "chat.tooFast",
@@ -460,6 +461,7 @@ export const MESSAGE_KEYS = [
   "err.inviteInvalid",
   "err.inviteOtherEmail",
   "err.leadRateLimited",
+  "err.llmBudgetExhausted",
   "err.localeNotFound",
   "err.loginLocked",
   "err.loginRequired",
@@ -1280,6 +1282,7 @@ export type MessageParams = {
   "chat.status.partial": null;
   "chat.status.refused": null;
   "chat.status.regenerated": null;
+  "chat.status.retrievalOnly": null;
   "chat.stopped": null;
   "chat.thanks": null;
   "chat.tooFast": { seconds: string | number };
@@ -1429,6 +1432,7 @@ export type MessageParams = {
   "err.inviteInvalid": null;
   "err.inviteOtherEmail": null;
   "err.leadRateLimited": null;
+  "err.llmBudgetExhausted": null;
   "err.localeNotFound": null;
   "err.loginLocked": { minutes: string | number };
   "err.loginRequired": null;

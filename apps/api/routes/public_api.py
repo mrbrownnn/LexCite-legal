@@ -17,6 +17,7 @@ from apps.api.routes.chat import (
     NO_CHARGE_STATUSES,
     check_question,
     client_final,
+    cost_gate,
     enforce_limits,
     record_usage,
     run_pipeline,
@@ -39,6 +40,7 @@ async def ask(body: AskIn, request: Request, auth: AuthContext = Depends(get_pri
     if not await entitlements.can(auth.org_id, "api_keys"):
         raise plan_required("api_keys", "err.planPublicApi")
     question = check_question(request, body.question)
+    await cost_gate(request, "api", reject=True)  # API: không trả câu trả lời rút gọn, luôn 503 khi chạm trần
     ents = await enforce_limits(request, auth)
     state = ConversationState(session_id=str(uuid.uuid4()))
     if body.as_of_date:

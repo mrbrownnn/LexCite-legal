@@ -1239,6 +1239,10 @@
     "en": "This answer was rewritten by a stronger model to stay close to the sources.",
     "vi": "Câu trả lời đã được soạn lại bằng mô hình mạnh hơn để đảm bảo bám sát nguồn."
   },
+  "chat.status.retrievalOnly": {
+    "en": "Retrieval-only mode: automatic answers are temporarily paused, so only the most relevant legal provisions are shown, without an AI-written answer. This question doesn't count toward your quota.",
+    "vi": "Chế độ chỉ tra cứu: tính năng soạn câu trả lời tự động đang tạm dừng, nên chỉ hiển thị các điều khoản liên quan nhất, không có câu trả lời do AI viết. Lượt hỏi này không bị tính vào hạn mức."
+  },
   "chat.stopped": {
     "en": "Answer generation stopped.",
     "vi": "Đã dừng tạo câu trả lời."
@@ -1834,6 +1838,10 @@
   "err.leadRateLimited": {
     "en": "You have sent too many requests. Please try again later.",
     "vi": "Bạn đã gửi nhiều yêu cầu. Vui lòng thử lại sau."
+  },
+  "err.llmBudgetExhausted": {
+    "en": "The answering service has reached its capacity for today. Please try again later.",
+    "vi": "Hệ thống trả lời đã dùng hết công suất trong hôm nay. Bạn vui lòng thử lại sau."
   },
   "err.localeNotFound": {
     "en": "Unsupported language.",
