@@ -378,16 +378,25 @@ export const MESSAGE_KEYS = [
   "composer.privacy",
   "composer.send",
   "composer.stop",
+  "documents.approve",
+  "documents.approveConfirm",
   "documents.badType",
   "documents.choose",
   "documents.confirmDelete",
   "documents.delete",
   "documents.drop",
   "documents.empty",
+  "documents.injectionWarning",
   "documents.inputLabel",
   "documents.meta",
+  "documents.pendingNote",
   "documents.planNotice",
   "documents.quota",
+  "documents.reject",
+  "documents.rejectedNote",
+  "documents.reviewed",
+  "documents.status.pending",
+  "documents.status.rejected",
   "documents.sub",
   "documents.supported",
   "documents.tooLarge",
@@ -1350,16 +1359,25 @@ export type MessageParams = {
   "composer.privacy": null;
   "composer.send": null;
   "composer.stop": null;
+  "documents.approve": null;
+  "documents.approveConfirm": null;
   "documents.badType": { name: string | number; types: string | number };
   "documents.choose": null;
   "documents.confirmDelete": null;
   "documents.delete": { title: string | number };
   "documents.drop": null;
   "documents.empty": null;
+  "documents.injectionWarning": { count: string | number };
   "documents.inputLabel": null;
   "documents.meta": { chunks: string | number; date: string | number };
+  "documents.pendingNote": null;
   "documents.planNotice": null;
   "documents.quota": { count: string | number; limit: string | number };
+  "documents.reject": null;
+  "documents.rejectedNote": null;
+  "documents.reviewed": { title: string | number };
+  "documents.status.pending": null;
+  "documents.status.rejected": null;
   "documents.sub": null;
   "documents.supported": null;
   "documents.tooLarge": { name: string | number };

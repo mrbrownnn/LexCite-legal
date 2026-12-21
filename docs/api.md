@@ -166,8 +166,9 @@ tin nhắn và lượt hỏi chỉ ở Redis (24 giờ). Khách không có góp 
 
 | Method | Path | Ghi chú |
 |---|---|---|
-| GET | /documents | `[{doc_id, title, chunks, injection_score, created_at}]` |
-| POST | /documents | multipart `file` (.txt .md .html .pdf .docx, <= 10 MB) -> `{doc_id, title, chunks, flagged_chunks, injection_score}` (chunk nghi chèn lệnh vẫn được trích dẫn nhưng được đánh dấu khi đưa vào model); 403 `plan_required` / vượt hạn mức `private_docs` |
+| GET | /documents | `[{doc_id, title, chunks, injection_score, review_status, created_at}]` |
+| POST | /documents | multipart `file` (.txt .md .html .pdf .docx, <= 10 MB) -> `{doc_id, title, chunks, flagged_chunks, injection_score, review_status, warning}`. Chunk + embedding lưu trong Postgres (`legal_chunks`, theo tổ chức). Có chunk nghi chèn lệnh: `review_status = "pending"`, `warning = {code: "prompt_injection_suspected", message}` và tài liệu chưa được dùng để trả lời; 403 `plan_required` / vượt hạn mức `private_docs` |
+| POST | /documents/{doc_id}/review | owner/admin của tổ chức: `{action: "approve" \| "reject"}` -> tài liệu (chỉ `approved` được dùng để trả lời; chunk nghi vấn vẫn được đánh dấu khi đưa vào model); 403 nếu không phải quản trị tổ chức |
 | DELETE | /documents/{doc_id} | 204 |
 | GET | /watches | `[{provision_id, citation, created_at, changed: boolean}]` |
 | POST | /watches | `{provision_id}` -> 201 (403 nếu gói không có `watch_provisions`) |

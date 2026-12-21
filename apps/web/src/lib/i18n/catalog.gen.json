@@ -1507,6 +1507,14 @@
     "en": "Stop generating",
     "vi": "Dừng tạo câu trả lời"
   },
+  "documents.approve": {
+    "en": "Approve",
+    "vi": "Duyệt"
+  },
+  "documents.approveConfirm": {
+    "en": "Approve this document? Answers will be able to quote it, including the suspicious passages (they stay marked as untrusted).",
+    "vi": "Duyệt tài liệu này? Câu trả lời sẽ được trích dẫn tài liệu, kể cả các đoạn nghi vấn (vẫn được đánh dấu là không tin cậy)."
+  },
   "documents.badType": {
     "en": "“{name}” isn't a supported format. Supported: {types}.",
     "vi": "“{name}” không đúng định dạng. Hỗ trợ: {types}."
@@ -1531,6 +1539,10 @@
     "en": "No documents yet.",
     "vi": "Chưa có tài liệu nào."
   },
+  "documents.injectionWarning": {
+    "en": "Warning: {count} passage(s) in this document look like instructions aimed at the AI assistant (possible prompt injection). The document won't be used in answers until an organization admin approves it.",
+    "vi": "Cảnh báo: tài liệu có {count} đoạn trông như câu lệnh nhắm vào trợ lý AI (nghi chèn lệnh). Tài liệu sẽ không được dùng để trả lời cho tới khi quản trị viên tổ chức duyệt."
+  },
   "documents.inputLabel": {
     "en": "Choose document files to upload",
     "vi": "Chọn tệp tài liệu để tải lên"
@@ -1539,6 +1551,10 @@
     "en": "{chunks} passages · uploaded {date}",
     "vi": "{chunks} đoạn · tải lên {date}"
   },
+  "documents.pendingNote": {
+    "en": "Not used in answers until an organization admin approves it.",
+    "vi": "Chưa được dùng để trả lời cho tới khi quản trị viên tổ chức duyệt."
+  },
   "documents.planNotice": {
     "en": "Your current plan doesn't include private documents. <link>Upgrade to Pro</link> to use them.",
     "vi": "Gói hiện tại chưa hỗ trợ tài liệu riêng. <link>Nâng cấp lên Pro</link> để sử dụng."
@@ -1546,6 +1562,26 @@
   "documents.quota": {
     "en": "{count}/{limit} documents used. Up to 10 MB per file.",
     "vi": "Đã dùng {count}/{limit} tài liệu. Tối đa 10 MB mỗi tệp."
+  },
+  "documents.reject": {
+    "en": "Reject",
+    "vi": "Từ chối"
+  },
+  "documents.rejectedNote": {
+    "en": "Not used in answers. You can delete it or ask an admin to approve it.",
+    "vi": "Không được dùng để trả lời. Bạn có thể xóa hoặc nhờ quản trị viên duyệt lại."
+  },
+  "documents.reviewed": {
+    "en": "Updated review status of “{title}”.",
+    "vi": "Đã cập nhật trạng thái duyệt của “{title}”."
+  },
+  "documents.status.pending": {
+    "en": "Awaiting review",
+    "vi": "Chờ duyệt"
+  },
+  "documents.status.rejected": {
+    "en": "Rejected",
+    "vi": "Đã từ chối"
   },
   "documents.sub": {
     "en": "Upload contracts, internal rules, policies… so answers can draw on your own documents too. Only you (and your organization) can see them.",

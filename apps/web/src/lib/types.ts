@@ -124,7 +124,19 @@ export type SessionInfo = {
   current: boolean;
 };
 
-export type PrivateDocument = { doc_id: string; title: string; chunks: number; created_at: string };
+export type DocumentReviewStatus = "approved" | "pending" | "rejected";
+export type PrivateDocument = {
+  doc_id: string;
+  title: string;
+  chunks: number;
+  created_at: string;
+  injection_score?: number;
+  review_status: DocumentReviewStatus;
+};
+export type DocumentUploadResult = PrivateDocument & {
+  flagged_chunks: number;
+  warning: { code: string; message: string } | null;
+};
 export type Watch = { provision_id: string; citation: string; created_at: string; changed: boolean };
 
 export type Plan = {

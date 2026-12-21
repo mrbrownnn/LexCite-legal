@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { useRef, useState } from "react";
-import { FileUp, FileText, Trash2 } from "lucide-react";
+import { Check, FileUp, FileText, ShieldAlert, Trash2, X } from "lucide-react";
 import { api, ApiError, errorMessage } from "@/lib/api";
-import type { PrivateDocument } from "@/lib/types";
+import type { DocumentUploadResult, PrivateDocument } from "@/lib/types";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { PageTitle, Section } from "@/components/account/AccountNav";
 import { useApiData } from "@/components/account/useApiData";
@@ -27,6 +27,7 @@ export default function DocumentsPage() {
   const limit = me?.entitlements.private_docs ?? 0;
   const count = data?.length ?? 0;
   const allowed = limit > 0;
+  const canReview = me?.org.role === "owner" || me?.org.role === "admin";
 
   async function upload(files: FileList | File[]) {
     setMsg(null);
@@ -44,9 +45,14 @@ export default function DocumentsPage() {
       try {
         const fd = new FormData();
         fd.append("file", file);
-        const r = await api.post<{ doc_id: string; title: string; chunks: number }>("/documents", fd);
+        const r = await api.post<DocumentUploadResult>("/documents", fd);
         setData((d) => [{ ...r, created_at: new Date().toISOString() }, ...(d ?? [])]);
-        setMsg({ tone: "success", text: t("documents.uploaded", { title: r.title, chunks: r.chunks }) });
+        if (r.warning) {
+          // Tài liệu nghi chèn lệnh: chờ quản trị viên tổ chức duyệt trước khi được dùng để trả lời.
+          setMsg({ tone: "warning", text: r.warning.message });
+        } else {
+          setMsg({ tone: "success", text: t("documents.uploaded", { title: r.title, chunks: r.chunks }) });
+        }
       } catch (e) {
         if (e instanceof ApiError && (e.code === "plan_required" || e.status === 403)) {
           setMsg({
@@ -74,6 +80,17 @@ export default function DocumentsPage() {
     try {
       await api.del(`/documents/${id}`);
       setData((d) => d?.filter((x) => x.doc_id !== id) ?? d);
+    } catch (e) {
+      setMsg({ tone: "error", text: errorMessage(e) });
+    }
+  }
+
+  async function review(doc: PrivateDocument, action: "approve" | "reject") {
+    if (action === "approve" && !window.confirm(t("documents.approveConfirm"))) return;
+    try {
+      const r = await api.post<PrivateDocument>(`/documents/${doc.doc_id}/review`, { action });
+      setData((d) => d?.map((x) => (x.doc_id === doc.doc_id ? { ...x, review_status: r.review_status } : x)) ?? d);
+      setMsg({ tone: "success", text: t("documents.reviewed", { title: doc.title }) });
     } catch (e) {
       setMsg({ tone: "error", text: errorMessage(e) });
     }
@@ -147,15 +164,37 @@ export default function DocumentsPage() {
                 <div className="flex min-w-0 items-center gap-3">
                   <FileText className="h-5 w-5 shrink-0 text-fg-muted" aria-hidden />
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-medium">{d.title}</p>
+                    <p className="truncate text-sm font-medium">
+                      {d.title}
+                      {d.review_status && d.review_status !== "approved" && (
+                        <span className="badge ml-2 bg-amber-100 text-amber-900 dark:bg-amber-900/50 dark:text-amber-100">
+                          <ShieldAlert className="h-3 w-3" aria-hidden />{" "}
+                          {d.review_status === "pending" ? t("documents.status.pending") : t("documents.status.rejected")}
+                        </span>
+                      )}
+                    </p>
                     <p className="text-xs text-fg-muted">
                       {t("documents.meta", { chunks: d.chunks, date: fmt.date(d.created_at) })}
                     </p>
+                    {d.review_status === "pending" && <p className="text-xs text-fg-muted">{t("documents.pendingNote")}</p>}
+                    {d.review_status === "rejected" && <p className="text-xs text-fg-muted">{t("documents.rejectedNote")}</p>}
                   </div>
                 </div>
-                <button className="btn-icon" aria-label={t("documents.delete", { title: d.title })} onClick={() => void remove(d.doc_id)}>
-                  <Trash2 className="h-4 w-4" />
-                </button>
+                <div className="flex shrink-0 items-center gap-1">
+                  {canReview && d.review_status && d.review_status !== "approved" && (
+                    <button className="btn-secondary" onClick={() => void review(d, "approve")}>
+                      <Check className="h-4 w-4" aria-hidden /> {t("documents.approve")}
+                    </button>
+                  )}
+                  {canReview && d.review_status === "pending" && (
+                    <button className="btn-secondary" onClick={() => void review(d, "reject")}>
+                      <X className="h-4 w-4" aria-hidden /> {t("documents.reject")}
+                    </button>
+                  )}
+                  <button className="btn-icon" aria-label={t("documents.delete", { title: d.title })} onClick={() => void remove(d.doc_id)}>
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
               </li>
             ))}
           </ul>
