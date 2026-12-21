@@ -360,7 +360,7 @@
     "vi": "Số lượng"
   },
   "adminAi.days": {
-    "en": "{n} days",
+    "en": "{n}d",
     "vi": "{n} ngày"
   },
   "adminAi.fallbackRate": {
@@ -2960,7 +2960,7 @@
     "vi": "Vĩnh viễn"
   },
   "plan.value.people": {
-    "en": "{n} people",
+    "en": "up to {n}",
     "vi": "{n} người"
   },
   "plan.value.perMinute": {
