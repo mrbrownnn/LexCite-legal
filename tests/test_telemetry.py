@@ -106,13 +106,22 @@ async def test_no_basis_counted(corpus):
 def test_sampling_rules():
     from apps.api.rag_traces import sample_decision
 
-    for status in ("error", "no_basis", "refused", "llm_unavailable", "blocked", "partially_verified"):
+    for status in ("error", "no_basis", "refused", "llm_unavailable", "blocked_injection", "partially_verified"):
         assert sample_decision(status, 0.0) == (True, f"always:{status}", 1.0)
     assert sample_decision("ok", 0.1, rnd=lambda: 0.05) == (True, "random", 10.0)
     assert sample_decision("ok", 0.1, rnd=lambda: 0.5)[0] is False
     assert sample_decision("ok", 0.0)[0] is False
     assert sample_decision("ok", 1.0, rnd=lambda: 0.99) == (True, "random", 1.0)
     assert sample_decision("greeting", 1.0)[0] is False
+
+
+def test_sampling_keeps_real_blocked_status():
+    """Pipeline trả BLOCKED_STATUS ("blocked_injection"), không phải "blocked": phải luôn được lưu vết."""
+    from apps.api.rag_traces import ALWAYS_STATUSES, sample_decision
+    from core.security import BLOCKED_STATUS
+
+    assert BLOCKED_STATUS in ALWAYS_STATUSES and "blocked" not in ALWAYS_STATUSES
+    assert sample_decision(BLOCKED_STATUS, 0.0, rnd=lambda: 0.99)[0] is True
 
 
 def test_build_row_has_no_raw_text():

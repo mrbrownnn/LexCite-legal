@@ -13,11 +13,12 @@ import random
 from collections.abc import Callable
 
 from apps.api.metrics import RAG_TRACES_SAVED
+from core.security import BLOCKED_STATUS
 from core.telemetry import content_hash
 
 log = logging.getLogger(__name__)
 
-ALWAYS_STATUSES = frozenset({"error", "no_basis", "refused", "llm_unavailable", "blocked", "partially_verified"})
+ALWAYS_STATUSES = frozenset({"error", "no_basis", "refused", "llm_unavailable", BLOCKED_STATUS, "partially_verified"})
 SKIP_STATUSES = frozenset({"greeting", "out_of_scope"})
 PENDING_TTL = 24 * 3600
 MAX_RETRIEVED = 20
