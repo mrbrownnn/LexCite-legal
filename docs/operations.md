@@ -156,7 +156,8 @@ Quay lui (rollback) phiên bản: chạy lại workflow production với `image_
   header xác thực/IP, biến cục bộ trong stack frame; email/SĐT/CCCD trong message và breadcrumb bị che bằng
   `apps/api/pii.py`. **Web (Next.js) chưa có Sentry**: lỗi phía trình duyệt/SSR chỉ thấy qua log container `web`.
 - **Uptime**: dịch vụ ngoài (UptimeRobot, Better Stack...) gọi `GET /api/healthz` (sống) và `/api/readyz` (DB + Redis)
-  mỗi phút, báo khi 2 lần liên tiếp lỗi.
+  mỗi phút, báo khi 2 lần liên tiếp lỗi. API phục vụ `/healthz` và `/readyz`; `/api/healthz`, `/api/readyz` là rewrite
+  của web (`apps/web/next.config.ts`), nên kiểm tra qua domain web đo được cả web lẫn API. Gọi thẳng API thì dùng `/healthz`.
 - **Ngưỡng** — `scripts/alert_check.py` chạy mỗi 5 phút (`*/5 * * * * cd /srv/legalrag && docker compose exec -T api python
   scripts/alert_check.py`), đọc `usage_events` và bộ đếm Redis `metrics:errors:<YYYYMMDDHH>` (API INCR khi trả 5xx):
 
@@ -181,7 +182,10 @@ Quay lui (rollback) phiên bản: chạy lại workflow production với `image_
    model/nhà cung cấp chưa được đánh giá bằng `eval` (câu trả lời pháp luật sai nguy hiểm hơn không trả lời).
    *Cần kiểm tra apps/api đã có chế độ "chỉ tra cứu" này chưa; nếu chưa, tạm đặt `LLM_PROVIDER=offline` và thông báo trên trang trạng thái.*
 3. Đặt trạng thái trên trang `/status`, ghi sự cố vào nhật ký, sau sự cố xem lại `usage_events` có `status='error'`.
-4. Vượt trần chi phí ngày (`LLM_DAILY_COST_CAP_USD`): cảnh báo ở mức 80%; chính sách khi chạm trần (ưu tiên gói trả phí) do API thực thi — xác nhận hành vi trong apps/api.
+4. Vượt trần chi phí ngày (`LLM_DAILY_COST_CAP_USD`, tính trên tổng chi phí LLM cả hệ thống từ 00:00): cảnh báo ở mức 80%.
+   Khi chạm trần, API chặn chế độ dùng thử của khách (`routes/guest.py`, lỗi `guest_unavailable`) và tắt sinh lại bằng model
+   dự phòng cho gói không có `fallback_model` (`routes/chat.py` · `allow_fallback`). Trần này không chặn câu hỏi của người
+   dùng đã đăng nhập; họ vẫn bị giới hạn bởi hạn mức gói.
 
 ## 8. Xoay khóa
 
@@ -205,7 +209,7 @@ Quay lui (rollback) phiên bản: chạy lại workflow production với `image_
 | API1 Broken Object Level Authorization | Mọi truy vấn dữ liệu người dùng lọc theo `org_id` từ token; **RLS FORCE** trên `conversations`, `messages`, `usage_events`, `api_keys`, `provision_watches`, `rag_traces`, `legal_*` làm lớp chặn thứ hai (`app.org_id` đặt mỗi transaction). Id là UUID ngẫu nhiên. | test truy cập chéo tổ chức trong `tests/api` |
 | API2 Broken Authentication | JWT EdDSA 15 phút, chỉ chấp nhận `alg=EdDSA`, kiểm tra `iss/aud/exp`; refresh token xoay vòng, dùng lại token cũ → thu hồi cả phiên; mật khẩu Argon2; TOTP 2FA (bắt buộc cho admin); rate limit đăng nhập. | |
 | API3 Broken Object Property Level Authorization | Schema Pydantic riêng cho input/output, không trả `password_hash`, `totp_secret`; không cho client gán `role`, `is_admin`, `plan`. | |
-| API4 Unrestricted Resource Consumption | Rate limit theo phút + hạn mức ngày theo gói (Redis), `MAX_QUESTION_CHARS`, `MAX_UPLOAD_MB` (middleware giới hạn body), trần chi phí LLM ngày, timeout gọi LLM/TEI. | |
+| API4 Unrestricted Resource Consumption | Rate limit theo phút + hạn mức ngày theo gói (Redis), `MAX_QUESTION_CHARS`, `MAX_UPLOAD_MB` (middleware giới hạn body), trần chi phí LLM ngày (`LLM_DAILY_COST_CAP_USD`, mục 7 bước 4), timeout gọi LLM/TEI. | |
 | API5 Broken Function Level Authorization | `require_role`, `require_admin` (kèm 2FA), `require_feature` theo entitlement đọc từ DB. | |
 | API6 Unrestricted Access to Sensitive Business Flows | Hạn mức theo gói, xác minh email trước khi dùng, chống lạm dụng đăng ký (rate limit theo IP), webhook thanh toán idempotent theo `event_id`. | |
 | API7 SSRF | API không tải URL do người dùng cung cấp. Crawler chỉ tải URL trong manifest do quản trị viên duyệt, chỉ `http(s)`, chạy ở job nạp dữ liệu (không trong tiến trình API). | |

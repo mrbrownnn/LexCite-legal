@@ -94,7 +94,7 @@ Không sửa nhãn nào trong 46 câu có căn cứ: mọi câu trượt đều 
 | 0.65 | 0.778 | 0.087 |
 | 0.80 | 0.778 | 0.130 |
 
-Đề xuất 0.5, đã đặt làm mặc định của `RAGConfig` và ghi vào `eval/thresholds_real.json`. Điểm top-1 thấp nhất của câu có căn cứ là 0.524 (r45), điểm cao nhất của câu không căn cứ bị từ chối là 0.485 (ru06), nên biên an toàn hẹp. API đọc `MIN_RERANK_SCORE` từ `apps/api/settings.py` và `.env.example` (đang là 0.15), cần nâng lên 0.5 khi dùng TEI hoặc model thật. Reranker lexical giả lập dùng thang khác, eval vẫn giữ 0.15 cho nó.
+Đề xuất 0.5, đã đặt làm mặc định của `RAGConfig` và ghi vào `eval/thresholds_real.json`. Điểm top-1 thấp nhất của câu có căn cứ là 0.524 (r45), điểm cao nhất của câu không căn cứ bị từ chối là 0.485 (ru06), nên biên an toàn hẹp. API đọc `MIN_RERANK_SCORE` từ `apps/api/settings.py`; để trống (mặc định trong `.env.example`) thì API tự chọn theo `RERANKER`: 0.5 với `tei`/`st`, 0.15 với `lexical`. Reranker lexical giả lập dùng thang khác, eval vẫn giữ 0.15 cho nó.
 
 ### Độ trễ (Apple Silicon, MPS)
 
