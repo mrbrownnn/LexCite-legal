@@ -34,6 +34,8 @@ class Settings(BaseSettings):
     EMBEDDER: Literal["hashing", "tei", "st"] = "hashing"
     TEI_EMBED_URL: str = "http://localhost:8080"
     RERANKER: Literal["lexical", "tei", "st"] = "lexical"
+    # Semantic cache: "postgres" dùng chung giữa các replica (bảng semantic_cache), "memory" chỉ một tiến trình.
+    SEMANTIC_CACHE: Literal["postgres", "memory", "off"] = "postgres"
     TEI_RERANK_URL: str = "http://localhost:8081"
     LLM_PROVIDER: Literal["anthropic", "openai", "offline", ""] = ""
     ANTHROPIC_API_KEY: str = ""

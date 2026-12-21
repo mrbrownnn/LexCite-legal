@@ -14,7 +14,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from apps.api.settings import Settings
-from core.cache import SemanticCache
+from core.cache import PgSemanticCache, SemanticCache
 from core.corpus import Corpus
 from core.models import Chunk, DocType, Document, ValidityStatus
 from core.pipeline import PrivateIndex, RAGConfig, RAGPipeline
@@ -108,6 +108,16 @@ def private_corpus(rows: list, embedder) -> Corpus:
 
 
 @dataclass
+class PreparedDoc:
+    """Tài liệu riêng đã cắt + chấm điểm + embed, sẵn sàng ghi vào Postgres."""
+    corpus: Corpus
+    vectors: object  # np.ndarray (chunks x 1024) hoặc None
+    chunks: int
+    flagged: int
+    injection_score: float
+
+
+@dataclass
 class _Cached:
     version: tuple
     index: PrivateIndex | None
@@ -118,11 +128,13 @@ class RagService:
         self.settings = settings
         self.corpus_loaded = False
         self.corpus_updated_at: str | None = None  # ISO 8601 UTC: lần cuối kho văn bản công khai được dựng/cập nhật
+        self.corpus_version = ""  # phiên bản kho công khai, giống nhau giữa các replica (khóa semantic cache)
         self.pipeline: RAGPipeline | None = None
         self.embedder = None
         self._private: dict[str, _Cached] = {}
         self._locks: dict[str, asyncio.Lock] = {}
         self._pool = None
+        self._private_emb = None
         self.on_reload = None  # async callable: huỷ cache đọc phụ thuộc corpus (apps/api/main.py)
         # async callable -> {(src, dst, type): verified}: quyết định duyệt cạnh graph (bảng legal_edge_reviews)
         self.edge_reviews = None
@@ -134,9 +146,20 @@ class RagService:
         corpus, retriever = await self._build_public()
         self.pipeline = RAGPipeline(corpus, retriever, build_llm(s), build_reranker(s),
                                     rag_config(s),
-                                    cache=SemanticCache(self.embedder))
+                                    cache=await self._build_cache())
+        if self.pipeline.cache is not None:
+            self.pipeline.cache.set_version(self.corpus_version)
         log.info("RAG sẵn sàng: %d văn bản, %d chunk, LLM=%s, retriever=%s", len(corpus.docs), len(corpus.chunks),
                  s.llm_provider, s.RETRIEVER)
+
+    async def _build_cache(self):
+        """Semantic cache: bảng Postgres dùng chung giữa các replica (mặc định), trong bộ nhớ (dev/test), hoặc tắt."""
+        kind = self.settings.SEMANTIC_CACHE
+        if kind == "postgres":
+            return PgSemanticCache(await self._pg_pool(), self.embedder)
+        if kind == "memory":
+            return SemanticCache(self.embedder)
+        return None
 
     async def _pg_pool(self):
         if self._pool is None:
@@ -150,13 +173,18 @@ class RagService:
         if s.CORPUS_SOURCE == "postgres":
             from core.store.postgres import load_corpus_from_postgres
 
-            corpus = await load_corpus_from_postgres(await self._pg_pool())
+            pool = await self._pg_pool()
+            corpus = await load_corpus_from_postgres(pool)
             self.corpus_loaded = bool(corpus.docs)
             self.corpus_updated_at = datetime.now(UTC).isoformat(timespec="seconds")
+            row = await pool.fetchrow("SELECT count(*) AS n, max(updated_at) AS t FROM legal_documents "
+                                      "WHERE org_id IS NULL")
+            self.corpus_version = f"pg:{row['n']}:{row['t'].isoformat() if row['t'] else ''}"
         else:
             path = Path(s.CORPUS_PATH)
             corpus = await asyncio.to_thread(Corpus.load, path) if path.exists() else Corpus()
             self.corpus_loaded = path.exists()
+            self.corpus_version = f"file:{path.stat().st_mtime_ns}:{path.stat().st_size}" if path.exists() else "file:"
             self.corpus_updated_at = (datetime.fromtimestamp(path.stat().st_mtime, UTC).isoformat(timespec="seconds")
                                       if path.exists() else None)
             if not path.exists():
@@ -195,9 +223,9 @@ class RagService:
         p = self.pipeline
         p.corpus, p.retriever = corpus, retriever
         if p.cache is not None:
-            n = p.cache.invalidate_docs(changed_docs) if changed_docs else len(p.cache.items)
-            if not changed_docs:
-                p.cache.items = []
+            p.cache.set_version(self.corpus_version)
+            res = p.cache.invalidate_docs(changed_docs) if changed_docs else p.cache.clear()
+            n = await res if asyncio.iscoroutine(res) else res
             log.info("đã nạp lại corpus: %d văn bản; xóa %d mục cache", len(corpus.docs), n)
         if self.on_reload is not None:
             await self.on_reload()
@@ -235,12 +263,65 @@ class RagService:
             self._pool = None
 
     # ------------------------------------------------------------------ tài liệu riêng
+    def private_embedder(self):
+        """Embedder cho chunk tài liệu riêng lưu trong legal_chunks (cột vector(1024)): embedder của dịch vụ, đệm 0 nếu
+        ít chiều hơn. Đổi EMBEDDER thì phải embed lại tài liệu riêng (vector cũ khác không gian)."""
+        from core.store.postgres import EMBED_DIM, PaddedEmbedder
+
+        if self._private_emb is None:
+            self._private_emb = PaddedEmbedder(self.embedder, EMBED_DIM)
+        return self._private_emb
+
+    def prepare_document(self, raw_text: str, doc_id: str, title: str) -> PreparedDoc:
+        """Cắt + chấm điểm chèn lệnh + embed một tài liệu riêng (chạy trong thread, trước khi mở transaction)."""
+        corpus = private_corpus([{"doc_id": doc_id, "title": title, "raw_text": raw_text}], self.embedder)
+        chunks = list(corpus.chunks.values())
+        scores = [c.injection_score for c in chunks]
+        vectors = self.private_embedder().embed([c.embed_text for c in chunks]) if chunks else None
+        return PreparedDoc(corpus, vectors, len(chunks), sum(x >= THRESHOLD_FLAG for x in scores),
+                           max(scores, default=0.0))
+
+    @staticmethod
+    async def store_document(conn, org_id: str, prepared: PreparedDoc) -> int:
+        """Ghi chunk + embedding của tài liệu đã chuẩn bị (trong transaction tenant_tx đang mở)."""
+        from core.store.postgres import store_org_chunks
+
+        if not prepared.chunks:
+            return 0
+        return await store_org_chunks(conn, prepared.corpus, prepared.vectors, org_id=org_id)
+
+    async def _backfill(self, db, org_id: str) -> None:
+        """Tài liệu tải lên trước khi chunk được lưu trong Postgres (chưa có dòng legal_chunks): cắt + embed một lần,
+        giữ khóa theo tổ chức để các replica không làm trùng."""
+        async with db.tenant_tx(org_id) as conn:
+            rows = await conn.fetch(
+                "SELECT doc_id, title, raw_text FROM legal_documents d WHERE org_id = $1 AND NOT EXISTS "
+                "(SELECT 1 FROM legal_chunks c WHERE c.org_id = d.org_id AND c.doc_id = d.doc_id)", org_id)
+        for r in rows:
+            prepared = await asyncio.to_thread(self.prepare_document, r["raw_text"] or "", r["doc_id"], r["title"])
+            if not prepared.chunks:
+                continue
+            async with db.tenant_tx(org_id) as conn:
+                await conn.execute("SELECT pg_advisory_xact_lock(hashtext($1))", f"docidx:{org_id}")
+                todo = await conn.fetchval(
+                    "SELECT NOT EXISTS (SELECT 1 FROM legal_chunks WHERE org_id = $1 AND doc_id = $2) "
+                    "AND EXISTS (SELECT 1 FROM legal_documents WHERE org_id = $1 AND doc_id = $2)", org_id, r["doc_id"])
+                if todo:
+                    await self.store_document(conn, org_id, prepared)
+                    log.info("đã lưu %d chunk cho tài liệu riêng %s", prepared.chunks, r["doc_id"])
+
     async def private_index(self, db, org_id: str) -> PrivateIndex | None:
+        """Chỉ mục tài liệu riêng (đã duyệt) của tổ chức. Chunk + embedding nằm trong Postgres; mỗi replica chỉ giữ
+        bản văn bản (không embedding) theo phiên bản (số tài liệu, lần sửa cuối) để dựng nguồn trích dẫn."""
         org_id = str(org_id)
         async with db.tenant_tx(org_id) as conn:
-            ver = await conn.fetchrow("SELECT count(*) AS n, max(updated_at) AS t FROM legal_documents "
-                                      "WHERE org_id = $1", org_id)
-        version = (ver["n"], ver["t"])
+            ver = await conn.fetchrow(
+                "SELECT count(*) FILTER (WHERE review_status = 'approved') AS n, count(*) AS total, "
+                "max(updated_at) AS t, bool_or(NOT EXISTS (SELECT 1 FROM legal_chunks c WHERE c.org_id = d.org_id "
+                "AND c.doc_id = d.doc_id)) AS missing FROM legal_documents d WHERE org_id = $1", org_id)
+        if ver["missing"]:
+            await self._backfill(db, org_id)
+        version = (ver["n"], ver["total"], ver["t"], bool(ver["missing"]))
         hit = self._private.get(org_id)
         if hit and hit.version == version:
             return hit.index
@@ -251,27 +332,20 @@ class RagService:
                 return hit.index
             index = None
             if ver["n"]:
+                from core.store.postgres import PgOrgRetriever, load_org_corpus
+
                 async with db.tenant_tx(org_id) as conn:
-                    rows = await conn.fetch("SELECT doc_id, title, raw_text FROM legal_documents WHERE org_id = $1 "
-                                            "ORDER BY updated_at", org_id)
-                index = await asyncio.to_thread(self._build_private, rows)
+                    corpus = await load_org_corpus(conn, org_id)
+                for c in corpus.chunks.values():
+                    c.injection_score = detect(c.text).score
+                stamp = ver["t"].isoformat() if ver["t"] else ""
+                index = PrivateIndex(corpus, PgOrgRetriever(db.tenant_tx, org_id, self.private_embedder()),
+                                     cache_scope=f"org:{org_id}:{ver['n']}:{ver['total']}:{stamp}")
+            self._private.pop(org_id, None)
             if len(self._private) >= MAX_PRIVATE_INDEXES:
                 self._private.pop(next(iter(self._private)))
             self._private[org_id] = _Cached(version, index)
             return index
 
-    def _build_private(self, rows) -> PrivateIndex:
-        corpus = private_corpus(rows, self.embedder)
-        return PrivateIndex(corpus, HybridRetriever(corpus, self.embedder))
-
     def invalidate(self, org_id) -> None:
         self._private.pop(str(org_id), None)
-
-    def count_chunks(self, raw_text: str, doc_id: str, title: str) -> int:
-        return self.scan_document(raw_text, doc_id, title)[0]
-
-    def scan_document(self, raw_text: str, doc_id: str, title: str) -> tuple[int, int, float]:
-        """(số chunk, số chunk nghi chèn lệnh, điểm cao nhất) của một tài liệu sắp tải lên."""
-        corpus = private_corpus([{"doc_id": doc_id, "title": title, "raw_text": raw_text}], self.embedder)
-        scores = [c.injection_score for c in corpus.chunks.values()]
-        return len(scores), sum(s >= THRESHOLD_FLAG for s in scores), max(scores, default=0.0)

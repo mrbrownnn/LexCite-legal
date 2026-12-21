@@ -112,6 +112,9 @@ async def app(settings):
     await r.aclose()
     application = create_app(settings)
     async with application.router.lifespan_context(application):
+        # Semantic cache dùng chung nằm trong DB của cả lượt test: mỗi test bắt đầu với cache rỗng như một app mới.
+        async with application.state.db.system_tx() as conn:
+            await conn.execute("DELETE FROM semantic_cache")
         yield application
 
 

@@ -25,7 +25,7 @@ from dataclasses import dataclass, field
 from datetime import date
 
 from core import telemetry
-from core.cache import SemanticCache
+from core.cache import PUBLIC_SCOPE, PgSemanticCache, SemanticCache
 from core.conversation.memory import ConversationState
 from core.conversation.rewrite import understand
 from core.conversation.suggest import (
@@ -71,6 +71,10 @@ from core.text.lang import detect_lang
 log = logging.getLogger(__name__)
 
 
+async def _maybe_await(v):
+    return await v if inspect.isawaitable(v) else v
+
+
 @dataclass
 class RAGConfig:
     k_each: int = 30
@@ -98,9 +102,13 @@ class RAGConfig:
 
 @dataclass
 class PrivateIndex:
-    """Corpus riêng của một tổ chức (tài liệu người dùng tải lên) và chỉ mục của nó."""
+    """Corpus riêng của một tổ chức (tài liệu người dùng tải lên) và chỉ mục của nó.
+
+    cache_scope: phạm vi semantic cache riêng của tổ chức ("org:<org_id>:<phiên bản tài liệu>"); để trống thì
+    không dùng cache khi có tài liệu riêng (câu trả lời có thể chứa nội dung riêng của tổ chức)."""
     corpus: Corpus
     retriever: HybridRetriever
+    cache_scope: str = ""
 
 
 @dataclass
@@ -136,7 +144,7 @@ class Source:
 
 class RAGPipeline:
     def __init__(self, corpus: Corpus, retriever: HybridRetriever, llm: LLM, reranker: Reranker | None,
-                 config: RAGConfig | None = None, cache: SemanticCache | None = None,
+                 config: RAGConfig | None = None, cache: SemanticCache | PgSemanticCache | None = None,
                  guard: InputGuard | None = None):
         self.corpus, self.retriever, self.llm, self.reranker = corpus, retriever, llm, reranker
         self.cfg = config or RAGConfig()
@@ -420,12 +428,14 @@ class RAGPipeline:
             return
 
         # Semantic cache
-        # Không dùng cache khi có tài liệu riêng: câu trả lời có thể chứa nội dung riêng của tổ chức.
+        # Có tài liệu riêng: chỉ dùng cache trong phạm vi của đúng tổ chức (và phiên bản tài liệu) đó.
         cache_key = as_of.isoformat() if lang == "vi" else f"{as_of.isoformat()}|{lang}"  # câu trả lời theo ngôn ngữ
+        cache_scope = PUBLIC_SCOPE if private is None else private.cache_scope
+        use_cache = self.cache is not None and bool(cache_scope)
         hit = None
-        if self.cache is not None and private is None and not state.user_facts and not decision.hardened:
+        if use_cache and not state.user_facts and not decision.hardened:
             with stage("cache", parent=pctx, sink=st_ms) as sp:
-                hit = self.cache.get(u.standalone_question, cache_key)
+                hit = await _maybe_await(self.cache.get(u.standalone_question, cache_key, cache_scope))
                 sp.set_attribute("rag.cache.hit", hit is not None)
             telemetry.RAG_CACHE.labels("hit" if hit is not None else "miss").inc()
         if hit is not None:
@@ -618,9 +628,10 @@ class RAGPipeline:
         if report.findings or security["flagged_sources"]:
             log.info("security: output=%s flagged_sources=%s", report.findings, security["flagged_sources"])
         detected = {"detected_lang": u.detected_lang, "security": security}  # theo câu hỏi, không lưu vào cache
-        if (self.cache is not None and private is None and status == "ok" and not state.user_facts
+        if (use_cache and status == "ok" and not state.user_facts
                 and not decision.hardened and not report.findings):
-            self.cache.put(u.standalone_question, cache_key, {s.doc_id for s in sources}, final)
+            await _maybe_await(self.cache.put(u.standalone_question, cache_key, {s.doc_id for s in sources}, final,
+                                              cache_scope))
         yield {**final, **detected, **_usage_summary(usage, t_start)}
 
         # Tóm tắt hội thoại cũ (sau khi đã trả lời xong, không làm chậm người dùng)

@@ -11,8 +11,9 @@ async def test_corpus_reload_via_pubsub_invalidates_cache(app):
     rag = app.state.rag
     old_corpus = rag.pipeline.corpus
     cache = rag.pipeline.cache
-    cache.put("câu hỏi A", "2026-12-16", {"45/2019/QH14"}, {"answer": "a"})
-    cache.put("câu hỏi B", "2026-12-16", {"03/2091/NĐ-CP"}, {"answer": "b"})
+    # Semantic cache dùng chung (Postgres): xóa mục theo văn bản đổi, giữ mục khác.
+    await cache.put("câu hỏi A", "2026-12-16", {"45/2019/QH14"}, {"answer": "a"})
+    await cache.put("câu hỏi B", "2026-12-16", {"03/2091/NĐ-CP"}, {"answer": "b"})
     await app.state.redis.delete("corpus:changed")
     await app.state.redis.sadd("corpus:changed", "45/2019/QH14")
     await asyncio.sleep(0.1)  # chờ subscriber đăng ký
@@ -22,7 +23,8 @@ async def test_corpus_reload_via_pubsub_invalidates_cache(app):
             break
         await asyncio.sleep(0.05)
     assert rag.pipeline.corpus is not old_corpus and rag.pipeline.corpus.docs
-    assert [e.payload["answer"] for e in cache.items] == ["b"]
+    assert await cache.get("câu hỏi A", "2026-12-16") is None
+    assert await cache.get("câu hỏi B", "2026-12-16") == {"answer": "b"}
 
 
 async def test_llm_unavailable_is_streamed_persisted_and_not_charged(app, client, monkeypatch):

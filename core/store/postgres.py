@@ -411,6 +411,122 @@ class PgRetriever:
             return rrf(lists, limit=limit)
 
 
+# ---------------------------------------------------------------- tài liệu riêng của tổ chức
+def vector_literal(vec: np.ndarray) -> str:
+    """Vector dạng văn bản pgvector ('[0.1,0.2,...]'), dùng với `$n::text::vector` trên kết nối chưa đăng ký codec."""
+    return "[" + ",".join(f"{float(x):.7g}" for x in vec) + "]"
+
+
+async def store_org_chunks(con, corpus: Corpus, vectors: np.ndarray, *, org_id: str | uuid.UUID) -> int:
+    """Ghi chunk + embedding + toàn văn Điều của tài liệu riêng (đã có dòng legal_documents) trên kết nối của
+    transaction đang mở (đã đặt app.org_id). Xóa chunk/Điều cũ của các văn bản đó trước: nạp lại không để sót
+    chunk cũ. `vectors` theo thứ tự `corpus.chunks.values()`, đủ EMBED_DIM chiều."""
+    org = _uuid(org_id)
+    doc_ids = list(corpus.docs)
+    chunks = list(corpus.chunks.values())
+    if len(chunks) != len(vectors):
+        raise ValueError("số vector khác số chunk")
+    await delete_org_chunks(con, doc_ids, org_id=org)
+    await con.executemany(
+        """INSERT INTO legal_chunks (chunk_id, org_id, provision_id, doc_id, dieu_id, text, breadcrumb, citation,
+               valid_from, valid_to, amended_by, source_doc_id, kind, legal_field, rank, ocr, tokens, embedding)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18::text::vector)""",
+        [(c.chunk_id, org, c.provision_id, c.doc_id, c.dieu_id, c.text, c.breadcrumb, c.citation, c.valid_from,
+          c.valid_to, list(c.amended_by), c.source_doc_id, c.kind, c.legal_field, c.rank, c.ocr,
+          tokens_for(c.embed_text), vector_literal(vectors[i])) for i, c in enumerate(chunks)],
+    )
+    await con.executemany("INSERT INTO legal_articles (dieu_id, org_id, text) VALUES ($1,$2,$3)",
+                          [(k, org, v) for k, v in corpus.articles.items()])
+    return len(chunks)
+
+
+async def delete_org_chunks(con, doc_ids: Sequence[str], *, org_id: str | uuid.UUID) -> None:
+    """Xóa chunk và toàn văn Điều của các tài liệu riêng (trong transaction đang mở)."""
+    org = _uuid(org_id)
+    ids = list(doc_ids)
+    await con.execute("DELETE FROM legal_chunks WHERE org_id = $1 AND doc_id = ANY($2::text[])", org, ids)
+    await con.execute("DELETE FROM legal_articles WHERE org_id = $1 AND split_part(dieu_id, ':', 1) = ANY($2::text[])",
+                      org, ids)
+
+
+async def load_org_corpus(con, org_id: str | uuid.UUID, *, approved_only: bool = True) -> Corpus:
+    """Corpus (không có embedding) gồm tài liệu riêng của một tổ chức, trên kết nối của transaction đang mở."""
+    org = _uuid(org_id)
+    c = Corpus()
+    cond = " AND review_status = 'approved'" if approved_only else ""
+    for r in await con.fetch(f"SELECT doc_id, title FROM legal_documents WHERE org_id = $1{cond} ORDER BY updated_at",
+                             org):
+        c.docs[r["doc_id"]] = Document(doc_id=r["doc_id"], title=r["title"], doc_type=DocType.KHAC,
+                                       status=ValidityStatus.CON_HIEU_LUC, legal_field="", source_url="")
+    ids = list(c.docs)
+    for r in await con.fetch(f"SELECT {_CHUNK_COLS} FROM legal_chunks WHERE org_id = $1 AND doc_id = ANY($2::text[]) "
+                             "ORDER BY chunk_id", org, ids):
+        c._put_chunk(_row_to_chunk(r))
+    c.articles = {r["dieu_id"]: r["text"] for r in await con.fetch(
+        "SELECT dieu_id, text FROM legal_articles WHERE org_id = $1 AND split_part(dieu_id, ':', 1) = ANY($2::text[])",
+        org, ids)}
+    c._index_edges()
+    return c
+
+
+class PgOrgRetriever:
+    """Tìm trong tài liệu riêng (đã duyệt) của MỘT tổ chức: full-text + vector chính xác, gộp RRF.
+
+    `tx`: hàm trả về async context manager mở transaction có ngữ cảnh tổ chức (apps.api.db.Database.tenant_tx), nên
+    RLS chặn thêm một lớp ngoài điều kiện `org_id = ...`. Vector truyền dạng văn bản (kết nối không cần codec).
+    Chunk của tổ chức được lọc trước (CTE MATERIALIZED) rồi mới xếp theo khoảng cách: chỉ mục HNSW chung với kho
+    công khai sẽ bỏ sót chunk riêng nếu lọc sau.
+    """
+
+    def __init__(self, tx, org_id: str | uuid.UUID, embedder: Embedder | None):
+        self.tx, self.org_id, self.embedder = tx, _uuid(org_id), embedder
+
+    _SCOPE = ("org_id = $1 AND doc_id IN (SELECT doc_id FROM legal_documents d WHERE d.org_id = $1 "
+              "AND d.review_status = 'approved') AND (valid_from IS NULL OR valid_from <= $2::date) "
+              "AND (valid_to IS NULL OR $2::date < valid_to)")
+
+    async def _bm25(self, con, query: str, filters: SearchFilters, k: int) -> list[ScoredChunk]:
+        toks = list(dict.fromkeys(t for t in word_tokenize(query) if t and not t.startswith("-")))
+        if not toks:
+            return []
+        q = " or ".join(t.replace('"', "") for t in toks)
+        rows = await con.fetch(
+            f"""SELECT {_CHUNK_COLS}, ts_rank_cd(tsv, q, 1) AS score
+                FROM legal_chunks, websearch_to_tsquery('simple', $3) AS q
+                WHERE tsv @@ q AND {self._SCOPE}
+                ORDER BY score DESC, chunk_id LIMIT $4""",
+            self.org_id, filters.as_of, q, k)
+        return [ScoredChunk(_row_to_chunk(r), float(r["score"]), source="bm25") for r in rows]
+
+    async def _dense(self, con, vec: np.ndarray, filters: SearchFilters, k: int) -> list[ScoredChunk]:
+        rows = await con.fetch(
+            f"""WITH c AS MATERIALIZED (
+                    SELECT {_CHUNK_COLS}, embedding FROM legal_chunks WHERE embedding IS NOT NULL AND {self._SCOPE})
+                SELECT {_CHUNK_COLS}, 1 - (embedding <=> $3::text::vector) AS score
+                FROM c ORDER BY embedding <=> $3::text::vector, chunk_id LIMIT $4""",
+            self.org_id, filters.as_of, vector_literal(vec), k)
+        return [ScoredChunk(_row_to_chunk(r), float(r["score"]), source="dense") for r in rows]
+
+    async def search(self, queries: list[str], filters: SearchFilters, *, k_each: int = 30,
+                     use_bm25: bool = True, use_dense: bool = True, limit: int = 50) -> list[ScoredChunk]:
+        vecs = None
+        if use_dense and self.embedder is not None and queries:
+            vecs = await asyncio.to_thread(self.embedder.embed, list(queries))
+        lists: list[list[ScoredChunk]] = []
+        async with self.tx(str(self.org_id)) as con:
+            for i, q in enumerate(queries):
+                if use_bm25:
+                    lists.append(await self._bm25(con, q, filters, k_each))
+                if vecs is not None:
+                    lists.append(await self._dense(con, vecs[i], filters, k_each))
+        lists = [lst for lst in lists if lst]
+        if not lists:
+            return []
+        if len(lists) == 1:
+            return lists[0][:limit]
+        return rrf(lists, limit=limit)
+
+
 # ---------------------------------------------------------------- graph
 async def amendment_chain(pool, provision_id: str, *, types: Sequence[EdgeType] = AMEND_TYPES,
                           max_depth: int = 10, with_depth: bool = False) -> list[Edge] | list[tuple[Edge, int]]:
@@ -445,5 +561,20 @@ async def amendment_chain(pool, provision_id: str, *, types: Sequence[EdgeType] 
     return [_row_to_edge(r) for r in rows]
 
 
-__all__ = ["EMBED_DIM", "PaddedEmbedder", "PgRetriever", "amendment_chain", "create_pool", "delete_documents",
-           "load_corpus_from_postgres", "load_corpus_to_postgres", "make_embedder", "tokens_for"]
+__all__ = [
+    "EMBED_DIM",
+    "PaddedEmbedder",
+    "PgOrgRetriever",
+    "PgRetriever",
+    "amendment_chain",
+    "create_pool",
+    "delete_documents",
+    "delete_org_chunks",
+    "load_corpus_from_postgres",
+    "load_corpus_to_postgres",
+    "load_org_corpus",
+    "make_embedder",
+    "store_org_chunks",
+    "tokens_for",
+    "vector_literal",
+]

@@ -96,3 +96,31 @@ def test_empty_cache_does_not_embed():
             raise AssertionError("should not embed")
 
     assert SemanticCache(Boom()).get("q", "d") is None
+
+
+def test_scope_separates_orgs(emb, clock):
+    c = SemanticCache(emb)
+    org_a = "org:11111111-1111-1111-1111-111111111111:1"
+    c.put("q", "d", {"u-a"}, {"answer": "private A"}, scope=org_a)
+    assert c.get("q", "d") is None  # kho công khai không thấy mục của tổ chức
+    assert c.get("q", "d", scope="org:22222222-2222-2222-2222-222222222222:1") is None
+    assert c.get("q", "d", scope=org_a) == {"answer": "private A"}
+    assert c.get("q", "d", scope=org_a[:-1] + "2") is None  # tài liệu riêng đổi phiên bản
+
+
+def test_corpus_version(emb, clock):
+    c = SemanticCache(emb)
+    c.set_version("v1")
+    c.put("q", "d", set(), {"answer": "A"})
+    c.set_version("v2")
+    assert c.get("q", "d") is None
+    c.set_version("v1")
+    assert c.get("q", "d") == {"answer": "A"}
+    assert c.clear() == 1 and c.get("q", "d") is None
+
+
+def test_scope_org():
+    assert cache_mod.scope_org("public") is None
+    assert cache_mod.scope_org("org:11111111-1111-1111-1111-111111111111:3:x") == "11111111-1111-1111-1111-111111111111"
+    with pytest.raises(ValueError):
+        cache_mod.scope_org("org:not-a-uuid:1")
