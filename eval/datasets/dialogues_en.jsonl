@@ -1,0 +1,2 @@
+{"id":"de01","turns":[{"user":"How much notice must I give to resign from an indefinite-term labour contract?","relevant":["45/2019/QH14:D35:K1"]},{"user":"What if my contract is for two years?","relevant":["45/2019/QH14:D35:K1"]}]}
+{"id":"de02","turns":[{"user":"How much notice do I need to give before resigning?","expect_clarify":true,"relevant":["45/2019/QH14:D35:K1"]}]}

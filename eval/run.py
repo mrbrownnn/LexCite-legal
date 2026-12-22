@@ -270,15 +270,21 @@ def main() -> int:
     ap.add_argument("--security", action="store_true", help="đánh giá prompt injection (offline)")
     ap.add_argument("--injection", default=DS / "injection.jsonl", type=Path)
     ap.add_argument("--today", default=date.today().isoformat())
-    ap.add_argument("--golden", default=DS / "golden.jsonl", type=Path)
-    ap.add_argument("--unanswerable", default=DS / "unanswerable.jsonl", type=Path)
-    ap.add_argument("--dialogues", default=DS / "dialogues.jsonl", type=Path)
+    ap.add_argument("--golden", type=Path)
+    ap.add_argument("--unanswerable", type=Path)
+    ap.add_argument("--dialogues", type=Path)
     ap.add_argument("--lang", choices=["vi", "en"], default="vi", help="ngôn ngữ câu hỏi/trả lời của bộ --golden")
     ap.add_argument("--golden-en", default=DS / "golden_en.jsonl", type=Path, help="bộ tiếng Anh chạy thêm khi --gate")
     ap.add_argument("--unanswerable-en", default=DS / "unanswerable_en.jsonl", type=Path)
     ap.add_argument("--out", default=ROOT / "results" / "latest.md", type=Path,
                     help="file báo cáo markdown (kèm file .json cùng tên)")
     args = ap.parse_args()
+
+    # Explicit paths take precedence over the language-specific demo datasets.
+    for key in ("golden", "unanswerable", "dialogues"):
+        if getattr(args, key) is None:
+            suffix = "_en" if args.lang == "en" else ""
+            setattr(args, key, DS / f"{key}{suffix}.jsonl")
 
     if not args.corpus.exists():
         print(f"Không thấy {args.corpus}. Chạy `make ingest` trước.", file=sys.stderr)
@@ -293,7 +299,7 @@ def main() -> int:
     # Ngưỡng mặc định của RAGConfig được hiệu chỉnh cho bge-reranker-v2-m3 (st/tei); reranker lexical giả lập
     # có thang điểm khác nên giữ 0.15 như trước.
     default_th = RAGConfig().min_rerank_score if args.reranker in ("st", "tei") else 0.15
-    base_cfg = RAGConfig(min_rerank_score=float(os.getenv("MIN_RERANK_SCORE", default_th)),
+    base_cfg = RAGConfig(min_rerank_score=float(os.getenv("MIN_RERANK_SCORE") or default_th),
                          use_definitions=(os.getenv("USE_DEFINITIONS", "").lower() in ("1", "true", "yes"))
                          if os.getenv("USE_DEFINITIONS") else RAGConfig().use_definitions)
 
@@ -345,8 +351,9 @@ def main() -> int:
         gen_set = golden[: args.gen_limit] if args.gen_limit else golden
         gen = asyncio.run(eval_generation(full, gen_set, today, args.judge, args.lang, max_cost_usd=args.max_cost_usd))
         dia = asyncio.run(eval_dialogues(full, dialogues, today)) if dialogues else {}
+        gen.update(dia)
         lines += ["", "## Câu trả lời", "", "| Chỉ số | Giá trị |", "|---|---|"]
-        for k, v in {**gen, **dia}.items():
+        for k, v in gen.items():
             lines.append(f"| {k} | {fmt(v)} |")
 
     # Bộ câu hỏi tiếng Anh (lang=en), cùng corpus và cấu hình đầy đủ: chạy khi --gate (và bộ chính là tiếng Việt).
