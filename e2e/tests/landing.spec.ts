@@ -8,9 +8,9 @@ test.describe("Trang chủ", () => {
       if (r.url().endsWith("/api/v1/events") && r.method() === "POST") events.push(JSON.parse(r.postData() || "{}").name);
     });
     await page.goto("/");
-    await expect(page.getByRole("heading", { level: 1 })).toContainText("Điều, Khoản, Điểm");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Hỏi luật Việt Nam. Xem đúng điều khoản trả lời.");
     await page.getByLabel("Câu hỏi pháp luật của bạn").fill(Q_NOTICE);
-    await page.getByRole("button", { name: "Hỏi thử", exact: true }).click();
+    await page.getByRole("button", { name: "Đặt câu hỏi", exact: true }).click();
 
     await expect(page).toHaveURL(/\/try$/);
     await expect(page.locator("main")).toContainText(Q_NOTICE);
@@ -38,7 +38,7 @@ test.describe("Trang chủ", () => {
     await page.getByTestId("language-switcher").first().selectOption("en");
     await expect(page).toHaveURL(/\/en$/);
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
-    await expect(page.getByRole("heading", { level: 1 })).toContainText("with the exact article cited");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Ask Vietnamese law. See the exact article.");
     await expect(page.getByRole("heading", { name: "What we cover today" })).toBeVisible();
     await expect(page.getByLabel("Your legal question")).toBeVisible();
 
