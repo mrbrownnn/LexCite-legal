@@ -965,7 +965,7 @@
   },
   "brand.name": {
     "en": "LexCite VN",
-    "vi": "Luật Dẫn Nguồn"
+    "vi": "LexCite VN"
   },
   "buyer.address": {
     "en": "Address",
@@ -2284,8 +2284,8 @@
     "vi": "Mình hết lượt hỏi trong ngày thì sao?"
   },
   "footer.copyright": {
-    "en": "© {year} Luật Dẫn Nguồn. For reference only; not a substitute for legal advice.",
-    "vi": "© {year} Luật Dẫn Nguồn. Thông tin tham khảo, không thay thế tư vấn pháp lý."
+    "en": "© {year} LexCite VN. For reference only; not a substitute for legal advice.",
+    "vi": "© {year} LexCite VN. Thông tin tham khảo, không thay thế tư vấn pháp lý."
   },
   "footer.navLabel": {
     "en": "Footer links",
@@ -2516,8 +2516,8 @@
     "vi": "Giao diện minh họa. Bấm vào số [1], [2] để xem nguồn."
   },
   "landing.disclaimer": {
-    "en": "Luật Dẫn Nguồn is a research tool. It provides legal information for reference only and is not legal advice. Content may be incomplete or out of date; check the original documents and consult a lawyer or the competent authority before acting on it.",
-    "vi": "Luật Dẫn Nguồn là công cụ tra cứu, cung cấp thông tin pháp luật mang tính tham khảo và không phải là tư vấn pháp lý. Nội dung có thể chưa đầy đủ hoặc chưa cập nhật; hãy đối chiếu văn bản gốc và tham khảo luật sư hoặc cơ quan có thẩm quyền trước khi ra quyết định."
+    "en": "LexCite VN is a research tool. It provides legal information for reference only and is not legal advice. Content may be incomplete or out of date; check the original documents and consult a lawyer or the competent authority before acting on it.",
+    "vi": "LexCite VN là công cụ tra cứu, cung cấp thông tin pháp luật mang tính tham khảo và không phải là tư vấn pháp lý. Nội dung có thể chưa đầy đủ hoặc chưa cập nhật; hãy đối chiếu văn bản gốc và tham khảo luật sư hoặc cơ quan có thẩm quyền trước khi ra quyết định."
   },
   "landing.faq.more": {
     "en": "See all FAQs",
@@ -2824,12 +2824,12 @@
     "vi": "Hỏi đáp pháp luật Việt Nam bằng tiếng Việt, mỗi câu trả lời đều dẫn nguồn tới Điều, Khoản, Điểm và kiểm tra hiệu lực văn bản."
   },
   "meta.title": {
-    "en": "Luật Dẫn Nguồn — Vietnamese legal Q&A with citations",
-    "vi": "Luật Dẫn Nguồn — Hỏi đáp pháp luật có dẫn nguồn"
+    "en": "LexCite VN — Vietnamese legal Q&A with citations",
+    "vi": "LexCite VN — Hỏi đáp pháp luật có dẫn nguồn"
   },
   "meta.titleTemplate": {
-    "en": "%s · Luật Dẫn Nguồn",
-    "vi": "%s · Luật Dẫn Nguồn"
+    "en": "%s · LexCite VN",
+    "vi": "%s · LexCite VN"
   },
   "nav.account": {
     "en": "Account",
@@ -3616,8 +3616,8 @@
     "vi": "Điều khoản sử dụng (bản nháp)"
   },
   "terms.s1.p": {
-    "en": "Luật Dẫn Nguồn (the “Service”) is a tool for researching and asking questions about Vietnamese law, with citations to legal normative documents. The Service does <b>not</b> provide legal services and does not create a lawyer–client relationship.",
-    "vi": "Luật Dẫn Nguồn (“Dịch vụ”) là công cụ tra cứu và hỏi đáp thông tin pháp luật Việt Nam, có trích dẫn tới văn bản quy phạm pháp luật. Dịch vụ <b>không</b> cung cấp dịch vụ pháp lý, không thiết lập quan hệ luật sư – khách hàng."
+    "en": "LexCite VN (the “Service”) is a tool for researching and asking questions about Vietnamese law, with citations to legal normative documents. The Service does <b>not</b> provide legal services and does not create a lawyer–client relationship.",
+    "vi": "LexCite VN (“Dịch vụ”) là công cụ tra cứu và hỏi đáp thông tin pháp luật Việt Nam, có trích dẫn tới văn bản quy phạm pháp luật. Dịch vụ <b>không</b> cung cấp dịch vụ pháp lý, không thiết lập quan hệ luật sư – khách hàng."
   },
   "terms.s1.title": {
     "en": "1. Scope of the service",
