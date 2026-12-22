@@ -7,7 +7,7 @@ DEV_DATABASE_URL ?= postgresql://legal:legal@localhost:5433/legal
 DEV_REDIS_URL ?= redis://localhost:6380/0
 PROD_COMPOSE ?= $(COMPOSE) -f docker-compose.yml -f docker-compose.prod.yml
 
-.PHONY: help dev up down logs seed-users graph-up graph-load graph-quality ingest ingest-pg eval eval-gate eval-candidates test lint fmt migrate \
+.PHONY: ci-remote help dev up down logs seed-users graph-up graph-load graph-quality ingest ingest-pg eval eval-gate eval-candidates test lint fmt migrate \
         jobs-daily jobs-billing corpus-update load-corpus prod-up prod-load-corpus alert-check \
         backup verify-backup restore models-up obs-up install e2e
 
@@ -52,6 +52,13 @@ graph-up: ## Bật Neo4j (profile graph) tại http://localhost:7474
 graph-load: ## Xuất corpus (CORPUS=data/corpus.real.json) ra CSV và nạp vào Neo4j
 	$(PY) -m scripts.export_neo4j --corpus $(or $(CORPUS),data/corpus.real.json) --out data/neo4j/import
 	$(COMPOSE) --profile graph exec -T neo4j cypher-shell -u neo4j -p $${NEO4J_PASSWORD:-legalgraph} -f /scripts/neo4j_load.cypher
+
+ci-remote: ## Chạy CI trên GitHub Actions cho branch hiện tại (đã push) và chờ kết quả, không chạy test ở máy
+	@b=$$(git branch --show-current); \
+	git push -q -u origin "$$b" && \
+	gh workflow run ci.yml --ref "$$b" && sleep 8 && \
+	id=$$(gh run list --workflow ci.yml --branch "$$b" --limit 1 --json databaseId -q '.[0].databaseId') && \
+	gh run watch "$$id" --exit-status || { gh run view "$$id" --log-failed | tail -80; exit 1; }
 
 graph-quality: ## Đo chất lượng topology graph bằng Cypher (cần make graph-up && make graph-load)
 	$(PY) -m scripts.graph_quality --out eval/results/graph_topology.md
