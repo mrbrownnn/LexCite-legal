@@ -4,6 +4,19 @@ import { composer, freshTotp, newUser, promoteAdmin, registerFast } from "./help
 const EN_DISCLAIMER = /For reference only, not a substitute for legal advice/;
 
 test.describe("Ngôn ngữ giao diện", () => {
+  test("hỏi tiếng Anh trên giao diện tiếng Việt nhận câu trả lời tiếng Anh", async ({ page }) => {
+    await registerFast(page, newUser("i18n-auto"));
+    await expect(page.locator("html")).toHaveAttribute("lang", "vi");
+
+    await composer(page).fill("How many days' notice must an employee give to quit an indefinite-term labour contract?");
+    await page.getByRole("button", { name: "Gửi câu hỏi" }).click();
+    await expect(page.locator("main").getByText(EN_DISCLAIMER)).toHaveCount(1, { timeout: 45_000 });
+    await expect(page.locator("main [lang='en']").filter({ hasText: EN_DISCLAIMER })).toBeVisible();
+    await expect(page.locator("html")).toHaveAttribute("lang", "vi");
+    await expect(page.getByTestId("language-hint")).toContainText("Would you like to switch the interface to English too?");
+    await expect(page.getByRole("complementary", { name: "Nguồn trích dẫn" }).locator("article").first()).toBeVisible();
+  });
+
   test("chuyển sang tiếng Anh -> giao diện tiếng Anh, hỏi tiếng Anh -> trả lời kèm nguồn", async ({ page }) => {
     const user = newUser("i18n");
     await registerFast(page, user);

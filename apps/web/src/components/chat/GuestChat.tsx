@@ -22,6 +22,7 @@ import { takePendingQuestion } from "@/lib/pendingQuestion";
 import { Composer } from "./Composer";
 import { AssistantMessage, UserMessage } from "./MessageView";
 import { SourcesPanel } from "./SourcesPanel";
+import { LanguageHint } from "./LanguageHint";
 import { useChat, type ChatTransport } from "./useChat";
 
 const STARTERS = ["chat.starter1", "guest.starter2"] as const;
@@ -157,6 +158,8 @@ export function GuestChat() {
   const disabledReason = !ready ? t("guest.preparing") : quotaOut ? t("guest.outSignup") : null;
   const ask = (text: string, asOfDate: string | null = null) => chat.send({ content: text, asOfDate });
   const lastAssistantIdx = chat.messages.map((m) => m.role).lastIndexOf("assistant");
+  const lastAssistant = chat.messages[lastAssistantIdx];
+  const detectedLang = lastAssistant?.payload?.detected_lang ?? lastAssistant?.understanding?.detected_lang;
 
   // Câu hỏi gõ ở trang chủ: gửi ngay khi phiên dùng thử sẵn sàng (một lần)
   const pendingDone = useRef(false);
@@ -242,6 +245,7 @@ export function GuestChat() {
                   />
                 ),
               )}
+              {!chat.streaming && <LanguageHint detected={detectedLang} />}
               {chat.notice?.kind === "error" && <Alert tone="error">{chat.notice.message}</Alert>}
               {chat.notice?.kind === "quota" && (
                 <Alert tone="warning">

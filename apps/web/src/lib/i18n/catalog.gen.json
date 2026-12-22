@@ -80,8 +80,8 @@
     "vi": "Nếu bạn đăng ký bằng Google và chưa có mật khẩu, hãy dùng “Quên mật khẩu” để tạo."
   },
   "account.languageHint": {
-    "en": "Language for the interface and the AI's answers.",
-    "vi": "Ngôn ngữ giao diện và ngôn ngữ AI trả lời."
+    "en": "Interface language. Answers follow the language of your question when possible.",
+    "vi": "Ngôn ngữ giao diện. AI ưu tiên trả lời theo ngôn ngữ câu hỏi của bạn."
   },
   "account.nameSaved": {
     "en": "Your name has been saved.",
@@ -1048,8 +1048,8 @@
     "vi": "Sửa câu hỏi"
   },
   "chat.emptyBody": {
-    "en": "Answers are based on legal documents in force and always cite the exact Article, Clause and Point so you can check for yourself.",
-    "vi": "Mình trả lời dựa trên văn bản pháp luật còn hiệu lực và luôn dẫn nguồn tới Điều, Khoản, Điểm để bạn tự kiểm tra."
+    "en": "Ask in English or Vietnamese. Answers are based on legal documents in force and cite the exact Article, Clause and Point so you can check for yourself.",
+    "vi": "Bạn có thể hỏi bằng tiếng Việt hoặc tiếng Anh. Mình trả lời dựa trên văn bản pháp luật còn hiệu lực và dẫn nguồn tới Điều, Khoản, Điểm để bạn tự kiểm tra."
   },
   "chat.emptyTitle": {
     "en": "What would you like to know about the law?",
@@ -1088,8 +1088,8 @@
     "vi": "Kết nối bị gián đoạn trước khi câu trả lời hoàn tất."
   },
   "chat.langHint": {
-    "en": "You're asking in English. Switch the interface and answers to English?",
-    "vi": "Bạn đang hỏi bằng tiếng Việt. Chuyển giao diện và câu trả lời sang tiếng Việt?"
+    "en": "You're asking in English. Would you like to switch the interface to English too?",
+    "vi": "Bạn đang hỏi bằng tiếng Việt. Bạn có muốn chuyển cả giao diện sang tiếng Việt?"
   },
   "chat.langHintSwitch": {
     "en": "Switch to English",
@@ -2308,8 +2308,8 @@
     "vi": "Dùng thử"
   },
   "guest.emptyBody": {
-    "en": "No sign-up needed. Answers cite the exact Article, Clause and Point. Trial conversations are kept for 24 hours.",
-    "vi": "Không cần đăng ký. Câu trả lời dẫn nguồn tới Điều, Khoản, Điểm. Cuộc trò chuyện dùng thử được giữ 24 giờ."
+    "en": "Ask in English or Vietnamese without signing up. Answers cite the exact Article, Clause and Point. Trial conversations are kept for 24 hours.",
+    "vi": "Hỏi bằng tiếng Việt hoặc tiếng Anh mà không cần đăng ký. Câu trả lời dẫn nguồn tới Điều, Khoản, Điểm. Cuộc trò chuyện dùng thử được giữ 24 giờ."
   },
   "guest.emptyTitle": {
     "en": "Ask a legal question",

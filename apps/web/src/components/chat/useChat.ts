@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError, errorMessage, toApiError } from "@/lib/api";
 import { readSSEStream, type ChatStreamEvent } from "@/lib/sse";
 import type { Conversation, FinalEvent, Message, Source, Understanding } from "@/lib/types";
-import { useI18n } from "@/lib/i18n/I18nProvider";
+import { useT } from "@/lib/i18n/I18nProvider";
 
 export type ChatMessage = {
   key: string;
@@ -82,10 +82,10 @@ export function useChat(routeId: string | null, cb: Callbacks, transport: ChatTr
   const [rateLimitUntil, setRateLimitUntil] = useState<number | null>(null);
   const [notice, setNotice] = useState<ChatNotice | null>(null);
   const abortRef = useRef<AbortController | null>(null);
-  const { t, locale } = useI18n();
-  const i18nRef = useRef({ t, locale });
+  const t = useT();
+  const i18nRef = useRef({ t });
   useEffect(() => {
-    i18nRef.current = { t, locale };
+    i18nRef.current = { t };
   });
   const convIdRef = useRef<string | null>(routeId);
   // id của hội thoại mà dữ liệu đang hiển thị thuộc về (đã tải hoặc vừa tạo)
@@ -227,8 +227,8 @@ export function useChat(routeId: string | null, cb: Callbacks, transport: ChatTr
       messagesRef.current = next;
       setMessages(next);
 
-      // lang: AI trả lời theo ngôn ngữ giao diện hiện tại
-      const body: Record<string, unknown> = { content: opts.regenerate ? "" : content, lang: i18nRef.current.locale };
+      // Máy chủ chọn ngôn ngữ trả lời theo câu hỏi, kể cả khi sửa hoặc tạo lại câu trả lời.
+      const body: Record<string, unknown> = { content: opts.regenerate ? "" : content };
       if (opts.asOfDate) body.as_of_date = opts.asOfDate;
       if (opts.editMessageId) body.edit_message_id = opts.editMessageId;
       if (opts.regenerate) body.regenerate = true;
