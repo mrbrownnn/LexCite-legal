@@ -40,6 +40,13 @@ export const PERSONAS: Persona[] = [
   },
 ];
 
+/** Three sample questions under the hero ask box (one per audience, from different fields). */
+export const HERO_EXAMPLES: { q: PlainKey; persona: string }[] = [
+  { q: "landing.persona.hr.q1", persona: "hr" },
+  { q: "landing.persona.tax.q1", persona: "tax" },
+  { q: "landing.persona.legal.q1", persona: "legal" },
+];
+
 /** Nhãn lĩnh vực theo mã legal_field của kho văn bản; mã lạ -> null (hiện nguyên mã). */
 const FIELD_LABELS: Record<string, PlainKey> = {
   lao_dong: "landing.field.lao_dong",

@@ -15,7 +15,9 @@ import {
   Trash2,
   type LucideIcon,
 } from "lucide-react";
-import { DemoPreview } from "@/components/landing/DemoPreview";
+import { Source_Serif_4 } from "next/font/google";
+import { HeroDemo } from "@/components/landing/HeroDemo";
+import { SERIF } from "@/lib/heroDemo";
 import { HeroAsk, LandingView, SampleQuestion, TrackedLink } from "@/components/landing/LandingClient";
 import { getServerI18n } from "@/lib/i18n/server";
 import { rich } from "@/lib/i18n/rich";
@@ -34,6 +36,13 @@ import {
 import { loadCorpusMeta, loadPlans } from "@/lib/landingData";
 import { planTagline } from "@/lib/plans";
 import { formatLimit, planName } from "@/lib/format";
+
+const sourceSerif = Source_Serif_4({
+  subsets: ["latin", "vietnamese"],
+  weight: ["400", "600"],
+  display: "swap",
+  variable: "--font-source-serif",
+});
 
 type Item = { icon: LucideIcon; title: PlainKey; body: PlainKey };
 
@@ -111,28 +120,31 @@ export default async function LandingPage() {
       <LandingView locale={locale} />
 
       {/* ------------------------------------------------------------------ hero */}
-      <section className="mx-auto max-w-6xl px-4 pb-14 pt-12 md:pt-20" aria-labelledby="hero-title">
-        <div className="mx-auto max-w-3xl text-center">
-          <p className="mb-4 inline-flex items-center gap-1.5 rounded-full bg-brand-soft px-3 py-1 text-xs font-medium text-brand">
-            <FlaskConical className="h-3.5 w-3.5" aria-hidden /> {t("landing.beta")}
-          </p>
-          <h1 id="hero-title" className="text-balance text-4xl font-semibold tracking-tight md:text-5xl">
-            {rich(t("landing.headline"), { em: (c) => <span className="text-brand">{c}</span> })}
-          </h1>
-          <p className="mx-auto mt-5 max-w-2xl text-pretty text-lg text-fg-muted">{t("landing.lead")}</p>
-          <HeroAsk />
-          <div className="mt-6 flex flex-col justify-center gap-3 text-sm sm:flex-row">
-            <TrackedLink href="/try" cta="hero_try" className="btn-secondary px-5 py-2.5">
-              {t("guest.tryCta")}
-            </TrackedLink>
-            <TrackedLink href="/register" cta="hero_register" className="btn-ghost px-5 py-2.5">
-              {t("landing.startFree")}
-            </TrackedLink>
+      <section
+        className={`${sourceSerif.variable} mx-auto max-w-6xl px-4 pb-16 pt-10 md:pt-14`}
+        aria-labelledby="hero-title"
+      >
+        <div className="grid gap-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-14">
+          <div className="min-w-0 lg:pt-4">
+            <h1
+              id="hero-title"
+              className={`${SERIF} text-[2rem] font-semibold leading-[1.12] tracking-tight text-fg sm:text-5xl`}
+            >
+              {t("landing.headline")
+                .split(/(?<=\.)\s+/)
+                .map((part) => (
+                  <span key={part} className="block">
+                    {part}
+                  </span>
+                ))}
+            </h1>
+            <p className="mt-5 max-w-xl text-pretty text-lg leading-relaxed text-fg-muted">{t("landing.lead")}</p>
+            <HeroAsk />
+            <p className="mt-6 max-w-xl border-t border-line pt-4 text-xs leading-relaxed text-fg-muted" data-testid="hero-notice">
+              {t("landing.hero.notice")}
+            </p>
           </div>
-        </div>
-        <div className="mx-auto mt-14 max-w-5xl">
-          <DemoPreview />
-          <p className="mt-3 text-center text-xs text-fg-muted">{t("landing.demoCaption")}</p>
+          <HeroDemo />
         </div>
       </section>
 
