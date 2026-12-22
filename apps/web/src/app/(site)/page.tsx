@@ -132,8 +132,9 @@ export default async function LandingPage() {
             >
               {t("landing.headline")
                 .split(/(?<=\.)\s+/)
-                .map((part) => (
+                .map((part, i) => (
                   <span key={part} className="block">
+                    {i > 0 && " "}
                     {part}
                   </span>
                 ))}
