@@ -48,6 +48,16 @@ RE_EXEMPT = re.compile(
     r"|if you (?:can )?(?:tell|share|let) me",
     re.IGNORECASE,
 )
+# Câu miễn trừ trách nhiệm cố định (prompt yêu cầu model viết). Model hay gắn [n] vào câu này; nó không nêu
+# nội dung pháp lý nên luôn được miễn kiểm chứng, kể cả khi có [n]. Cố ý hẹp hơn RE_EXEMPT: câu "không tìm thấy
+# căn cứ ... trừ trường hợp ... [2]" vẫn có nội dung pháp lý và vẫn phải kiểm.
+RE_DISCLAIMER = re.compile(
+    r"unofficial (?:explanation|translation|rendering|wording)"
+    r"|based on vietnamese legal texts"
+    r"|not (?:a substitute for )?(?:professional )?legal advice"
+    r"|thông tin tham khảo|không thay thế (?:cho )?(?:việc )?tư vấn",
+    re.IGNORECASE,
+)
 # "Điều 35", "điều 35a", "Article 35", "Art. 35" (bỏ qua "Điều 35" trong ngoặc kép trích nguyên văn).
 RE_ARTICLE_MENTION = re.compile(r"\b(?:Điều|Article|Art\.)\s+(\d{1,4}[a-zđ]?)\b", re.IGNORECASE)
 _RE_VI_CHAR = re.compile(r"[ăâđêôơưàáảãạằắẳẵặầấẩẫậèéẻẽẹềếểễệìíỉĩịòóỏõọồốổỗộờớởỡợùúủũụừứửữựỳýỷỹỵ]",
@@ -216,9 +226,9 @@ def verify(
     folded_sources = [fold_for_match(s) for s in sources]
     results: list[SentenceCheck] = []
     for sent in split_sentences(answer):
-        cites = parse_citations(sent)
-        chk = SentenceCheck(text=sent, citations=cites, ok=True)
         body = _strip_markup(sent)
+        cites = [] if RE_DISCLAIMER.search(body) else parse_citations(sent)
+        chk = SentenceCheck(text=sent, citations=cites, ok=True)
         if not cites:
             if RE_LEGAL.search(body) and not RE_EXEMPT.search(body) and len(body) > 25:
                 chk.ok, chk.reasons = False, ["uncited"]
