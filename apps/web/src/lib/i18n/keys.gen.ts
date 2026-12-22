@@ -626,10 +626,6 @@ export const MESSAGE_KEYS = [
   "landing.coverage.updated",
   "landing.ctaBody",
   "landing.ctaTitle",
-  "landing.demo.answer",
-  "landing.demo.label",
-  "landing.demo.question",
-  "landing.demoCaption",
   "landing.disclaimer",
   "landing.faq.more",
   "landing.field.bhxh",
@@ -637,6 +633,24 @@ export const MESSAGE_KEYS = [
   "landing.field.mau",
   "landing.field.thue_tncn",
   "landing.headline",
+  "landing.hero.answer",
+  "landing.hero.answerLabel",
+  "landing.hero.cite",
+  "landing.hero.citedLabel",
+  "landing.hero.demoLabel",
+  "landing.hero.fullText",
+  "landing.hero.inForce",
+  "landing.hero.lessText",
+  "landing.hero.notice",
+  "landing.hero.official",
+  "landing.hero.provenance",
+  "landing.hero.question",
+  "landing.hero.questionLabel",
+  "landing.hero.src1.sub",
+  "landing.hero.src1.title",
+  "landing.hero.src2.sub",
+  "landing.hero.src2.title",
+  "landing.hero.verbatim",
   "landing.lead",
   "landing.og.tagline",
   "landing.persona.employee.body",
@@ -677,7 +691,6 @@ export const MESSAGE_KEYS = [
   "landing.privacy.training.body",
   "landing.privacy.training.title",
   "landing.seePricing",
-  "landing.startFree",
   "landing.suggest.body",
   "landing.suggest.prefill",
   "landing.suggest.title",
@@ -1607,10 +1620,6 @@ export type MessageParams = {
   "landing.coverage.updated": null;
   "landing.ctaBody": null;
   "landing.ctaTitle": null;
-  "landing.demo.answer": null;
-  "landing.demo.label": null;
-  "landing.demo.question": null;
-  "landing.demoCaption": null;
   "landing.disclaimer": null;
   "landing.faq.more": null;
   "landing.field.bhxh": null;
@@ -1618,6 +1627,24 @@ export type MessageParams = {
   "landing.field.mau": null;
   "landing.field.thue_tncn": null;
   "landing.headline": null;
+  "landing.hero.answer": null;
+  "landing.hero.answerLabel": null;
+  "landing.hero.cite": { n: string | number; title: string | number };
+  "landing.hero.citedLabel": null;
+  "landing.hero.demoLabel": null;
+  "landing.hero.fullText": { n: string | number };
+  "landing.hero.inForce": { date: string | number };
+  "landing.hero.lessText": null;
+  "landing.hero.notice": null;
+  "landing.hero.official": null;
+  "landing.hero.provenance": { date: string | number };
+  "landing.hero.question": null;
+  "landing.hero.questionLabel": null;
+  "landing.hero.src1.sub": null;
+  "landing.hero.src1.title": null;
+  "landing.hero.src2.sub": null;
+  "landing.hero.src2.title": null;
+  "landing.hero.verbatim": null;
   "landing.lead": null;
   "landing.og.tagline": null;
   "landing.persona.employee.body": null;
@@ -1658,7 +1685,6 @@ export type MessageParams = {
   "landing.privacy.training.body": null;
   "landing.privacy.training.title": null;
   "landing.seePricing": null;
-  "landing.startFree": null;
   "landing.suggest.body": null;
   "landing.suggest.prefill": null;
   "landing.suggest.title": null;

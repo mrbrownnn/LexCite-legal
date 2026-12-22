@@ -2416,8 +2416,8 @@
     "vi": "Xem thành viên"
   },
   "landing.ask.examples": {
-    "en": "Try one of these",
-    "vi": "Câu hỏi gợi ý"
+    "en": "Or start from an example",
+    "vi": "Hoặc chọn một câu hỏi mẫu"
   },
   "landing.ask.hint": {
     "en": "Free, no sign-up needed. Please leave out sensitive personal details.",
@@ -2432,8 +2432,8 @@
     "vi": "Ví dụ: Nghỉ việc phải báo trước bao nhiêu ngày?"
   },
   "landing.ask.submit": {
-    "en": "Ask",
-    "vi": "Hỏi thử"
+    "en": "Ask a question",
+    "vi": "Đặt câu hỏi"
   },
   "landing.askNow": {
     "en": "Ask a question now",
@@ -2499,22 +2499,6 @@
     "en": "Try it with your own question",
     "vi": "Thử ngay với câu hỏi của bạn"
   },
-  "landing.demo.answer": {
-    "en": "If you work under an **indefinite-term contract**, you must give your employer **at least 45 days' notice** [1].\n\nIn some special cases (for example, you aren't paid in full or are mistreated) you may quit **without notice** [2].",
-    "vi": "Nếu bạn làm việc theo **hợp đồng không xác định thời hạn**, bạn phải báo trước cho công ty **ít nhất 45 ngày** [1].\n\nMột số trường hợp đặc biệt (ví dụ không được trả lương đủ, bị ngược đãi…) thì bạn được nghỉ **không cần báo trước** [2]."
-  },
-  "landing.demo.label": {
-    "en": "Preview of the chat interface",
-    "vi": "Ảnh minh họa giao diện hỏi đáp"
-  },
-  "landing.demo.question": {
-    "en": "How much notice do I have to give my employer if I want to quit?",
-    "vi": "Mình muốn nghỉ việc thì phải báo trước cho công ty bao lâu?"
-  },
-  "landing.demoCaption": {
-    "en": "Illustrative preview. Click [1] or [2] to see the source.",
-    "vi": "Giao diện minh họa. Bấm vào số [1], [2] để xem nguồn."
-  },
   "landing.disclaimer": {
     "en": "LexCite VN is a research tool. It provides legal information for reference only and is not legal advice. Content may be incomplete or out of date; check the original documents and consult a lawyer or the competent authority before acting on it.",
     "vi": "LexCite VN là công cụ tra cứu, cung cấp thông tin pháp luật mang tính tham khảo và không phải là tư vấn pháp lý. Nội dung có thể chưa đầy đủ hoặc chưa cập nhật; hãy đối chiếu văn bản gốc và tham khảo luật sư hoặc cơ quan có thẩm quyền trước khi ra quyết định."
@@ -2540,12 +2524,84 @@
     "vi": "Thuế thu nhập cá nhân"
   },
   "landing.headline": {
-    "en": "Vietnamese law, answered <em>with the exact article cited</em>",
-    "vi": "Hỏi luật Việt Nam, nhận câu trả lời <em>dẫn đúng Điều, Khoản, Điểm</em>"
+    "en": "Ask Vietnamese law. See the exact article.",
+    "vi": "Hỏi luật Việt Nam. Xem đúng điều khoản trả lời."
+  },
+  "landing.hero.answer": {
+    "en": "For an employee ending an indefinite-term labour contract (hợp đồng lao động không xác định thời hạn), the normal notice period is at least 45 days [1].\n\nIf the job is one of the special occupations or jobs listed in the Government’s rules, the notice period is at least 120 days for an indefinite-term contract [2].",
+    "vi": "Nếu bạn làm theo hợp đồng lao động không xác định thời hạn và muốn đơn phương chấm dứt hợp đồng, thì phải báo trước cho người sử dụng lao động ít nhất 45 ngày [1].\n\nNếu rơi vào một số trường hợp đặc thù theo quy định của Chính phủ thì thời hạn báo trước sẽ theo quy định riêng của Chính phủ, không áp dụng mốc 45 ngày nêu trên [1][2]."
+  },
+  "landing.hero.answerLabel": {
+    "en": "Answer",
+    "vi": "Câu trả lời"
+  },
+  "landing.hero.cite": {
+    "en": "Source {n}: {title}",
+    "vi": "Nguồn {n}: {title}"
+  },
+  "landing.hero.citedLabel": {
+    "en": "Cited provisions",
+    "vi": "Điều khoản được trích dẫn"
+  },
+  "landing.hero.demoLabel": {
+    "en": "Example answer with the provisions it cites",
+    "vi": "Ví dụ câu trả lời kèm các điều khoản được trích dẫn"
+  },
+  "landing.hero.fullText": {
+    "en": "Show full clause (+{n})",
+    "vi": "Xem đủ khoản (+{n})"
+  },
+  "landing.hero.inForce": {
+    "en": "In force since {date}",
+    "vi": "Có hiệu lực từ {date}"
+  },
+  "landing.hero.lessText": {
+    "en": "Show cited points only",
+    "vi": "Chỉ xem điểm được trích"
+  },
+  "landing.hero.notice": {
+    "en": "Beta. Answers are generated automatically, are not reviewed by lawyers and are not legal advice.",
+    "vi": "Đang thử nghiệm (beta). Câu trả lời được tạo tự động, chưa được luật sư rà soát và không phải tư vấn pháp lý."
+  },
+  "landing.hero.official": {
+    "en": "Official text on vbpl.vn",
+    "vi": "Văn bản gốc trên vbpl.vn"
+  },
+  "landing.hero.provenance": {
+    "en": "A real LexCite VN answer from {date}, shortened. Yellow marks the text each statement relies on.",
+    "vi": "Câu trả lời thật của LexCite VN ngày {date}, đã rút gọn. Phần tô vàng là đoạn luật làm căn cứ cho từng ý."
+  },
+  "landing.hero.question": {
+    "en": "How many days' notice must an employee give to quit an indefinite-term labour contract?",
+    "vi": "Người lao động làm hợp đồng không xác định thời hạn muốn nghỉ việc thì phải báo trước bao nhiêu ngày?"
+  },
+  "landing.hero.questionLabel": {
+    "en": "Question",
+    "vi": "Câu hỏi"
+  },
+  "landing.hero.src1.sub": {
+    "en": "Bộ luật Lao động · No. 45/2019/QH14",
+    "vi": "Bộ luật Lao động · Số 45/2019/QH14"
+  },
+  "landing.hero.src1.title": {
+    "en": "Article 35.1, Labour Code 2019",
+    "vi": "Khoản 1 Điều 35, Bộ luật Lao động 2019"
+  },
+  "landing.hero.src2.sub": {
+    "en": "Nghị định về điều kiện lao động và quan hệ lao động · No. 145/2020/NĐ-CP",
+    "vi": "Nghị định về điều kiện lao động và quan hệ lao động · Số 145/2020/NĐ-CP"
+  },
+  "landing.hero.src2.title": {
+    "en": "Article 7.2, Decree 145/2020/NĐ-CP",
+    "vi": "Khoản 2 Điều 7, Nghị định 145/2020/NĐ-CP"
+  },
+  "landing.hero.verbatim": {
+    "en": "Quoted verbatim in Vietnamese",
+    "vi": "Trích nguyên văn"
   },
   "landing.lead": {
-    "en": "Ask in English or Vietnamese. Every answer points to the specific Article, Clause and Point, checks the provision is in force on your date, and says so plainly when there is no legal basis to answer.",
-    "vi": "Hỏi bằng tiếng Việt hay tiếng Anh đều được. Mỗi câu trả lời trích dẫn tới từng Điều, Khoản, Điểm, kiểm tra văn bản còn hiệu lực vào ngày bạn hỏi, và nói thẳng “chưa có căn cứ” khi không tìm thấy quy định."
+    "en": "Ask in English or Vietnamese. Each answer cites the Article, Clause and Point it relies on, checks that the provision is in force, and says so when the corpus has no basis to answer.",
+    "vi": "Hỏi bằng tiếng Việt hoặc tiếng Anh. Mỗi câu trả lời dẫn tới Điều, Khoản, Điểm làm căn cứ, kiểm tra điều khoản còn hiệu lực, và nói rõ khi kho văn bản chưa có căn cứ để trả lời."
   },
   "landing.og.tagline": {
     "en": "Ask in English or Vietnamese · Cited · Validity-checked",
@@ -2702,10 +2758,6 @@
   "landing.seePricing": {
     "en": "See pricing",
     "vi": "Xem bảng giá"
-  },
-  "landing.startFree": {
-    "en": "Get started free",
-    "vi": "Bắt đầu miễn phí"
   },
   "landing.suggest.body": {
     "en": "Tell us which area you need. We read every suggestion and use them to prioritise what we add next.",
