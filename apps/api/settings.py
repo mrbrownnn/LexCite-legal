@@ -238,9 +238,13 @@ class Settings(BaseSettings):
         }
 
     def check_runtime(self) -> None:
-        """Kiểm tra cấu hình bắt buộc lúc khởi động (create_app). Sai thì dừng hẳn thay vì chạy thiếu an toàn."""
+        """Kiểm tra cấu hình bắt buộc lúc khởi động API và job. Sai thì dừng hẳn thay vì chạy thiếu an toàn."""
         if self.is_prod and len(self.PROMPT_CANARY) < 16:
             raise RuntimeError("PROMPT_CANARY phải được đặt (>= 16 ký tự ngẫu nhiên) khi ENV=prod")
+        if self.is_prod and self.BILLING_PROVIDER == "mock":
+            raise RuntimeError("BILLING_PROVIDER=mock không được phép khi ENV=prod; đặt BILLING_PROVIDER=stripe")
+        if self.is_prod and self.EINVOICE_PROVIDER == "mock":
+            raise RuntimeError("EINVOICE_PROVIDER=mock không được phép khi ENV=prod; đặt sepay hoặc none")
 
     @property
     def log_format(self) -> str:

@@ -12,8 +12,49 @@ def test_prompt_canary_required_in_prod():
         Settings(ENV="prod", PROMPT_CANARY="", _env_file=None).check_runtime()
     with pytest.raises(RuntimeError):
         Settings(ENV="prod", PROMPT_CANARY="short", _env_file=None).check_runtime()
-    Settings(ENV="prod", PROMPT_CANARY="x" * 32, _env_file=None).check_runtime()
+    Settings(ENV="prod", PROMPT_CANARY="x" * 32, BILLING_PROVIDER="stripe", EINVOICE_PROVIDER="none",
+             _env_file=None).check_runtime()
     Settings(ENV="dev", PROMPT_CANARY="", _env_file=None).check_runtime()
+
+
+@pytest.mark.parametrize(("billing", "einvoice", "error"), [
+    ("mock", "none", "BILLING_PROVIDER"),
+    ("stripe", "mock", "EINVOICE_PROVIDER"),
+])
+def test_prod_rejects_mock_providers(billing, einvoice, error):
+    from apps.api.main import create_app
+
+    settings = Settings(ENV="prod", PROMPT_CANARY="x" * 32, BILLING_PROVIDER=billing, EINVOICE_PROVIDER=einvoice,
+                        _env_file=None)
+    with pytest.raises(RuntimeError, match=error):
+        settings.check_runtime()
+    with pytest.raises(RuntimeError, match=error):
+        create_app(settings)
+
+
+@pytest.mark.parametrize(("billing", "einvoice", "error"), [
+    ("mock", "none", "BILLING_PROVIDER"),
+    ("stripe", "mock", "EINVOICE_PROVIDER"),
+])
+async def test_prod_billing_job_rejects_mock_providers(monkeypatch, billing, einvoice, error):
+    from apps.api import jobs
+
+    settings = Settings(ENV="prod", PROMPT_CANARY="x" * 32, BILLING_PROVIDER=billing, EINVOICE_PROVIDER=einvoice,
+                        _env_file=None)
+    monkeypatch.setattr(jobs, "get_settings", lambda: settings)
+    with pytest.raises(RuntimeError, match=error):
+        await jobs._main("billing")
+
+
+@pytest.mark.parametrize("einvoice", ["sepay", "none"])
+def test_prod_allows_non_mock_providers(einvoice):
+    Settings(ENV="prod", PROMPT_CANARY="x" * 32, BILLING_PROVIDER="stripe", EINVOICE_PROVIDER=einvoice,
+             STRIPE_SECRET_KEY="", STRIPE_PRICE_PRO="", _env_file=None).check_runtime()
+
+
+@pytest.mark.parametrize("env", ["dev", "test", "staging"])
+def test_non_prod_allows_mock_providers(env):
+    Settings(ENV=env, BILLING_PROVIDER="mock", EINVOICE_PROVIDER="mock", _env_file=None).check_runtime()
 
 
 def test_canary_is_random_by_default_and_configurable():

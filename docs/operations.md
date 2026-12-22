@@ -132,6 +132,9 @@ Production không dùng corpus demo trong image: `docker-compose.prod.yml` đặ
 CPU/RAM, chỉ mở cổng trên `127.0.0.1`. Image api vẫn chứa corpus demo (dev/CI/e2e) nhưng bỏ qua khi
 `CORPUS_SOURCE=postgres`; build không có nó bằng `--build-arg DEMO_CORPUS=0`. Máy CPU: tối thiểu 8 vCPU / 16 GB RAM.
 
+Trước khi khởi động, đặt `PROMPT_CANARY` (ít nhất 16 ký tự ngẫu nhiên), `BILLING_PROVIDER=stripe` và
+`EINVOICE_PROVIDER=sepay` (hoặc `none` nếu chưa phát hành hóa đơn) trong `.env` trên máy chủ; xem mục 13.
+
 ```
 # 1. Corpus thật (dựng trên máy truy cập được vbpl.vn: make corpus-update, hoặc artifact corpus-real-* của workflow
 #    Corpus update) chép lên máy chủ: /srv/legalrag/data/corpus.real.json
@@ -454,6 +457,10 @@ URL/IPN mẫu VNPay.
   API theo năm hiện tại (ký hiệu chứa `C{YY}`, đổi mỗi năm).
 - Dev/CI không cần gì: `BILLING_PROVIDER=mock` + khóa trống -> cổng giả lập (trang QR có nút "Giả lập đã thanh toán"),
   `EINVOICE_PROVIDER=mock` -> hóa đơn thử nghiệm (PDF ghi rõ "không có giá trị pháp lý").
+- Production (`ENV=prod`): API và job từ chối khởi động nếu `BILLING_PROVIDER=mock` hoặc `EINVOICE_PROVIDER=mock`, kể cả khi
+  đã cấu hình khóa thật. Đặt `BILLING_PROVIDER=stripe` (để trống khóa Stripe và mã giá nếu chưa hỗ trợ thẻ quốc tế),
+  và `EINVOICE_PROVIDER=sepay` hoặc `none` nếu tạm tắt phát hành hóa đơn. Các cổng PayOS/VNPay vẫn hoạt động khi có
+  đủ khóa tương ứng. Cấu hình các biến trong `.env` trước khi chạy compose production.
 
 ### 13.3 Cron
 
@@ -498,4 +505,4 @@ URL/IPN mẫu VNPay.
       đặt `10` (Điều 9). Giá `plan_periods` là giá cuối gồm thuế.
 - [ ] Nội dung hóa đơn (`einvoice.itemName`), điều khoản hoàn tiền trong /terms, thông tin người bán trên hóa đơn.
 - [ ] Cron `billing` và `daily` chạy, cảnh báo job; `EMAIL_PROVIDER=resend` (email hóa đơn và nhắc gia hạn).
-- [ ] Đặt `BILLING_PROVIDER=stripe` (hoặc tắt thẻ) để tắt mọi đường giả lập trên production.
+- [ ] Đặt `BILLING_PROVIDER=stripe` và `EINVOICE_PROVIDER=sepay` để tắt mọi đường giả lập trên production.

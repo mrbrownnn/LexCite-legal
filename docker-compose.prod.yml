@@ -1,7 +1,8 @@
 # Production: chồng lên docker-compose.yml. Kho văn bản thật đọc từ Postgres, embedding/rerank bằng TEI tự host.
 #   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d          # (make prod-up)
 #   docker compose -f docker-compose.yml -f docker-compose.prod.yml run --rm loader  # nạp corpus (make prod-load-corpus)
-# Chuẩn bị: .env có POSTGRES_PASSWORD, ENV=prod, khóa LLM, ...; file corpus đặt ở ./data/corpus.real.json
+# Chuẩn bị: .env có POSTGRES_PASSWORD, ENV=prod, PROMPT_CANARY, BILLING_PROVIDER=stripe,
+# EINVOICE_PROVIDER=sepay hoặc none, khóa LLM, ...; file corpus đặt ở ./data/corpus.real.json
 # (hoặc CORPUS_FILE=<đường dẫn trong ./data>). Xem docs/operations.md mục "Production với corpus thật".
 #
 # Tài nguyên tối thiểu gợi ý (CPU): 8 vCPU / 16 GB RAM. bge-m3 + bge-reranker-v2-m3 trên CPU chiếm ~2.5 GB RAM mỗi

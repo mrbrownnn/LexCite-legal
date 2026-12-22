@@ -165,6 +165,7 @@ def _signer(settings: Settings):
 
 async def _main(cmd: str) -> None:
     settings = get_settings()
+    settings.check_runtime()
     db = Database(settings.DATABASE_URL, max_size=2)
     await db.connect()
     redis = None
