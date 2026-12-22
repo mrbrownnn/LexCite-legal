@@ -46,10 +46,12 @@ async def test_guest_trial_quota_and_no_db_writes(app, client, ip):
     g = await guest_session(client, ip)
     assert g["remaining"] == 2 and g["questions_per_day"] == 2
     cid = (await client.post("/api/v1/guest/conversations", headers=g["h"], json={})).json()["id"]
-    r, events = await guest_ask(client, g["h"], cid)
+    r, events = await guest_ask(client, g["h"], cid, "What is the minimum notice period for resignation?")
     assert r.status_code == 200 and events[-1][0] == "final"
+    assert events[-1][1]["lang"] == "en"
     conv = (await client.get(f"/api/v1/guest/conversations/{cid}", headers=g["h"])).json()
     assert [m["role"] for m in conv["messages"]] == ["user", "assistant"] and conv["ephemeral"]
+    assert [m["lang"] for m in conv["messages"]] == ["en", "en"]
     assert (await client.get("/api/v1/guest/usage", headers=g["h"])).json()["remaining"] == 1
     assert (await guest_ask(client, g["h"], cid, "Thời gian thử việc tối đa bao lâu?"))[0].status_code == 200
     r, _ = await guest_ask(client, g["h"], cid, "Câu thứ ba?")

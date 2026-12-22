@@ -27,6 +27,17 @@ async def test_retrieval_only_english_label(corpus):
     assert final["answer"] == msg("retrieval_only", "en") and final["lang"] == "en"
 
 
+async def test_retrieval_only_detects_english(corpus):
+    p = mk(corpus, FakeLLM())
+    state = ConversationState("s")
+    events = [e async for e in p.answer_retrieval_only(
+        "Article 35 of the Labour Code", state)]
+    final = events[-1]
+    assert final["answer"] == msg("retrieval_only", "en")
+    assert final["lang"] == state.lang == "en"
+    assert final["sources"]
+
+
 async def test_retrieval_only_no_basis_and_blocked(corpus):
     p = mk(corpus, FakeLLM())
     p.cfg.min_rerank_score = 0.99

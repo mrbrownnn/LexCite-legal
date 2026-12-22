@@ -73,19 +73,23 @@ async def test_emails_use_user_locale(app, client, new_client):
 async def test_chat_lang_is_stored_and_answers_render(client):
     u = await register(client)
     conv = await new_conv(client, u["h"])
-    r, events = await ask(client, u["h"], conv, "How many days' notice must an employee give to resign?", lang="en")
+    r, events = await ask(client, u["h"], conv, "How many days' notice must an employee give to resign?")
     assert r.status_code == 200
     final = next(d for e, d in events if e == "final")
     detail = (await client.get(f"/api/v1/conversations/{conv}", headers=u["h"])).json()
     assert [m["lang"] for m in detail["messages"]] == ["en", "en"]
     assert detail["messages"][1]["id"] == final["message_id"]
-    # Không gửi lang -> theo locale của người dùng
+    assert final["lang"] == "en"
+    # Không gửi lang -> theo ngôn ngữ câu hỏi, kể cả khi locale khác
     await client.patch("/api/v1/me", headers=u["h"], json={"locale": "en"})
     conv2 = await new_conv(client, u["h"] | EN)
     assert (await client.get(f"/api/v1/conversations/{conv2}", headers=u["h"])).json()["title"] == "New conversation"
     await ask(client, u["h"], conv2, "Thời gian thử việc tối đa là bao lâu?")
     detail = (await client.get(f"/api/v1/conversations/{conv2}", headers=u["h"])).json()
-    assert detail["messages"][0]["lang"] == "en" and detail["title"].startswith("Thời gian thử việc")
+    assert detail["messages"][0]["lang"] == "vi" and detail["title"].startswith("Thời gian thử việc")
+    conv3 = await new_conv(client, u["h"])
+    _, events = await ask(client, u["h"], conv3, "What is the notice period?", lang="vi")
+    assert next(d for e, d in events if e == "final")["lang"] == "vi"
     assert (await ask(client, u["h"], conv2, "x", lang="de"))[0].status_code == 422
 
 

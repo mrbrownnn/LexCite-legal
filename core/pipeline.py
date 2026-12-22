@@ -288,10 +288,10 @@ class RAGPipeline:
     # ------------------------------------------------------------------ toàn luồng
     async def answer(self, question: str, state: ConversationState, *, today: date | None = None,
                      private: PrivateIndex | None = None, allow_fallback: bool = True,
-                     lang: Lang = "vi") -> AsyncIterator[dict]:
+                     lang: Lang | None = None) -> AsyncIterator[dict]:
         """Chạy toàn luồng trong span gốc `rag.answer`. Sự kiện final có thêm `trace_id` (công khai) và `obs`
         (nội bộ: thời gian từng bước, chunk đã lấy + điểm, model...) để ghi rag_traces."""
-        lang = norm_lang(lang)
+        lang = norm_lang(lang) if lang is not None else detect_lang(question, fallback=state.lang)
         root = telemetry.get_tracer().start_span(
             "rag.answer", attributes={"rag.lang": lang, "rag.private_index": private is not None,
                                       **telemetry.content_attrs("rag.question", question)})
@@ -324,7 +324,7 @@ class RAGPipeline:
             root.end()
 
     async def answer_retrieval_only(self, question: str, state: ConversationState, *, today: date | None = None,
-                                    private: PrivateIndex | None = None, lang: Lang = "vi") -> AsyncIterator[dict]:
+                                    private: PrivateIndex | None = None, lang: Lang | None = None) -> AsyncIterator[dict]:
         """Chế độ chỉ tra cứu (khi chạm trần chi phí LLM): không gọi bất kỳ LLM nào.
 
         Cổng an toàn chỉ dùng heuristic; truy vấn là chính câu hỏi (+ bản dịch thuật ngữ nếu hỏi tiếng Anh);
@@ -332,6 +332,7 @@ class RAGPipeline:
         """
         t_start = time.perf_counter()
         today = today or date.today()
+        lang = norm_lang(lang) if lang is not None else detect_lang(question, fallback=state.lang)
         state.lang = lang
         decision = self.guard.assess(question)
         detected = detect_lang(question)

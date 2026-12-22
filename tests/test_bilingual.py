@@ -309,8 +309,9 @@ async def test_cache_is_per_language(corpus):
 async def test_offline_llm_english_quotes_vietnamese_verbatim(corpus):
     p = mk(corpus, OfflineLLM())
     q = "How many days notice must an employee give to resign from an indefinite-term labour contract?"
-    final = (await run(p, q, ConversationState("s")))[-1]
+    final = [e async for e in p.answer(q, ConversationState("s"), today=TODAY)][-1]
     assert final["status"] == "ok", final["verification"]
+    assert final["lang"] == "en"
     ans = final["answer"]
     assert ans.startswith("The relevant provision is Article 35")
     assert "“a) Ít nhất 45 ngày nếu làm việc theo hợp đồng lao động không xác định thời hạn” [1]" in ans

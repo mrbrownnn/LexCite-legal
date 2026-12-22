@@ -27,19 +27,60 @@ VI_PLAIN = frozenset([
 ])
 
 
-def detect_lang(text: str) -> str:
-    """"vi" | "en"."""
+_EN_QUESTION = re.compile(
+    r"^\s*(?:(?:what|how|when|where|why|which|who)\s+(?:is|are|does|do|can|must|should|many|much|long)"
+    r"|(?:can|may|must|should|do|does)\s+(?:i|we|the|an?|my)|(?:explain|summarize)\s+(?:article|the))\b",
+    re.IGNORECASE,
+)
+_EN_LEGAL = frozenset(
+    [
+        "hello",
+        "hi",
+        "thanks",
+        "article",
+        "clause",
+        "decree",
+        "circular",
+        "overtime",
+        "leave",
+        "salary",
+        "wage",
+        "wages",
+        "tax",
+        "notice",
+        "severance",
+        "probation",
+        "contract",
+        "employment",
+        "resignation",
+        "dismissal",
+        "maternity",
+        "insurance",
+        "pension",
+        "compensation",
+        "termination",
+        "holiday",
+        "holidays",
+    ]
+)
+
+
+def detect_lang(text: str, fallback: str = "vi") -> str:
+    """ "vi" | "en"."""
     if not text or not text.strip():
-        return "vi"
+        return fallback
+    # English questions often quote an official Vietnamese title verbatim.
+    if _EN_QUESTION.match(text):
+        return "en"
     if len(_VI_CHARS.findall(text)) >= 2:
         return "vi"
     words = [w.lower() for w in _WORD.findall(text)]
     if not words:
-        return "vi"
+        return fallback
     en = sum(w in EN_WORDS for w in words)
     vi = sum(w in VI_PLAIN for w in words)
     if en >= 1 and en >= vi:
         return "en"
-    if vi == 0 and len(words) >= 3 and not _VI_CHARS.search(text):
+    if vi == 0 and (len(words) >= 3 or _EN_LEGAL.intersection(words)) and not _VI_CHARS.search(text):
         return "en"
-    return "vi"
+    return "vi" if vi or _VI_CHARS.search(text) else fallback

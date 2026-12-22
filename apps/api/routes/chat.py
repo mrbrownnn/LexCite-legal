@@ -33,6 +33,7 @@ from apps.api.routes import eph_chat
 from apps.api.writebehind import usage_event
 from core import telemetry
 from core.conversation.memory import ConversationState
+from core.text.lang import detect_lang
 
 log = logging.getLogger(__name__)
 router = APIRouter(tags=["chat"])
@@ -62,7 +63,7 @@ class AskIn(BaseModel):
     as_of_date: date | None = None
     edit_message_id: UUID | None = None
     regenerate: bool = False
-    lang: Lang | None = None   # ngôn ngữ trả lời; mặc định: ngôn ngữ giao diện của người dùng
+    lang: Lang | None = None   # ngôn ngữ trả lời; mặc định: nhận diện câu hỏi, dùng locale nếu không rõ
 
 
 class FeedbackIn(BaseModel):
@@ -376,7 +377,7 @@ async def ask(conv_id: UUID, body: AskIn, request: Request, auth: AuthContext = 
         old_state = ConversationState.from_json(json.dumps(conv["state"])) if conv["state"] else None
         edit_from = None
         if body.regenerate:
-            last = await conn.fetchrow("SELECT id, content, created_at FROM messages WHERE conversation_id = $1 "
+            last = await conn.fetchrow("SELECT id, content, created_at, lang FROM messages WHERE conversation_id = $1 "
                                        "AND role = 'user' AND NOT superseded ORDER BY created_at DESC LIMIT 1", conv_id)
             if last is None:
                 raise validation("err.nothingToRegenerate")
@@ -390,7 +391,9 @@ async def ask(conv_id: UUID, body: AskIn, request: Request, auth: AuthContext = 
             question = body.content
         else:
             question = body.content
-        lang = body.lang or await user_locale(conn, auth.user_id)
+        lang = body.lang or (edit_from["lang"] if body.regenerate else None)
+        if lang is None:
+            lang = detect_lang(question, fallback=await user_locale(conn, auth.user_id))
     question = check_question(request, question)
     degraded = await cost_gate(request, "chat")  # 503 (chế độ reject) trả JSON trước khi stream
     ents = await enforce_limits(request, auth)  # lỗi 429 trả JSON trước khi stream
@@ -494,6 +497,6 @@ async def ask_ephemeral(request: Request, auth: AuthContext, owner: str, conv_id
         await st.quota.refund(auth.org_id)
 
     async with st.db.tx() as conn:
-        lang = body.lang or await user_locale(conn, auth.user_id)
+        locale = await user_locale(conn, auth.user_id)
     return await eph_chat.ask(request, st.ephemeral, owner, conv_id, body, check_question=check_question,
-                              enforce=enforce, on_final=on_final, refund=refund, lang=lang, allow_fallback=False)
+                              enforce=enforce, on_final=on_final, refund=refund, locale=locale, allow_fallback=False)

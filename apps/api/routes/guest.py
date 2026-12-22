@@ -123,7 +123,7 @@ async def ask(conv_id: UUID, body: AskIn, request: Request, g: Guest = Depends(g
 
     return await eph_chat.ask(request, st.ephemeral, g.owner, conv_id, body, check_question=check_question,
                               enforce=enforce, on_final=on_final, refund=refund,
-                              lang=body.lang or request_locale(request), allow_fallback=False)
+                              locale=request_locale(request), allow_fallback=False)
 
 
 class ClaimIn(BaseModel):

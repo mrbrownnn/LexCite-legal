@@ -119,7 +119,7 @@ type Message = { id: string; role: "user" | "assistant"; content: string; payloa
 | GET | /conversations/{id} | `{id, title, messages: Message[]}` (bỏ tin nhắn đã bị thay thế) |
 | PATCH | /conversations/{id} | `{title}` |
 | DELETE | /conversations/{id} | 204 |
-| POST | /conversations/{id}/messages | `{content, as_of_date?, edit_message_id?, regenerate?, lang?}` -> **SSE** (bên dưới). `lang` = ngôn ngữ câu trả lời (mặc định `users.locale`); lưu vào `messages.lang` và `conversations.lang` |
+| POST | /conversations/{id}/messages | `{content, as_of_date?, edit_message_id?, regenerate?, lang?}` -> **SSE** (bên dưới). `lang` = ngôn ngữ câu trả lời (mặc định nhận diện ngôn ngữ câu hỏi, dùng `users.locale` nếu không rõ); lưu vào `messages.lang` và `conversations.lang` |
 | POST | /messages/{id}/feedback | `{value: 1 | -1, note?}` -> 204 |
 | GET | /messages/{id}/export?format=pdf\|docx | file (403 `plan_required` nếu gói không có `export`) |
 | POST | /conversations/{id}/share | `{url, token}` |
@@ -247,7 +247,7 @@ Luồng:
 | DELETE | /api-keys/{id} | 204 |
 
 API công khai cho gói Business: `POST /api/v1/ask` với `Authorization: Bearer lq_live_...`,
-body `{question, as_of_date?, lang?: "vi" | "en"}` -> `FinalEvent` (JSON, không stream; `lang` mặc định theo `Accept-Language`).
+body `{question, as_of_date?, lang?: "vi" | "en"}` -> `FinalEvent` (JSON, không stream; `lang` mặc định nhận diện ngôn ngữ câu hỏi, dùng `Accept-Language` nếu không rõ).
 
 ## Quản trị (is_admin, bắt buộc đã bật 2FA)
 

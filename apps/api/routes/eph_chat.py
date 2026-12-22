@@ -20,6 +20,7 @@ from apps.api.metrics import count_error
 from apps.api.middleware.quota import NO_CHARGE_STATUSES, VN_TZ
 from core import telemetry
 from core.conversation.memory import ConversationState
+from core.text.lang import detect_lang
 
 log = logging.getLogger(__name__)
 
@@ -71,7 +72,7 @@ async def ask(request, store: EphemeralStore, owner: str, conv_id, body, *,
               enforce: Callable[[], Awaitable[bool | None]],
               on_final: Callable[[dict, str], Awaitable[None]],
               refund: Callable[[], Awaitable[None]],
-              lang: str = "vi",
+              locale: str = "vi",
               allow_fallback: bool = False) -> StreamingResponse:
     """Hỏi trong hội thoại Redis: cùng luồng sự kiện SSE với hội thoại Postgres."""
     from apps.api.routes.chat import client_final, default_titles, llm_question, rebuild_state
@@ -95,6 +96,9 @@ async def ask(request, store: EphemeralStore, owner: str, conv_id, body, *,
     else:
         question = body.content
     question = check_question(request, question)
+    lang = body.lang or (active[edit_idx].get("lang") if body.regenerate else None)
+    if lang is None:
+        lang = detect_lang(question, fallback=locale)
     store.check_room(conv)
     retrieval_only = bool(await enforce())  # 429/503 trả JSON trước khi stream; True = chạm trần chi phí LLM
 

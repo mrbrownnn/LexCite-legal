@@ -9,6 +9,7 @@ import re
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from core.generation.citations_en import KNOWN_TITLES
 from core.graph.extract_edges import SO_HIEU, provision_id
 
 if TYPE_CHECKING:
@@ -22,7 +23,7 @@ RE_DIRECT = re.compile(
 )
 RE_DIRECT_EN = re.compile(
     r"(?:point\s+(?P<diem>[a-z])\s*,?\s*(?:of\s+)?)?(?:clause\s+(?P<khoan>\d+[a-z]?)\s*,?\s*(?:of\s+)?)?"
-    r"article\s+(?P<dieu>\d+[a-z]?)(?!\w)(?:\((?P<khoan2>\d+)\)(?:\((?P<diem2>[a-z])\))?|\.(?P<khoan3>\d+)(?!\d))?"
+    r"article\s+(?P<dieu>\d+[a-z]?)(?!\w)(?:\((?P<khoan2>\d+)\)(?:\((?P<diem2>[a-z])\))?|\.(?P<khoan3>\d+)(?!\d)(?:\((?P<diem3>[a-zđ])\))?)?"
     r"(?:\s*,?\s+(?:of\s+|in\s+|under\s+)?(?:the\s+)?(?P<doc>[^?,;]{2,80}))?",
     re.IGNORECASE,
 )
@@ -30,15 +31,11 @@ RE_SO = re.compile(SO_HIEU)
 
 # Tên văn bản tiếng Anh thông dụng -> tên tiếng Việt (để corpus.resolve_doc tìm được).
 EN_DOC_NAMES: dict[str, str] = {
-    "labour code": "Bộ luật Lao động",
+    **{en.lower(): vi for vi, en in KNOWN_TITLES.items()},
     "labor code": "Bộ luật Lao động",
-    "civil code": "Bộ luật Dân sự",
-    "law on social insurance": "Luật Bảo hiểm xã hội",
     "social insurance law": "Luật Bảo hiểm xã hội",
-    "law on personal income tax": "Luật Thuế thu nhập cá nhân",
     "personal income tax law": "Luật Thuế thu nhập cá nhân",
     "pit law": "Luật Thuế thu nhập cá nhân",
-    "law on employment": "Luật Việc làm",
     "employment law": "Luật Việc làm",
 }
 DOC_KINDS_EN: dict[str, str] = {
@@ -66,7 +63,7 @@ def _resolve_tail(tail: str, corpus: Corpus, english: bool) -> str | None:
     for n in range(len(words), 0, -1):  # thử dần tiền tố dài nhất của phần đuôi làm tên văn bản
         name = " ".join(words[:n])
         if english:
-            name = english_doc_name(name) or ""
+            name = english_doc_name(name) or (name if re.search(r"[À-ỹ]", name) else "")
         if name and (doc_id := corpus.resolve_doc(name, None)):
             return doc_id
     return None
@@ -82,14 +79,14 @@ def find_direct_refs(question: str, corpus: Corpus, doc_hint: str | None = None)
     out: list[DirectRef] = []
     for english, rx in ((False, RE_DIRECT), (True, RE_DIRECT_EN)):
         for m in rx.finditer(question):
-            tail = re.sub(r"\.\s.*$|\.$", "", m.group("doc") or "")  # cắt ở cuối câu (giữ "." trong số hiệu)
+            tail = re.sub(r"(?<!\bNo)\.\s.*$|\.$", "", m.group("doc") or "", flags=re.IGNORECASE)  # cắt ở cuối câu (giữ "." trong số hiệu)
             doc_id = (_resolve_tail(tail, corpus, english) if tail else None) or doc_hint
             if not doc_id:
                 continue
             khoan, diem = m.group("khoan"), m.group("diem")
             if english:
                 khoan = khoan or m.group("khoan2") or m.group("khoan3")
-                diem = diem or m.group("diem2")
+                diem = diem or m.group("diem2") or m.group("diem3")
             pid = provision_id(doc_id, m.group("dieu").lower(), (khoan or "").lower() or None,
                                (diem or "").lower() or None)
             if all(r.provision_id != pid for r in out):

@@ -23,6 +23,7 @@ from apps.api.routes.chat import (
     run_pipeline,
 )
 from core.conversation.memory import ConversationState
+from core.text.lang import detect_lang
 
 router = APIRouter(tags=["public-api"])
 
@@ -30,7 +31,7 @@ router = APIRouter(tags=["public-api"])
 class AskIn(BaseModel):
     question: str = Field(max_length=20000)
     as_of_date: date | None = None
-    lang: Literal["vi", "en"] | None = None   # mặc định: Accept-Language, rồi tiếng Việt
+    lang: Literal["vi", "en"] | None = None   # mặc định: nhận diện câu hỏi, dùng locale nếu không rõ
 
 
 @router.post("/ask")
@@ -45,9 +46,10 @@ async def ask(body: AskIn, request: Request, auth: AuthContext = Depends(get_pri
     state = ConversationState(session_id=str(uuid.uuid4()))
     if body.as_of_date:
         state.as_of_date = body.as_of_date.isoformat()
+    lang = body.lang or detect_lang(question, fallback=request_locale(request))
     final = None
     try:
-        async for ev in run_pipeline(request, auth, ents, question, state, body.lang or request_locale(request)):
+        async for ev in run_pipeline(request, auth, ents, question, state, lang):
             if ev.get("type") == "final":
                 final = ev
     except Exception as exc:

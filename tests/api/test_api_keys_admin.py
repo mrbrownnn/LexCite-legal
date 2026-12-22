@@ -1,11 +1,13 @@
 import time
 
 import pyotp
+import pytest
 
 from tests.api.conftest import PASSWORD, QUESTION, bearer, register, set_business
 
 
-async def test_api_key_auth_and_revocation(app, client, new_client):
+@pytest.mark.parametrize(("question", "lang"), [(QUESTION, "vi"), ("What is the notice period for resignation?", "en")])
+async def test_api_key_auth_and_revocation(app, client, new_client, question, lang):
     u = await register(client)
     r = await client.post("/api/v1/api-keys", headers=u["h"], json={"name": "tích hợp"})
     assert r.status_code == 403 and r.json()["feature"] == "api_keys"
@@ -19,8 +21,9 @@ async def test_api_key_auth_and_revocation(app, client, new_client):
     assert len(keys) == 1 and "key" not in keys[0]
 
     ext = new_client()
-    r = await ext.post("/api/v1/ask", headers=bearer(key), json={"question": QUESTION})
+    r = await ext.post("/api/v1/ask", headers=bearer(key), json={"question": question})
     assert r.status_code == 200, r.text
+    assert r.json()["lang"] == lang
     assert r.json()["sources"] and r.json()["message_id"] and r.headers["X-RateLimit-Limit"] == "60"
     # API key không dùng được cho endpoint người dùng
     assert (await ext.get("/api/v1/me", headers=bearer(key))).status_code == 403
