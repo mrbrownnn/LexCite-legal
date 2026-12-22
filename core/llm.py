@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 from collections.abc import AsyncIterator, Mapping
 from dataclasses import dataclass, field
 from typing import Any, Literal, Protocol
@@ -27,6 +28,9 @@ PRICES: dict[str, tuple[float, float, float]] = {
     "claude-opus-5-5": (4.00, 20.00, 0.20),
     "claude-opus-5": (5.00, 25.00, 0.50),
     "claude-opus-4-8": (5.00, 25.00, 0.50),
+    # OpenAI (giá chuẩn, ngữ cảnh ngắn; 12/2026). Ghi đè bằng LLM_PRICES_JSON khi giá đổi.
+    "gpt-5.4-mini": (0.75, 4.50, 0.075),
+    "gpt-5.5": (5.00, 30.00, 0.50),
 }
 
 # Model hỗ trợ server-side refusal fallback (`fallbacks: "default"`). Haiku không có.
@@ -52,9 +56,13 @@ def _load_price_overrides() -> None:
 _load_price_overrides()
 
 
+_RE_DATE_SUFFIX = re.compile(r"-\d{4}-\d{2}-\d{2}$")
+
+
 def price_key(model: str) -> str:
-    """Bỏ tiền tố nền tảng (Bedrock: "anthropic.", "global.anthropic.", "us.anthropic.")."""
-    return model.rsplit("anthropic.", 1)[-1] if "anthropic." in model else model
+    """Bỏ tiền tố nền tảng (Bedrock: "anthropic.", "us.anthropic.") và hậu tố ngày ("gpt-5.4-mini-2026-03-17")."""
+    model = model.rsplit("anthropic.", 1)[-1] if "anthropic." in model else model
+    return _RE_DATE_SUFFIX.sub("", model) if model not in PRICES else model
 
 
 @dataclass

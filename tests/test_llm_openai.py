@@ -88,3 +88,11 @@ def test_factory_selects_openai(monkeypatch):
     monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
     monkeypatch.setenv("LLM_SECONDARY", "none")
     assert isinstance(build_llm_from_env(), OpenAILLM)
+
+
+def test_dated_openai_model_is_priced():
+    from core.llm import UsageRecord, price_key
+
+    assert price_key("gpt-5.4-mini-2026-03-17") == "gpt-5.4-mini"
+    u = UsageRecord(model="gpt-5.4-mini-2026-03-17", purpose="answer", input_tokens=1_000_000, output_tokens=0)
+    assert u.cost_usd == 0.75
