@@ -14,6 +14,8 @@ class Settings(BaseSettings):
                                       case_sensitive=False)
 
     ENV: Literal["dev", "staging", "prod", "test"] = "dev"
+    # Số liệu trang quản trị đến từ dữ liệu mẫu (seed): hiện nhãn "Demo data". Để trống = bật khi ENV=dev.
+    DEMO_DATA: bool | None = None
     DATABASE_URL: str = "postgresql://legal:legal@localhost:5432/legal"
     REDIS_URL: str = "redis://localhost:6379/0"
     WEB_URL: str = "http://localhost:3000"
@@ -245,10 +247,17 @@ class Settings(BaseSettings):
             raise RuntimeError("BILLING_PROVIDER=mock không được phép khi ENV=prod; đặt BILLING_PROVIDER=stripe")
         if self.is_prod and self.EINVOICE_PROVIDER == "mock":
             raise RuntimeError("EINVOICE_PROVIDER=mock không được phép khi ENV=prod; đặt sepay hoặc none")
+        if self.is_prod and self.RERANKER == "lexical":
+            # Reranker lexical không so được câu trả lời tiếng Anh với luật tiếng Việt: verify sẽ bỏ qua điểm hỗ trợ.
+            raise RuntimeError("RERANKER=lexical không được phép khi ENV=prod; đặt RERANKER=tei hoặc st")
 
     @property
     def log_format(self) -> str:
         return self.LOG_FORMAT or ("text" if self.ENV in ("dev", "test") else "json")
+
+    @property
+    def demo_data(self) -> bool:
+        return self.DEMO_DATA if self.DEMO_DATA is not None else self.ENV == "dev"
 
     @property
     def is_prod(self) -> bool:

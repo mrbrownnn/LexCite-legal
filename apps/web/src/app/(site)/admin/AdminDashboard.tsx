@@ -8,6 +8,8 @@ import type { AdminCost, AdminFeedback, AdminLead, AdminStats, AdminUser, EvalCa
 import { useAuth } from "@/components/auth/AuthProvider";
 import { useApiData } from "@/components/account/useApiData";
 import { BarChart } from "@/components/admin/BarChart";
+import { DemoBadge } from "@/components/admin/DemoBadge";
+import { fillDays } from "@/lib/chartDays";
 import { SetPlanDialog, type PlanTarget } from "@/components/admin/SetPlanDialog";
 import { Alert } from "@/components/ui/Alert";
 import { Spinner } from "@/components/ui/Spinner";
@@ -94,18 +96,20 @@ export function AdminDashboard() {
   return (
     <div className="mx-auto max-w-6xl space-y-6 px-4 py-8">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-2xl font-semibold">{t("nav.admin")}</h1>
-        <div className="flex gap-2">
-          <Link href="/admin/ai" className="btn-secondary px-3 py-1.5 text-sm">
+        <h1 className="flex flex-wrap items-center gap-2 text-2xl font-semibold">
+          {t("nav.admin")} <DemoBadge show={s?.demo_data} />
+        </h1>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/admin/ai" className="btn-secondary whitespace-nowrap px-3 py-1.5 text-sm">
             <Activity className="h-4 w-4" aria-hidden /> {t("adminAi.title")}
           </Link>
-          <Link href="/admin/payments" className="btn-secondary px-3 py-1.5 text-sm">
+          <Link href="/admin/payments" className="btn-secondary whitespace-nowrap px-3 py-1.5 text-sm">
             <Wallet className="h-4 w-4" aria-hidden /> {t("adminPay.title")}
           </Link>
-          <Link href="/admin/graph" className="btn-secondary px-3 py-1.5 text-sm">
+          <Link href="/admin/graph" className="btn-secondary whitespace-nowrap px-3 py-1.5 text-sm">
             <Network className="h-4 w-4" aria-hidden /> {t("adminGraph.title")}
           </Link>
-          <Link href="/admin/i18n" className="btn-secondary px-3 py-1.5 text-sm">
+          <Link href="/admin/i18n" className="btn-secondary whitespace-nowrap px-3 py-1.5 text-sm">
             <Languages className="h-4 w-4" aria-hidden /> {t("adminI18n.title")}
           </Link>
         </div>
@@ -136,10 +140,10 @@ export function AdminDashboard() {
           </div>
           <div className="grid gap-4 md:grid-cols-2">
             <div className="card p-5">
-              <BarChart label={t("admin.questions30")} data={days.map((d) => ({ x: d.day, y: d.questions }))} format={(n) => fmt.number(n)} />
+              <BarChart label={t("admin.questions30")} data={fillDays(days.map((d) => ({ x: d.day, y: d.questions })), 30)} format={(n) => fmt.number(n)} />
             </div>
             <div className="card p-5">
-              <BarChart label={t("admin.llmCost30")} data={days.map((d) => ({ x: d.day, y: d.cost_usd }))} format={(n) => fmt.usd(n)} />
+              <BarChart label={t("admin.llmCost30")} data={fillDays(days.map((d) => ({ x: d.day, y: d.cost_usd })), 30)} format={(n) => fmt.usd(n)} />
             </div>
           </div>
         </>

@@ -3,9 +3,8 @@ import { ask, markVerified, newUser, psql, Q_NOTICE } from "./helpers";
 
 test.describe("Dùng thử không cần đăng ký", () => {
   test("hỏi thử -> đăng ký -> cuộc trò chuyện được giữ lại", async ({ page }) => {
-    await page.goto("/");
-    await page.getByRole("link", { name: "Dùng thử không cần đăng ký" }).first().click();
-    await expect(page).toHaveURL(/\/try$/);
+    // Trang chủ -> /try đã có ở landing.spec; ở đây vào thẳng trang dùng thử.
+    await page.goto("/try");
     const banner = page.getByRole("status", { name: "Dùng thử" });
     await expect(banner).toContainText(/còn \d+\/\d+ câu hỏi/);
 

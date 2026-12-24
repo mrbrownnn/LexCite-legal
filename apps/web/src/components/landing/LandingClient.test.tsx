@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { I18nProvider } from "@/lib/i18n/I18nProvider";
 import { SEED_MESSAGES, type Locale } from "@/lib/i18n/core";
-import { PERSONAS } from "@/lib/landing";
+import { HERO_EXAMPLES } from "@/lib/landing";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
@@ -21,13 +21,14 @@ function render(locale: Locale, node: React.ReactNode) {
 }
 
 describe("HeroAsk", () => {
-  it("ô hỏi có nhãn, nút gửi và một câu gợi ý cho mỗi đối tượng (tiếng Việt)", () => {
+  it("ô hỏi có nhãn, nút gửi và ba câu hỏi mẫu (tiếng Việt)", () => {
     const html = render("vi", <HeroAsk />);
     expect(html).toContain(SEED_MESSAGES.vi["landing.ask.label"]);
     expect(html).toMatch(/<label[^>]*for="[^"]+"/);
     expect(html).toContain(`maxLength="2000"`);
     expect(html).toContain(SEED_MESSAGES.vi["landing.ask.submit"]);
-    for (const p of PERSONAS) expect(html).toContain(SEED_MESSAGES.vi[p.questions[0]]);
+    expect(HERO_EXAMPLES).toHaveLength(3);
+    for (const ex of HERO_EXAMPLES) expect(html).toContain(SEED_MESSAGES.vi[ex.q]);
   });
 
   it("hiện bản tiếng Anh khi giao diện là English", () => {

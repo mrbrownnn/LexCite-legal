@@ -1,7 +1,7 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { composer, freshTotp, newUser, promoteAdmin, registerFast } from "./helpers";
 
-const EN_DISCLAIMER = /For reference only, not a substitute for legal advice/;
+const enAnswer = (page: Page) => page.locator("main [data-answer-final][lang='en']");
 
 test.describe("Ngôn ngữ giao diện", () => {
   test("hỏi tiếng Anh trên giao diện tiếng Việt nhận câu trả lời tiếng Anh", async ({ page }) => {
@@ -10,8 +10,7 @@ test.describe("Ngôn ngữ giao diện", () => {
 
     await composer(page).fill("How many days' notice must an employee give to quit an indefinite-term labour contract?");
     await page.getByRole("button", { name: "Gửi câu hỏi" }).click();
-    await expect(page.locator("main").getByText(EN_DISCLAIMER)).toHaveCount(1, { timeout: 45_000 });
-    await expect(page.locator("main [lang='en']").filter({ hasText: EN_DISCLAIMER })).toBeVisible();
+    await expect(enAnswer(page)).toHaveCount(1, { timeout: 45_000 });
     await expect(page.locator("html")).toHaveAttribute("lang", "vi");
     await expect(page.getByTestId("language-hint")).toContainText("Would you like to switch the interface to English too?");
     await expect(page.getByRole("complementary", { name: "Nguồn trích dẫn" }).locator("article").first()).toBeVisible();
@@ -40,7 +39,7 @@ test.describe("Ngôn ngữ giao diện", () => {
 
     await composer(page).fill("How many days' notice must an employee give to quit an indefinite-term labour contract?");
     await page.getByRole("button", { name: "Send question" }).click();
-    await expect(page.locator("main").getByText(EN_DISCLAIMER)).toHaveCount(1, { timeout: 45_000 });
+    await expect(enAnswer(page)).toHaveCount(1, { timeout: 45_000 });
     await expect(page.locator("main [lang='en']").first()).toBeVisible();
 
     const panel = page.getByRole("complementary", { name: "Sources" });

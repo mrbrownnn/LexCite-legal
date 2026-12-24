@@ -4,6 +4,8 @@ import { memo, useMemo } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { citeNumberFromHref, linkifyCitations } from "@/lib/citations";
+import { tidyAnswer } from "@/lib/answerText";
+import { rehypeCiteNowrap } from "@/lib/rehypeCiteNowrap";
 import { useT } from "@/lib/i18n/I18nProvider";
 
 type Props = {
@@ -14,10 +16,13 @@ type Props = {
   streaming?: boolean;
 };
 
+const REMARK = [remarkGfm];
+const REHYPE = [rehypeCiteNowrap];
+
 function AnswerMarkdownImpl({ content, validNumbers, onCite, streaming }: Props) {
   const t = useT();
   const md = useMemo(
-    () => linkifyCitations(content, validNumbers && validNumbers.length ? new Set(validNumbers) : undefined),
+    () => linkifyCitations(tidyAnswer(content), validNumbers && validNumbers.length ? new Set(validNumbers) : undefined),
     [content, validNumbers],
   );
   const components = useMemo<Components>(
@@ -50,7 +55,7 @@ function AnswerMarkdownImpl({ content, validNumbers, onCite, streaming }: Props)
   return (
     <div className={`prose-answer text-[15px] ${streaming ? "caret" : ""}`}>
       {/* Không hiển thị ảnh hay HTML từ model: ảnh tự tải URL là kênh rò rỉ dữ liệu (prompt injection). */}
-      <ReactMarkdown remarkPlugins={[remarkGfm]} components={components} disallowedElements={["img"]} unwrapDisallowed>
+      <ReactMarkdown remarkPlugins={REMARK} rehypePlugins={REHYPE} components={components} disallowedElements={["img"]} unwrapDisallowed>
         {md}
       </ReactMarkdown>
     </div>

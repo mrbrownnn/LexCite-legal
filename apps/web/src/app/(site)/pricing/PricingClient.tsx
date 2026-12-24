@@ -94,7 +94,8 @@ export function PricingClient({ contact = null }: { contact?: "field" | null }) 
           initialMessage={contactTopic === "field" ? t("landing.suggest.prefill") : ""}
         />
       </Modal>
-      <div className="grid gap-4 md:grid-cols-3">
+      {/* Mỗi thẻ là subgrid 5 hàng (tên, mô tả, giá, quyền lợi, nút) nên giá của 3 gói luôn thẳng hàng. */}
+      <div className="grid gap-4 md:grid-cols-3 md:gap-y-0">
         {plans.map((p) => {
           const highlight = p.id === "pro";
           const isCurrent = current === p.id;
@@ -102,9 +103,8 @@ export function PricingClient({ contact = null }: { contact?: "field" | null }) 
             <section
               key={p.id}
               aria-labelledby={`plan-${p.id}`}
-              className={`card relative flex flex-col p-6 ${highlight ? "border-brand shadow-lg ring-1 ring-brand" : ""}`}
+              className={`card relative flex flex-col p-6 md:row-span-5 md:grid md:grid-rows-subgrid md:gap-y-0 ${highlight ? "border-brand ring-1 ring-brand" : ""}`}
             >
-              {highlight && <span className="badge absolute -top-3 left-6 bg-brand text-brand-fg">{t("pricing.popular")}</span>}
               <h2 id={`plan-${p.id}`} className="text-lg font-semibold">
                 {planName(t, p.id)}
               </h2>
@@ -121,10 +121,16 @@ export function PricingClient({ contact = null }: { contact?: "field" | null }) 
                     <li key={r.label} className="flex items-start gap-2">
                       <Check className="mt-0.5 h-4 w-4 shrink-0 text-brand" aria-hidden />
                       <span>
-                        {t(r.label)}
-                        {typeof v === "string" && (
+                        {r.standalone && typeof v === "string" ? (
+                          v
+                        ) : (
                           <>
-                            : <strong className="font-medium">{v}</strong>
+                            {t(r.label)}
+                            {typeof v === "string" && (
+                              <>
+                                : <strong className="font-medium">{v}</strong>
+                              </>
+                            )}
                           </>
                         )}
                       </span>
@@ -133,7 +139,7 @@ export function PricingClient({ contact = null }: { contact?: "field" | null }) 
                 })}
               </ul>
               <button
-                className={`${highlight ? "btn-primary" : "btn-secondary"} mt-6 w-full py-2.5`}
+                className={`${highlight ? "btn-primary" : "btn-secondary"} mt-6 w-full self-end py-2.5`}
                 disabled={isCurrent || busy !== null}
                 onClick={() => void choose(p)}
               >

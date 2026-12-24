@@ -47,6 +47,20 @@ def default_titles() -> set[str]:
     return {LEGACY_DEFAULT_TITLE} | {catalog.tr(DEFAULT_TITLE_KEY, loc) for loc in LOCALES}
 
 
+TITLE_MAX = 200  # cùng giới hạn với đổi tên thủ công (ConvPatch)
+
+
+def title_from_question(question: str) -> str:
+    """Tiêu đề hội thoại từ câu hỏi đầu tiên: giữ nguyên câu (gộp khoảng trắng), không cắt cứng kèm "…".
+    Giao diện tự rút gọn bằng CSS (ellipsis) và hiện đủ trong tooltip. Câu rất dài mới bị giới hạn ở TITLE_MAX,
+    cắt ở ranh giới từ."""
+    t = " ".join(question.split())
+    if len(t) <= TITLE_MAX:
+        return t
+    cut = t[:TITLE_MAX]
+    return cut[: cut.rfind(" ")] if " " in cut[TITLE_MAX // 2:] else cut
+
+
 CLIENT_HIDDEN = {"type", "trace", "usage", "obs", "security"}  # obs: quan sát nội bộ; security: lý do chặn injection
 
 
@@ -414,7 +428,7 @@ async def ask(conv_id: UUID, body: AskIn, request: Request, auth: AuthContext = 
             "VALUES ($1, $2, 'user', $3, $4, clock_timestamp()) RETURNING id", conv_id, auth.org_id, question, lang)
         title = conv["title"]
         if title in default_titles():
-            title = question[:80] + ("…" if len(question) > 80 else "")
+            title = title_from_question(question)
         await conn.execute("UPDATE conversations SET title = $2, lang = $3, updated_at = now() WHERE id = $1",
                            conv_id, title, lang)
 

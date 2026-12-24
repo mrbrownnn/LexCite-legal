@@ -88,7 +88,10 @@ export function SharedConversationView({ token }: { token: string }) {
         <SourcesPanel
           sources={active?.sources ?? []}
           cited={active?.payload?.cited}
+          answer={active?.content ?? ""}
           focus={focus}
+          autoOpenFirst={!!active && !active.streaming}
+          listKey={active?.key}
           open={panelOpen && !!active}
           onClose={() => setPanelOpen(false)}
         />
@@ -98,7 +101,10 @@ export function SharedConversationView({ token }: { token: string }) {
         <SourcesPanel
           sources={active?.sources ?? []}
           cited={active?.payload?.cited}
+          answer={active?.content ?? ""}
           focus={focus}
+          autoOpenFirst={!!active && !active.streaming}
+          listKey={active?.key}
           open={panelOpen && !!active}
           onClose={() => setPanelOpen(false)}
         />

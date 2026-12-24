@@ -187,6 +187,14 @@
     "en": "Created",
     "vi": "Tạo lúc"
   },
+  "admin.demoData": {
+    "en": "Demo data",
+    "vi": "Dữ liệu mẫu"
+  },
+  "admin.demoDataHint": {
+    "en": "This environment runs on seed data; the figures are not real usage.",
+    "vi": "Môi trường này chạy trên dữ liệu mẫu (seed); số liệu không phải lượt dùng thật."
+  },
   "admin.enable2fa": {
     "en": "Enable 2FA on the Account page",
     "vi": "Bật 2FA trong trang Tài khoản"
@@ -1183,9 +1191,13 @@
     "en": "Share conversation",
     "vi": "Chia sẻ cuộc trò chuyện"
   },
+  "chat.showRelatedSources": {
+    "en": "View related sources ({count})",
+    "vi": "Xem nguồn liên quan ({count})"
+  },
   "chat.showSources": {
-    "en": "View {count} cited sources",
-    "vi": "Xem {count} nguồn trích dẫn"
+    "en": "View cited sources ({count})",
+    "vi": "Xem nguồn trích dẫn ({count})"
   },
   "chat.sidebar": {
     "en": "Sidebar",
@@ -1483,21 +1495,17 @@
     "en": "As-of date",
     "vi": "Ngày áp dụng"
   },
-  "composer.disclaimer": {
-    "en": "For reference only, not legal advice. Check the sources before relying on it.",
-    "vi": "Thông tin tham khảo, không thay thế tư vấn pháp lý. Hãy kiểm tra nguồn trước khi sử dụng."
-  },
   "composer.inputLabel": {
     "en": "Your legal question",
     "vi": "Câu hỏi pháp luật của bạn"
   },
+  "composer.notice": {
+    "en": "For reference only, not legal advice · English text is an unofficial translation · Don't enter sensitive data",
+    "vi": "Chỉ để tham khảo, không thay thế tư vấn pháp lý · Bản tiếng Anh không chính thức · Không nhập dữ liệu nhạy cảm"
+  },
   "composer.placeholder": {
     "en": "Ask about Vietnamese law… (Enter to send, Shift+Enter for a new line)",
     "vi": "Hỏi mình về pháp luật Việt Nam… (Enter để gửi, Shift+Enter xuống dòng)"
-  },
-  "composer.privacy": {
-    "en": "Don't enter sensitive personal data (ID numbers, phone numbers, bank accounts).",
-    "vi": "Đừng nhập dữ liệu cá nhân nhạy cảm (số CCCD, số điện thoại, số tài khoản ngân hàng)."
   },
   "composer.send": {
     "en": "Send question",
@@ -2223,6 +2231,10 @@
     "en": "Question",
     "vi": "Câu hỏi"
   },
+  "export.relatedSources": {
+    "en": "Related sources (not cited in the answer)",
+    "vi": "Nguồn liên quan (không được trích trong câu trả lời)"
+  },
   "export.sources": {
     "en": "Cited sources",
     "vi": "Nguồn trích dẫn"
@@ -2294,6 +2306,10 @@
   "footer.privacy": {
     "en": "Privacy policy",
     "vi": "Chính sách quyền riêng tư"
+  },
+  "footer.security": {
+    "en": "Security",
+    "vi": "Bảo mật"
   },
   "footer.status": {
     "en": "System status",
@@ -2416,8 +2432,8 @@
     "vi": "Xem thành viên"
   },
   "landing.ask.examples": {
-    "en": "Try one of these",
-    "vi": "Câu hỏi gợi ý"
+    "en": "Or start from an example",
+    "vi": "Hoặc chọn một câu hỏi mẫu"
   },
   "landing.ask.hint": {
     "en": "Free, no sign-up needed. Please leave out sensitive personal details.",
@@ -2432,12 +2448,56 @@
     "vi": "Ví dụ: Nghỉ việc phải báo trước bao nhiêu ngày?"
   },
   "landing.ask.submit": {
-    "en": "Ask",
-    "vi": "Hỏi thử"
+    "en": "Ask a question",
+    "vi": "Đặt câu hỏi"
   },
-  "landing.askNow": {
-    "en": "Ask a question now",
-    "vi": "Hỏi thử ngay"
+  "landing.aud.answer": {
+    "en": "Answer (excerpt)",
+    "vi": "Câu trả lời (trích)"
+  },
+  "landing.aud.employee.a": {
+    "en": "If you work overtime on a public holiday, Tet holiday, or other paid leave day, you must be paid at least 300% of the wage for a normal working day, not including the holiday pay if you are paid by the day [1][2].",
+    "vi": "Người lao động làm thêm giờ vào ngày lễ, tết thì được trả ít nhất bằng 300% tiền lương tính theo đơn giá tiền lương hoặc tiền lương thực trả của công việc đang làm vào ngày làm việc bình thường [1]."
+  },
+  "landing.aud.employee.src": {
+    "en": "[1] Article 98, Labour Code 2019 · [2] Article 55, Decree 145/2020/NĐ-CP",
+    "vi": "[1] Khoản 1, 3 Điều 98, Bộ luật Lao động 2019"
+  },
+  "landing.aud.hr.a": {
+    "en": "Probation pay is agreed by both parties, but it must be at least 85% of the wage for that job [1].",
+    "vi": "Theo pháp luật lao động, thời gian thử việc tối đa là từ 06 ngày làm việc đến 180 ngày, tùy tính chất công việc; còn mức lương thử việc tối thiểu phải bằng 85% mức lương của công việc đó [1][2]."
+  },
+  "landing.aud.hr.src": {
+    "en": "[1] Article 26, Labour Code 2019",
+    "vi": "[1] Điều 25, Bộ luật Lao động 2019 · [2] Điều 26, Bộ luật Lao động 2019"
+  },
+  "landing.aud.legal.a": {
+    "en": "If an employer does not conclude a labour contract in writing (giao kết hợp đồng lao động bằng văn bản) for a job with a fixed term of at least 01 month, the fine is from 2,000,000 VND to 25,000,000 VND, depending on how many employees are involved [1].",
+    "vi": "Nếu doanh nghiệp giao kết hợp đồng lao động không bằng văn bản với người lao động làm công việc có thời hạn từ đủ 01 tháng trở lên, thì mức phạt là từ 2.000.000 đồng đến 25.000.000 đồng, tùy theo số người lao động vi phạm [1]."
+  },
+  "landing.aud.legal.src": {
+    "en": "[1] Article 15, Decree 283/2026/NĐ-CP",
+    "vi": "[1] Điều 15, Nghị định 283/2026/NĐ-CP"
+  },
+  "landing.aud.more": {
+    "en": "More questions",
+    "vi": "Câu hỏi khác"
+  },
+  "landing.aud.question": {
+    "en": "Question",
+    "vi": "Câu hỏi"
+  },
+  "landing.aud.sources": {
+    "en": "Sources",
+    "vi": "Nguồn"
+  },
+  "landing.aud.tax.a": {
+    "en": "For personal income tax (PIT), the family deduction (giảm trừ gia cảnh) is 15.5 million VND per month for the taxpayer themself, and 6.2 million VND per month for each dependant [1].",
+    "vi": "Mức giảm trừ gia cảnh hiện nay là 15,5 triệu đồng/tháng đối với bản thân người nộp thuế và 6,2 triệu đồng/tháng đối với mỗi người phụ thuộc [1]."
+  },
+  "landing.aud.tax.src": {
+    "en": "[1] Article 10.1, Personal Income Tax Law 109/2025/QH15",
+    "vi": "[1] Điều 1, Nghị quyết 110/2025/UBTVQH15"
   },
   "landing.beta": {
     "en": "Now in beta",
@@ -2447,21 +2507,9 @@
     "en": "We're in beta: the corpus is still narrow and answers are not reviewed by lawyers. We don't hold third-party security certifications yet; see the <privacy>Privacy Policy</privacy> for how data is handled.",
     "vi": "Sản phẩm đang trong giai đoạn beta: kho văn bản còn hẹp và câu trả lời chưa được luật sư rà soát. Chúng tôi chưa có chứng nhận bảo mật của bên thứ ba; chi tiết xử lý dữ liệu xem tại <privacy>Chính sách quyền riêng tư</privacy>."
   },
-  "landing.coverage.articles": {
-    "en": "Articles",
-    "vi": "Điều luật"
-  },
-  "landing.coverage.documents": {
-    "en": "Documents",
-    "vi": "Văn bản"
-  },
   "landing.coverage.lead": {
     "en": "We only answer from documents we have loaded and checked, so every citation is real.",
     "vi": "Chúng tôi chỉ trả lời trong phạm vi văn bản đã nạp và kiểm tra, để mỗi trích dẫn đều có thật."
-  },
-  "landing.coverage.notYet": {
-    "en": "Not covered yet",
-    "vi": "Chưa hỗ trợ"
   },
   "landing.coverage.notYetBody": {
     "en": "Outside this scope the assistant declines rather than guesses. Which area should we add next?",
@@ -2475,21 +2523,9 @@
     "en": "Suggest an area",
     "vi": "Đề xuất lĩnh vực"
   },
-  "landing.coverage.supported": {
-    "en": "Covered",
-    "vi": "Đã hỗ trợ"
-  },
   "landing.coverage.title": {
     "en": "What we cover today",
     "vi": "Phạm vi hiện tại"
-  },
-  "landing.coverage.unavailable": {
-    "en": "Couldn't load corpus details right now. Please try again later.",
-    "vi": "Chưa tải được thông tin kho văn bản. Vui lòng thử lại sau."
-  },
-  "landing.coverage.updated": {
-    "en": "Last updated",
-    "vi": "Cập nhật"
   },
   "landing.ctaBody": {
     "en": "Ask your first questions free, no sign-up. Create an account to keep your history and get more questions each day.",
@@ -2499,53 +2535,161 @@
     "en": "Try it with your own question",
     "vi": "Thử ngay với câu hỏi của bạn"
   },
-  "landing.demo.answer": {
-    "en": "If you work under an **indefinite-term contract**, you must give your employer **at least 45 days' notice** [1].\n\nIn some special cases (for example, you aren't paid in full or are mistreated) you may quit **without notice** [2].",
-    "vi": "Nếu bạn làm việc theo **hợp đồng không xác định thời hạn**, bạn phải báo trước cho công ty **ít nhất 45 ngày** [1].\n\nMột số trường hợp đặc biệt (ví dụ không được trả lương đủ, bị ngược đãi…) thì bạn được nghỉ **không cần báo trước** [2]."
-  },
-  "landing.demo.label": {
-    "en": "Preview of the chat interface",
-    "vi": "Ảnh minh họa giao diện hỏi đáp"
-  },
-  "landing.demo.question": {
-    "en": "How much notice do I have to give my employer if I want to quit?",
-    "vi": "Mình muốn nghỉ việc thì phải báo trước cho công ty bao lâu?"
-  },
-  "landing.demoCaption": {
-    "en": "Illustrative preview. Click [1] or [2] to see the source.",
-    "vi": "Giao diện minh họa. Bấm vào số [1], [2] để xem nguồn."
-  },
   "landing.disclaimer": {
     "en": "LexCite VN is a research tool. It provides legal information for reference only and is not legal advice. Content may be incomplete or out of date; check the original documents and consult a lawyer or the competent authority before acting on it.",
     "vi": "LexCite VN là công cụ tra cứu, cung cấp thông tin pháp luật mang tính tham khảo và không phải là tư vấn pháp lý. Nội dung có thể chưa đầy đủ hoặc chưa cập nhật; hãy đối chiếu văn bản gốc và tham khảo luật sư hoặc cơ quan có thẩm quyền trước khi ra quyết định."
+  },
+  "landing.example.caption": {
+    "en": "Excerpt of a real LexCite VN answer from {date}.",
+    "vi": "Trích câu trả lời thật của LexCite VN ngày {date}."
+  },
+  "landing.faq.data.a": {
+    "en": "Questions go to the model provider only to generate your answer, never to train a model. Emails, phone numbers and ID numbers are masked before anything is logged, history is deleted when your plan's retention ends, and guest trials are kept for 24 hours only. There are no ad trackers, and you can export or delete your data at any time. Details are in the <privacy>Privacy policy</privacy> and on the <security>Security</security> page.",
+    "vi": "Câu hỏi chỉ được gửi tới nhà cung cấp mô hình để tạo câu trả lời, không dùng để huấn luyện mô hình. Email, số điện thoại, số CCCD được che trước khi ghi log; lịch sử tự xóa khi hết thời hạn lưu của gói; phiên dùng thử chỉ giữ 24 giờ. Không có công cụ theo dõi quảng cáo, và bạn có thể tải về hoặc xóa dữ liệu bất cứ lúc nào. Chi tiết xem <privacy>Chính sách quyền riêng tư</privacy> và trang <security>Bảo mật</security>."
+  },
+  "landing.faq.data.q": {
+    "en": "How is my data protected?",
+    "vi": "Dữ liệu của tôi được bảo vệ thế nào?"
   },
   "landing.faq.more": {
     "en": "See all FAQs",
     "vi": "Xem tất cả câu hỏi thường gặp"
   },
-  "landing.field.bhxh": {
-    "en": "Social insurance",
-    "vi": "Bảo hiểm xã hội"
+  "landing.feature.cite.chip": {
+    "en": "Article 35.1(a), Labour Code 2019",
+    "vi": "Điểm a Khoản 1 Điều 35, Bộ luật Lao động 2019"
   },
-  "landing.field.lao_dong": {
-    "en": "Labour, wages & social insurance",
-    "vi": "Lao động, tiền lương & BHXH"
+  "landing.feature.cite.path": {
+    "en": "Labour Code 2019 › Chapter III Labour contracts › Section 3 Termination › Article 35 › Clause 1 › Point a",
+    "vi": "Bộ luật Lao động 2019 › Chương III Hợp đồng lao động › Mục 3 Chấm dứt hợp đồng › Điều 35 › Khoản 1 › Điểm a"
   },
-  "landing.field.mau": {
-    "en": "Sample documents (demo)",
-    "vi": "Văn bản mẫu (demo)"
+  "landing.feature.cite.pathLabel": {
+    "en": "Where the citation points",
+    "vi": "Trích dẫn trỏ tới đâu"
   },
-  "landing.field.thue_tncn": {
-    "en": "Personal income tax",
-    "vi": "Thuế thu nhập cá nhân"
+  "landing.feature.refuse.answer": {
+    "en": "I could not find any legal basis in the provided sources to answer the punishment for theft of property worth 50 million VND.",
+    "vi": "Mình chưa tìm thấy căn cứ trong các nguồn bạn đưa về mức phạt tù đối với tội trộm cắp tài sản."
+  },
+  "landing.feature.refuse.note": {
+    "en": "No provision cited. Criminal law is not in the corpus yet, so the answer stops here instead of guessing.",
+    "vi": "Không trích điều khoản nào. Luật hình sự chưa có trong kho văn bản, nên câu trả lời dừng ở đây thay vì đoán."
+  },
+  "landing.feature.refuse.question": {
+    "en": "What is the prison sentence for theft of property worth 50 million VND?",
+    "vi": "Tội trộm cắp tài sản bị phạt tù bao nhiêu năm?"
+  },
+  "landing.feature.validity.applies": {
+    "en": "Applies on this date",
+    "vi": "Áp dụng tại ngày này"
+  },
+  "landing.feature.validity.from": {
+    "en": "In force from {from}",
+    "vi": "Hiệu lực từ {from}"
+  },
+  "landing.feature.validity.notApplies": {
+    "en": "Does not apply on this date",
+    "vi": "Không áp dụng tại ngày này"
+  },
+  "landing.feature.validity.question": {
+    "en": "Family deduction for each dependant, as of",
+    "vi": "Giảm trừ gia cảnh cho mỗi người phụ thuộc, tính tại ngày"
+  },
+  "landing.feature.validity.range": {
+    "en": "In force {from} to {to}",
+    "vi": "Hiệu lực từ {from} đến {to}"
+  },
+  "landing.feature.validity.v1": {
+    "en": "Article 1.2, Resolution 954/2020/UBTVQH14",
+    "vi": "Khoản 2 Điều 1, Nghị quyết 954/2020/UBTVQH14"
+  },
+  "landing.feature.validity.v2": {
+    "en": "Article 1(b), Resolution 110/2025/UBTVQH15",
+    "vi": "Điểm b Điều 1, Nghị quyết 110/2025/UBTVQH15"
+  },
+  "landing.features.title": {
+    "en": "What makes an answer checkable",
+    "vi": "Câu trả lời kiểm tra lại được"
   },
   "landing.headline": {
-    "en": "Vietnamese law, answered <em>with the exact article cited</em>",
-    "vi": "Hỏi luật Việt Nam, nhận câu trả lời <em>dẫn đúng Điều, Khoản, Điểm</em>"
+    "en": "Ask Vietnamese law. See the exact article.",
+    "vi": "Hỏi luật Việt Nam. Xem đúng điều khoản trả lời."
+  },
+  "landing.hero.answer": {
+    "en": "For an employee ending an indefinite-term labour contract (hợp đồng lao động không xác định thời hạn), the normal notice period is at least 45 days [1].\n\nIf the job is one of the special occupations or jobs listed in the Government’s rules, the notice period is at least 120 days for an indefinite-term contract [2].",
+    "vi": "Nếu bạn làm theo hợp đồng lao động không xác định thời hạn và muốn đơn phương chấm dứt hợp đồng, thì phải báo trước cho người sử dụng lao động ít nhất 45 ngày [1].\n\nNếu rơi vào một số trường hợp đặc thù theo quy định của Chính phủ thì thời hạn báo trước sẽ theo quy định riêng của Chính phủ, không áp dụng mốc 45 ngày nêu trên [1][2]."
+  },
+  "landing.hero.answerLabel": {
+    "en": "Answer",
+    "vi": "Câu trả lời"
+  },
+  "landing.hero.cite": {
+    "en": "Source {n}: {title}",
+    "vi": "Nguồn {n}: {title}"
+  },
+  "landing.hero.citedLabel": {
+    "en": "Cited provisions",
+    "vi": "Điều khoản được trích dẫn"
+  },
+  "landing.hero.demoLabel": {
+    "en": "Example answer with the provisions it cites",
+    "vi": "Ví dụ câu trả lời kèm các điều khoản được trích dẫn"
+  },
+  "landing.hero.fullText": {
+    "en": "Show full clause (+{n})",
+    "vi": "Xem đủ khoản (+{n})"
+  },
+  "landing.hero.inForce": {
+    "en": "In force since {date}",
+    "vi": "Có hiệu lực từ {date}"
+  },
+  "landing.hero.lessText": {
+    "en": "Show cited points only",
+    "vi": "Chỉ xem điểm được trích"
+  },
+  "landing.hero.notice": {
+    "en": "Beta. Answers are generated automatically, are not reviewed by lawyers and are not legal advice.",
+    "vi": "Đang thử nghiệm (beta). Câu trả lời được tạo tự động, chưa được luật sư rà soát và không phải tư vấn pháp lý."
+  },
+  "landing.hero.official": {
+    "en": "Official text on vbpl.vn",
+    "vi": "Văn bản gốc trên vbpl.vn"
+  },
+  "landing.hero.provenance": {
+    "en": "A real LexCite VN answer from {date}, shortened. Yellow marks the text each statement relies on.",
+    "vi": "Câu trả lời thật của LexCite VN ngày {date}, đã rút gọn. Phần tô vàng là đoạn luật làm căn cứ cho từng ý."
+  },
+  "landing.hero.question": {
+    "en": "How many days' notice must an employee give to quit an indefinite-term labour contract?",
+    "vi": "Người lao động làm hợp đồng không xác định thời hạn muốn nghỉ việc thì phải báo trước bao nhiêu ngày?"
+  },
+  "landing.hero.questionLabel": {
+    "en": "Question",
+    "vi": "Câu hỏi"
+  },
+  "landing.hero.src1.sub": {
+    "en": "Bộ luật Lao động · No. 45/2019/QH14",
+    "vi": "Bộ luật Lao động · Số 45/2019/QH14"
+  },
+  "landing.hero.src1.title": {
+    "en": "Article 35.1, Labour Code 2019",
+    "vi": "Khoản 1 Điều 35, Bộ luật Lao động 2019"
+  },
+  "landing.hero.src2.sub": {
+    "en": "Nghị định về điều kiện lao động và quan hệ lao động · No. 145/2020/NĐ-CP",
+    "vi": "Nghị định về điều kiện lao động và quan hệ lao động · Số 145/2020/NĐ-CP"
+  },
+  "landing.hero.src2.title": {
+    "en": "Article 7.2, Decree 145/2020/NĐ-CP",
+    "vi": "Khoản 2 Điều 7, Nghị định 145/2020/NĐ-CP"
+  },
+  "landing.hero.verbatim": {
+    "en": "Quoted verbatim in Vietnamese",
+    "vi": "Trích nguyên văn"
   },
   "landing.lead": {
-    "en": "Ask in English or Vietnamese. Every answer points to the specific Article, Clause and Point, checks the provision is in force on your date, and says so plainly when there is no legal basis to answer.",
-    "vi": "Hỏi bằng tiếng Việt hay tiếng Anh đều được. Mỗi câu trả lời trích dẫn tới từng Điều, Khoản, Điểm, kiểm tra văn bản còn hiệu lực vào ngày bạn hỏi, và nói thẳng “chưa có căn cứ” khi không tìm thấy quy định."
+    "en": "Ask in English or Vietnamese. Each answer cites the Article, Clause and Point it relies on, checks that the provision is in force, and says so when the corpus has no basis to answer.",
+    "vi": "Hỏi bằng tiếng Việt hoặc tiếng Anh. Mỗi câu trả lời dẫn tới Điều, Khoản, Điểm làm căn cứ, kiểm tra điều khoản còn hiệu lực, và nói rõ khi kho văn bản chưa có căn cứ để trả lời."
   },
   "landing.og.tagline": {
     "en": "Ask in English or Vietnamese · Cited · Validity-checked",
@@ -2643,17 +2787,9 @@
     "en": "Start free and upgrade when you need more questions or a team workspace.",
     "vi": "Bắt đầu miễn phí, nâng cấp khi cần hỏi nhiều hơn hoặc dùng cho cả nhóm."
   },
-  "landing.pricing.questions": {
-    "en": "{n} questions per day",
-    "vi": "{n} câu hỏi mỗi ngày"
-  },
   "landing.pricing.title": {
     "en": "Simple pricing",
     "vi": "Bảng giá đơn giản"
-  },
-  "landing.principles": {
-    "en": "Three principles that make answers more trustworthy than a typical chatbot.",
-    "vi": "Ba nguyên tắc giúp câu trả lời đáng tin hơn một chatbot thông thường."
   },
   "landing.privacy.pii.body": {
     "en": "Emails, phone numbers and ID card numbers are masked before anything is logged.",
@@ -2679,10 +2815,6 @@
     "en": "Isolated per organisation",
     "vi": "Tách biệt theo tổ chức"
   },
-  "landing.privacy.title": {
-    "en": "Your data",
-    "vi": "Dữ liệu của bạn"
-  },
   "landing.privacy.tracking.body": {
     "en": "No third-party analytics or tracking cookies. You can export or delete all your data at any time.",
     "vi": "Không dùng công cụ phân tích bên thứ ba hay cookie theo dõi. Bạn có thể tải hoặc xóa toàn bộ dữ liệu bất cứ lúc nào."
@@ -2699,13 +2831,145 @@
     "en": "Not used to train AI",
     "vi": "Không dùng để huấn luyện AI"
   },
+  "landing.scope.civil": {
+    "en": "Civil law and family",
+    "vi": "Dân sự, hôn nhân và gia đình"
+  },
+  "landing.scope.civil.texts": {
+    "en": "Civil Code 2015 and Marriage and Family Law 2014. Civil procedure is not included.",
+    "vi": "Bộ luật Dân sự 2015 và Luật Hôn nhân và gia đình 2014. Chưa có tố tụng dân sự."
+  },
+  "landing.scope.col.corpus": {
+    "en": "In the corpus",
+    "vi": "Trong kho"
+  },
+  "landing.scope.col.field": {
+    "en": "Area",
+    "vi": "Lĩnh vực"
+  },
+  "landing.scope.col.status": {
+    "en": "Status",
+    "vi": "Trạng thái"
+  },
+  "landing.scope.col.texts": {
+    "en": "Main texts and limits",
+    "vi": "Văn bản chính và giới hạn"
+  },
+  "landing.scope.consumer": {
+    "en": "Consumer protection",
+    "vi": "Bảo vệ người tiêu dùng"
+  },
+  "landing.scope.consumer.texts": {
+    "en": "Consumer Protection Law 2023, its decree and administrative fines.",
+    "vi": "Luật Bảo vệ quyền lợi người tiêu dùng 2023, nghị định hướng dẫn và xử phạt."
+  },
+  "landing.scope.counts": {
+    "en": "{documents} documents · {articles} articles",
+    "vi": "{documents} văn bản · {articles} điều"
+  },
+  "landing.scope.criminal": {
+    "en": "Criminal law and procedure",
+    "vi": "Hình sự và tố tụng"
+  },
+  "landing.scope.criminal.texts": {
+    "en": "Criminal Code and procedure laws are not in the corpus. Questions here are declined.",
+    "vi": "Chưa có Bộ luật Hình sự và các luật tố tụng. Câu hỏi thuộc phần này sẽ bị từ chối."
+  },
+  "landing.scope.data": {
+    "en": "Personal data protection",
+    "vi": "Bảo vệ dữ liệu cá nhân"
+  },
+  "landing.scope.data.texts": {
+    "en": "Personal Data Protection Law 2025, its decree and administrative fines.",
+    "vi": "Luật Bảo vệ dữ liệu cá nhân 2025, nghị định hướng dẫn và xử phạt."
+  },
+  "landing.scope.enterprise": {
+    "en": "Enterprises",
+    "vi": "Doanh nghiệp"
+  },
+  "landing.scope.enterprise.texts": {
+    "en": "Enterprise Law 2020 and enterprise registration. Investment Law and Commercial Law are being added.",
+    "vi": "Luật Doanh nghiệp 2020 và đăng ký doanh nghiệp. Luật Đầu tư và Luật Thương mại đang được bổ sung."
+  },
+  "landing.scope.insurance": {
+    "en": "Social and unemployment insurance",
+    "vi": "Bảo hiểm xã hội, thất nghiệp"
+  },
+  "landing.scope.insurance.texts": {
+    "en": "Social Insurance Law 2024, Employment Law 2025 and their decrees. Health insurance (BHYT) is not included yet.",
+    "vi": "Luật Bảo hiểm xã hội 2024, Luật Việc làm 2025 và các nghị định. Chưa có bảo hiểm y tế (BHYT)."
+  },
+  "landing.scope.labour": {
+    "en": "Labour and wages",
+    "vi": "Lao động, tiền lương"
+  },
+  "landing.scope.labour.texts": {
+    "en": "Labour Code 2019 and its amendments, Decree 145/2020, retirement age, regional minimum wage, labour fines.",
+    "vi": "Bộ luật Lao động 2019 và luật sửa đổi, Nghị định 145/2020, tuổi nghỉ hưu, lương tối thiểu vùng, xử phạt lao động."
+  },
+  "landing.scope.land": {
+    "en": "Land, housing and real estate",
+    "vi": "Đất đai, nhà ở, bất động sản"
+  },
+  "landing.scope.land.texts": {
+    "en": "Land Law 2024, Housing Law and Real Estate Business Law (current and 2027 versions) with decrees.",
+    "vi": "Luật Đất đai 2024, Luật Nhà ở và Luật Kinh doanh bất động sản (bản hiện hành và bản 2027), kèm nghị định."
+  },
+  "landing.scope.none": {
+    "en": "No documents yet",
+    "vi": "Chưa có văn bản"
+  },
+  "landing.scope.status.covered": {
+    "en": "Covered",
+    "vi": "Đã hỗ trợ"
+  },
+  "landing.scope.status.notYet": {
+    "en": "Not yet",
+    "vi": "Chưa có"
+  },
+  "landing.scope.status.partial": {
+    "en": "Partial",
+    "vi": "Một phần"
+  },
+  "landing.scope.tax": {
+    "en": "Tax",
+    "vi": "Thuế"
+  },
+  "landing.scope.tax.texts": {
+    "en": "Personal income tax, VAT, corporate income tax and tax administration, with decrees and circulars.",
+    "vi": "Thuế thu nhập cá nhân, GTGT, thu nhập doanh nghiệp và quản lý thuế, kèm nghị định, thông tư."
+  },
+  "landing.scope.traffic": {
+    "en": "Road traffic",
+    "vi": "Giao thông đường bộ"
+  },
+  "landing.scope.traffic.texts": {
+    "en": "Road Traffic Safety Law, Road Law and traffic fines (Decree 168/2024). Road only.",
+    "vi": "Luật Trật tự, an toàn giao thông đường bộ, Luật Đường bộ và xử phạt (Nghị định 168/2024). Chỉ đường bộ."
+  },
   "landing.seePricing": {
     "en": "See pricing",
     "vi": "Xem bảng giá"
   },
-  "landing.startFree": {
-    "en": "Get started free",
-    "vi": "Bắt đầu miễn phí"
+  "landing.stats.articles": {
+    "en": "articles",
+    "vi": "điều"
+  },
+  "landing.stats.clauses": {
+    "en": "clauses",
+    "vi": "khoản"
+  },
+  "landing.stats.documents": {
+    "en": "documents",
+    "vi": "văn bản"
+  },
+  "landing.stats.label": {
+    "en": "Corpus at a glance",
+    "vi": "Kho văn bản hiện có"
+  },
+  "landing.stats.updated": {
+    "en": "last updated",
+    "vi": "cập nhật lần cuối"
   },
   "landing.suggest.body": {
     "en": "Tell us which area you need. We read every suggestion and use them to prioritise what we add next.",
@@ -2758,26 +3022,6 @@
   "landing.trust.verify.title": {
     "en": "Automatic citation checks",
     "vi": "Kiểm tra trích dẫn tự động"
-  },
-  "landing.unsupported.criminal": {
-    "en": "Criminal law and litigation procedure",
-    "vi": "Hình sự và tố tụng"
-  },
-  "landing.unsupported.enterprise": {
-    "en": "Corporate, investment and commercial law",
-    "vi": "Doanh nghiệp, đầu tư, thương mại"
-  },
-  "landing.unsupported.family": {
-    "en": "Marriage, family and inheritance",
-    "vi": "Hôn nhân, gia đình, thừa kế"
-  },
-  "landing.unsupported.land": {
-    "en": "Land, housing and real estate",
-    "vi": "Đất đai, nhà ở, bất động sản"
-  },
-  "landing.unsupported.otherTax": {
-    "en": "VAT, corporate income tax and tax administration",
-    "vi": "Thuế GTGT, thuế TNDN và thủ tục quản lý thuế"
   },
   "legal.draftNotice": {
     "en": "<b>DRAFT – NOT YET IN EFFECT.</b> The content below is a template for reference only and <b>must be reviewed by a lawyer</b> (including against the Law on Consumer Rights Protection, Decree 13/2023/ND-CP on personal data protection and related regulations) before charging real users.",
@@ -3079,13 +3323,21 @@
     "en": "Forever",
     "vi": "Vĩnh viễn"
   },
-  "plan.value.people": {
-    "en": "up to {n}",
-    "vi": "{n} người"
+  "plan.value.oneUser": {
+    "en": "1 user",
+    "vi": "1 người dùng"
   },
   "plan.value.perMinute": {
     "en": "{n} questions/min",
     "vi": "{n} câu/phút"
+  },
+  "plan.value.unlimitedUsers": {
+    "en": "Unlimited users",
+    "vi": "Không giới hạn người dùng"
+  },
+  "plan.value.users": {
+    "en": "Up to {n} users",
+    "vi": "Tối đa {n} người dùng"
   },
   "pricing.benefit": {
     "en": "Benefit",
@@ -3126,10 +3378,6 @@
   "pricing.perMonth": {
     "en": "/ month",
     "vi": "/ tháng"
-  },
-  "pricing.popular": {
-    "en": "Most popular",
-    "vi": "Phổ biến nhất"
   },
   "pricing.redirecting": {
     "en": "Redirecting to checkout…",
@@ -3375,6 +3623,22 @@
     "en": "Team size",
     "vi": "Số thành viên"
   },
+  "security.answers": {
+    "en": "Answers",
+    "vi": "Câu trả lời"
+  },
+  "security.data": {
+    "en": "Your data",
+    "vi": "Dữ liệu của bạn"
+  },
+  "security.lead": {
+    "en": "How LexCite VN keeps answers grounded and your data separate. We are in beta and do not hold third-party security certifications yet.",
+    "vi": "Cách LexCite VN giữ câu trả lời bám nguồn và tách biệt dữ liệu của bạn. Sản phẩm đang beta và chưa có chứng nhận bảo mật của bên thứ ba."
+  },
+  "security.title": {
+    "en": "Security",
+    "vi": "Bảo mật"
+  },
   "sessions.active": {
     "en": "Active sessions",
     "vi": "Phiên đang hoạt động"
@@ -3511,6 +3775,10 @@
     "en": "Source {n}: {citation}",
     "vi": "Nguồn {n}: {citation}"
   },
+  "sources.citedGroup": {
+    "en": "Cited ({count})",
+    "vi": "Được trích dẫn ({count})"
+  },
   "sources.close": {
     "en": "Close sources",
     "vi": "Đóng bảng nguồn"
@@ -3527,6 +3795,10 @@
     "en": "Show full Article",
     "vi": "Xem toàn văn Điều"
   },
+  "sources.moreActions": {
+    "en": "More actions",
+    "vi": "Thao tác khác"
+  },
   "sources.noFullText": {
     "en": "(Full text not available)",
     "vi": "(Chưa có toàn văn)"
@@ -3542,6 +3814,10 @@
   "sources.openOriginal": {
     "en": "Open original document",
     "vi": "Mở văn bản gốc"
+  },
+  "sources.relatedGroup": {
+    "en": "Related ({count})",
+    "vi": "Liên quan ({count})"
   },
   "sources.title": {
     "en": "Sources",

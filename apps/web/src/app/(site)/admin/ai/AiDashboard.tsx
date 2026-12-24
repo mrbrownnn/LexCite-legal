@@ -8,6 +8,8 @@ import type { AiOverview, AiTraceBrief, AiTraceDetail } from "@/lib/types";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { useApiData } from "@/components/account/useApiData";
 import { BarChart } from "@/components/admin/BarChart";
+import { DemoBadge } from "@/components/admin/DemoBadge";
+import { fillDays } from "@/lib/chartDays";
 import { Alert } from "@/components/ui/Alert";
 import { Modal } from "@/components/ui/Modal";
 import { Spinner } from "@/components/ui/Spinner";
@@ -187,7 +189,9 @@ export function AiDashboard() {
           <Link href="/admin" className="inline-flex items-center gap-1 text-sm text-fg-muted hover:underline">
             <ArrowLeft className="h-4 w-4" aria-hidden /> {t("nav.admin")}
           </Link>
-          <h1 className="text-2xl font-semibold">{t("adminAi.title")}</h1>
+          <h1 className="flex flex-wrap items-center gap-2 text-2xl font-semibold">
+            {t("adminAi.title")} <DemoBadge show={o?.demo_data} />
+          </h1>
           <p className="text-sm text-fg-muted">{t("adminAi.subtitle")}</p>
         </div>
         <div className="flex gap-1" role="group">
@@ -224,7 +228,7 @@ export function AiDashboard() {
             <div className="card p-5">
               <BarChart
                 label={t("adminAi.costByDay")}
-                data={[...byDay.entries()].map(([x, y]) => ({ x, y }))}
+                data={fillDays([...byDay.entries()].map(([x, y]) => ({ x, y })), o.days || days)}
                 format={(n) => fmt.usd(n)}
               />
             </div>

@@ -344,7 +344,10 @@ export function ChatApp() {
           <div className="md:hidden">
             <Logo href="/chat" />
           </div>
-          <h1 className="hidden min-w-0 flex-1 truncate text-sm font-medium md:block">
+          <h1
+            className="hidden min-w-0 flex-1 truncate text-sm font-medium md:block"
+            title={chat.title || undefined}
+          >
             {chat.title || t("chat.newConversation")}
           </h1>
           <div className="ml-auto flex items-center gap-1">
@@ -470,7 +473,10 @@ export function ChatApp() {
           <SourcesPanel
             sources={activeMessage?.sources ?? []}
             cited={activeMessage?.payload?.cited}
+          answer={activeMessage?.content ?? ""}
             focus={focus}
+            autoOpenFirst={!!activeMessage && !activeMessage.streaming}
+            listKey={activeMessage?.key}
             open={panelOpen && !!activeMessage}
             onClose={() => setPanelOpen(false)}
             onWatch={handleWatch}

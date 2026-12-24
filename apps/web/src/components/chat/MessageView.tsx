@@ -15,8 +15,10 @@ import {
 } from "lucide-react";
 import type { ChatMessage } from "./useChat";
 import { AnswerMarkdown } from "./AnswerMarkdown";
+import { tidyAnswer } from "@/lib/answerText";
 import { CopyButton } from "@/components/ui/CopyButton";
 import { useT } from "@/lib/i18n/I18nProvider";
+import { splitCitedSources } from "@/lib/citations";
 
 const PHASE_LABEL = {
   thinking: "chat.phase.thinking",
@@ -129,10 +131,12 @@ export function AssistantMessage({
   const t = useT();
   const p = message.payload;
   const validNumbers = message.sources.map((s) => s.n);
+  const citedCount = splitCitedSources(message.sources, message.content, p?.cited).cited.length;
   const final = !message.streaming && !!p;
 
   return (
-    <div className="space-y-3" lang={p?.lang ?? message.understanding?.lang}>
+    // Lưu ý pháp lý không lặp lại dưới từng câu trả lời: chỉ một dòng dưới ô nhập (Composer); file xuất vẫn có.
+    <div className="space-y-3" lang={p?.lang ?? message.understanding?.lang} data-answer-final={final ? "" : undefined}>
       {message.streaming && message.understanding?.standalone_question && (
         <p className="text-xs text-fg-muted">
           {t("chat.understood")} <em>{message.understanding.standalone_question}</em>
@@ -233,16 +237,16 @@ export function AssistantMessage({
       {message.sources.length > 0 && (
         <button className="btn-secondary px-3 py-1.5 text-xs" onClick={onShowSources}>
           <BookOpenText className="h-3.5 w-3.5" aria-hidden />
-          {t("chat.showSources", { count: message.sources.length })}
+          {citedCount > 0
+            ? t("chat.showSources", { count: citedCount })
+            : t("chat.showRelatedSources", { count: message.sources.length })}
         </button>
       )}
-
-      {final && <p className="text-xs text-fg-muted">{p.disclaimer || t("common.disclaimerShort")}</p>}
 
       {/* Thao tác */}
       {final && !readOnly && (
         <div className="flex flex-wrap items-center gap-0.5 text-fg-muted">
-          <CopyButton text={message.content} label={t("chat.copyAnswer")} />
+          <CopyButton text={tidyAnswer(message.content)} label={t("chat.copyAnswer")} />
           {onFeedback && (
           <>
           <button

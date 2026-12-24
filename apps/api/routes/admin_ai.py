@@ -2,6 +2,10 @@
 
 Chi phí và tỷ lệ trạng thái đọc từ usage_events (mọi câu hỏi). Độ trễ từng bước, kiểm chứng, fallback đọc từ
 rag_traces (lấy mẫu; tỷ lệ tính có trọng số sample_weight để không lệch về phía lỗi luôn được ghi 100%).
+
+verification_failure_rate: tỷ lệ câu trả lời (có kiểm chứng) mà bản cuối còn >= 1 câu không đạt.
+fallback_rate: tỷ lệ câu trả lời đã gọi model dự phòng (bản nháp đầu fail_ratio > max_fail_ratio), mọi kết quả.
+Định nghĩa đầy đủ và vì sao khác status_mix: docs/api.md, mục quản trị AI.
 """
 from __future__ import annotations
 
@@ -73,6 +77,7 @@ async def overview(request: Request, days: int = Query(7, ge=1, le=90), lowest: 
     ver_w = float(total["ver_w"] or 0)
     return {
         "days": days,
+        "demo_data": request.app.state.settings.demo_data,
         "questions": n_q,
         "cost_usd": round(sum(float(r["cost_usd"] or 0) for r in cost), 6),
         "cost_by_day": [{"day": r["day"].isoformat(), "model": r["model"], "cost_usd": _f(r["cost_usd"]),

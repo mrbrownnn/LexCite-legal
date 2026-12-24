@@ -267,7 +267,10 @@ export function GuestChat() {
         <SourcesPanel
           sources={activeMessage?.sources ?? []}
           cited={activeMessage?.payload?.cited}
+          answer={activeMessage?.content ?? ""}
           focus={focus}
+          autoOpenFirst={!!activeMessage && !activeMessage.streaming}
+          listKey={activeMessage?.key}
           open={panelOpen && !!activeMessage}
           onClose={() => setPanelOpen(false)}
           loading={!!activeMessage?.streaming && activeMessage.sources.length === 0}

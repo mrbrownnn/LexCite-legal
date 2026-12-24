@@ -48,6 +48,8 @@ export const MESSAGE_KEYS = [
   "admin.costByOrg",
   "admin.costToday",
   "admin.createdAt",
+  "admin.demoData",
+  "admin.demoDataHint",
   "admin.enable2fa",
   "admin.evalCandidates",
   "admin.forbidden",
@@ -297,6 +299,7 @@ export const MESSAGE_KEYS = [
   "chat.shareDisabled",
   "chat.shareInfo",
   "chat.shareTitle",
+  "chat.showRelatedSources",
   "chat.showSources",
   "chat.sidebar",
   "chat.sources",
@@ -372,10 +375,9 @@ export const MESSAGE_KEYS = [
   "composer.clearDate",
   "composer.dateButton",
   "composer.dateTitle",
-  "composer.disclaimer",
   "composer.inputLabel",
+  "composer.notice",
   "composer.placeholder",
-  "composer.privacy",
   "composer.send",
   "composer.stop",
   "documents.approve",
@@ -557,6 +559,7 @@ export const MESSAGE_KEYS = [
   "export.heading",
   "export.myDataFilename",
   "export.question",
+  "export.relatedSources",
   "export.sources",
   "faq.a1",
   "faq.a2",
@@ -575,6 +578,7 @@ export const MESSAGE_KEYS = [
   "footer.copyright",
   "footer.navLabel",
   "footer.privacy",
+  "footer.security",
   "footer.status",
   "footer.terms",
   "guest.bannerLabel",
@@ -610,33 +614,65 @@ export const MESSAGE_KEYS = [
   "landing.ask.label",
   "landing.ask.placeholder",
   "landing.ask.submit",
-  "landing.askNow",
+  "landing.aud.answer",
+  "landing.aud.employee.a",
+  "landing.aud.employee.src",
+  "landing.aud.hr.a",
+  "landing.aud.hr.src",
+  "landing.aud.legal.a",
+  "landing.aud.legal.src",
+  "landing.aud.more",
+  "landing.aud.question",
+  "landing.aud.sources",
+  "landing.aud.tax.a",
+  "landing.aud.tax.src",
   "landing.beta",
   "landing.betaNote",
-  "landing.coverage.articles",
-  "landing.coverage.documents",
   "landing.coverage.lead",
-  "landing.coverage.notYet",
   "landing.coverage.notYetBody",
   "landing.coverage.note",
   "landing.coverage.suggest",
-  "landing.coverage.supported",
   "landing.coverage.title",
-  "landing.coverage.unavailable",
-  "landing.coverage.updated",
   "landing.ctaBody",
   "landing.ctaTitle",
-  "landing.demo.answer",
-  "landing.demo.label",
-  "landing.demo.question",
-  "landing.demoCaption",
   "landing.disclaimer",
+  "landing.example.caption",
+  "landing.faq.data.a",
+  "landing.faq.data.q",
   "landing.faq.more",
-  "landing.field.bhxh",
-  "landing.field.lao_dong",
-  "landing.field.mau",
-  "landing.field.thue_tncn",
+  "landing.feature.cite.chip",
+  "landing.feature.cite.path",
+  "landing.feature.cite.pathLabel",
+  "landing.feature.refuse.answer",
+  "landing.feature.refuse.note",
+  "landing.feature.refuse.question",
+  "landing.feature.validity.applies",
+  "landing.feature.validity.from",
+  "landing.feature.validity.notApplies",
+  "landing.feature.validity.question",
+  "landing.feature.validity.range",
+  "landing.feature.validity.v1",
+  "landing.feature.validity.v2",
+  "landing.features.title",
   "landing.headline",
+  "landing.hero.answer",
+  "landing.hero.answerLabel",
+  "landing.hero.cite",
+  "landing.hero.citedLabel",
+  "landing.hero.demoLabel",
+  "landing.hero.fullText",
+  "landing.hero.inForce",
+  "landing.hero.lessText",
+  "landing.hero.notice",
+  "landing.hero.official",
+  "landing.hero.provenance",
+  "landing.hero.question",
+  "landing.hero.questionLabel",
+  "landing.hero.src1.sub",
+  "landing.hero.src1.title",
+  "landing.hero.src2.sub",
+  "landing.hero.src2.title",
+  "landing.hero.verbatim",
   "landing.lead",
   "landing.og.tagline",
   "landing.persona.employee.body",
@@ -662,22 +698,52 @@ export const MESSAGE_KEYS = [
   "landing.personas.lead",
   "landing.personas.title",
   "landing.pricing.lead",
-  "landing.pricing.questions",
   "landing.pricing.title",
-  "landing.principles",
   "landing.privacy.pii.body",
   "landing.privacy.pii.title",
   "landing.privacy.retention.body",
   "landing.privacy.retention.title",
   "landing.privacy.tenant.body",
   "landing.privacy.tenant.title",
-  "landing.privacy.title",
   "landing.privacy.tracking.body",
   "landing.privacy.tracking.title",
   "landing.privacy.training.body",
   "landing.privacy.training.title",
+  "landing.scope.civil",
+  "landing.scope.civil.texts",
+  "landing.scope.col.corpus",
+  "landing.scope.col.field",
+  "landing.scope.col.status",
+  "landing.scope.col.texts",
+  "landing.scope.consumer",
+  "landing.scope.consumer.texts",
+  "landing.scope.counts",
+  "landing.scope.criminal",
+  "landing.scope.criminal.texts",
+  "landing.scope.data",
+  "landing.scope.data.texts",
+  "landing.scope.enterprise",
+  "landing.scope.enterprise.texts",
+  "landing.scope.insurance",
+  "landing.scope.insurance.texts",
+  "landing.scope.labour",
+  "landing.scope.labour.texts",
+  "landing.scope.land",
+  "landing.scope.land.texts",
+  "landing.scope.none",
+  "landing.scope.status.covered",
+  "landing.scope.status.notYet",
+  "landing.scope.status.partial",
+  "landing.scope.tax",
+  "landing.scope.tax.texts",
+  "landing.scope.traffic",
+  "landing.scope.traffic.texts",
   "landing.seePricing",
-  "landing.startFree",
+  "landing.stats.articles",
+  "landing.stats.clauses",
+  "landing.stats.documents",
+  "landing.stats.label",
+  "landing.stats.updated",
   "landing.suggest.body",
   "landing.suggest.prefill",
   "landing.suggest.title",
@@ -691,11 +757,6 @@ export const MESSAGE_KEYS = [
   "landing.trust.validity.title",
   "landing.trust.verify.body",
   "landing.trust.verify.title",
-  "landing.unsupported.criminal",
-  "landing.unsupported.enterprise",
-  "landing.unsupported.family",
-  "landing.unsupported.land",
-  "landing.unsupported.otherTax",
   "legal.draftNotice",
   "login.forgot",
   "login.noAccount",
@@ -771,8 +832,10 @@ export const MESSAGE_KEYS = [
   "plan.value.days",
   "plan.value.documents",
   "plan.value.forever",
-  "plan.value.people",
+  "plan.value.oneUser",
   "plan.value.perMinute",
+  "plan.value.unlimitedUsers",
+  "plan.value.users",
   "pricing.benefit",
   "pricing.compare",
   "pricing.contact",
@@ -783,7 +846,6 @@ export const MESSAGE_KEYS = [
   "pricing.fallback",
   "pricing.footnote",
   "pricing.perMonth",
-  "pricing.popular",
   "pricing.redirecting",
   "pricing.subtitle",
   "pricing.title",
@@ -845,6 +907,10 @@ export const MESSAGE_KEYS = [
   "sales.sentTitle",
   "sales.submit",
   "sales.teamSize",
+  "security.answers",
+  "security.data",
+  "security.lead",
+  "security.title",
   "sessions.active",
   "sessions.browser",
   "sessions.browserOn",
@@ -879,14 +945,17 @@ export const MESSAGE_KEYS = [
   "sources.amendments.replaced",
   "sources.amendments.title",
   "sources.cardLabel",
+  "sources.citedGroup",
   "sources.close",
   "sources.collapse",
   "sources.empty",
   "sources.expand",
+  "sources.moreActions",
   "sources.noFullText",
   "sources.ocrBadge",
   "sources.ocrHint",
   "sources.openOriginal",
+  "sources.relatedGroup",
   "sources.title",
   "sources.watch",
   "status.allOk",
@@ -1029,6 +1098,8 @@ export type MessageParams = {
   "admin.costByOrg": null;
   "admin.costToday": null;
   "admin.createdAt": null;
+  "admin.demoData": null;
+  "admin.demoDataHint": null;
   "admin.enable2fa": null;
   "admin.evalCandidates": null;
   "admin.forbidden": null;
@@ -1278,6 +1349,7 @@ export type MessageParams = {
   "chat.shareDisabled": null;
   "chat.shareInfo": null;
   "chat.shareTitle": null;
+  "chat.showRelatedSources": { count: string | number };
   "chat.showSources": { count: string | number };
   "chat.sidebar": null;
   "chat.sources": null;
@@ -1353,10 +1425,9 @@ export type MessageParams = {
   "composer.clearDate": null;
   "composer.dateButton": null;
   "composer.dateTitle": null;
-  "composer.disclaimer": null;
   "composer.inputLabel": null;
+  "composer.notice": null;
   "composer.placeholder": null;
-  "composer.privacy": null;
   "composer.send": null;
   "composer.stop": null;
   "documents.approve": null;
@@ -1538,6 +1609,7 @@ export type MessageParams = {
   "export.heading": null;
   "export.myDataFilename": null;
   "export.question": null;
+  "export.relatedSources": null;
   "export.sources": null;
   "faq.a1": null;
   "faq.a2": null;
@@ -1556,6 +1628,7 @@ export type MessageParams = {
   "footer.copyright": { year: string | number };
   "footer.navLabel": null;
   "footer.privacy": null;
+  "footer.security": null;
   "footer.status": null;
   "footer.terms": null;
   "guest.bannerLabel": null;
@@ -1591,33 +1664,65 @@ export type MessageParams = {
   "landing.ask.label": null;
   "landing.ask.placeholder": null;
   "landing.ask.submit": null;
-  "landing.askNow": null;
+  "landing.aud.answer": null;
+  "landing.aud.employee.a": null;
+  "landing.aud.employee.src": null;
+  "landing.aud.hr.a": null;
+  "landing.aud.hr.src": null;
+  "landing.aud.legal.a": null;
+  "landing.aud.legal.src": null;
+  "landing.aud.more": null;
+  "landing.aud.question": null;
+  "landing.aud.sources": null;
+  "landing.aud.tax.a": null;
+  "landing.aud.tax.src": null;
   "landing.beta": null;
   "landing.betaNote": null;
-  "landing.coverage.articles": null;
-  "landing.coverage.documents": null;
   "landing.coverage.lead": null;
-  "landing.coverage.notYet": null;
   "landing.coverage.notYetBody": null;
   "landing.coverage.note": null;
   "landing.coverage.suggest": null;
-  "landing.coverage.supported": null;
   "landing.coverage.title": null;
-  "landing.coverage.unavailable": null;
-  "landing.coverage.updated": null;
   "landing.ctaBody": null;
   "landing.ctaTitle": null;
-  "landing.demo.answer": null;
-  "landing.demo.label": null;
-  "landing.demo.question": null;
-  "landing.demoCaption": null;
   "landing.disclaimer": null;
+  "landing.example.caption": { date: string | number };
+  "landing.faq.data.a": null;
+  "landing.faq.data.q": null;
   "landing.faq.more": null;
-  "landing.field.bhxh": null;
-  "landing.field.lao_dong": null;
-  "landing.field.mau": null;
-  "landing.field.thue_tncn": null;
+  "landing.feature.cite.chip": null;
+  "landing.feature.cite.path": null;
+  "landing.feature.cite.pathLabel": null;
+  "landing.feature.refuse.answer": null;
+  "landing.feature.refuse.note": null;
+  "landing.feature.refuse.question": null;
+  "landing.feature.validity.applies": null;
+  "landing.feature.validity.from": { from: string | number };
+  "landing.feature.validity.notApplies": null;
+  "landing.feature.validity.question": null;
+  "landing.feature.validity.range": { from: string | number; to: string | number };
+  "landing.feature.validity.v1": null;
+  "landing.feature.validity.v2": null;
+  "landing.features.title": null;
   "landing.headline": null;
+  "landing.hero.answer": null;
+  "landing.hero.answerLabel": null;
+  "landing.hero.cite": { n: string | number; title: string | number };
+  "landing.hero.citedLabel": null;
+  "landing.hero.demoLabel": null;
+  "landing.hero.fullText": { n: string | number };
+  "landing.hero.inForce": { date: string | number };
+  "landing.hero.lessText": null;
+  "landing.hero.notice": null;
+  "landing.hero.official": null;
+  "landing.hero.provenance": { date: string | number };
+  "landing.hero.question": null;
+  "landing.hero.questionLabel": null;
+  "landing.hero.src1.sub": null;
+  "landing.hero.src1.title": null;
+  "landing.hero.src2.sub": null;
+  "landing.hero.src2.title": null;
+  "landing.hero.verbatim": null;
   "landing.lead": null;
   "landing.og.tagline": null;
   "landing.persona.employee.body": null;
@@ -1643,22 +1748,52 @@ export type MessageParams = {
   "landing.personas.lead": null;
   "landing.personas.title": null;
   "landing.pricing.lead": null;
-  "landing.pricing.questions": { n: string | number };
   "landing.pricing.title": null;
-  "landing.principles": null;
   "landing.privacy.pii.body": null;
   "landing.privacy.pii.title": null;
   "landing.privacy.retention.body": null;
   "landing.privacy.retention.title": null;
   "landing.privacy.tenant.body": null;
   "landing.privacy.tenant.title": null;
-  "landing.privacy.title": null;
   "landing.privacy.tracking.body": null;
   "landing.privacy.tracking.title": null;
   "landing.privacy.training.body": null;
   "landing.privacy.training.title": null;
+  "landing.scope.civil": null;
+  "landing.scope.civil.texts": null;
+  "landing.scope.col.corpus": null;
+  "landing.scope.col.field": null;
+  "landing.scope.col.status": null;
+  "landing.scope.col.texts": null;
+  "landing.scope.consumer": null;
+  "landing.scope.consumer.texts": null;
+  "landing.scope.counts": { articles: string | number; documents: string | number };
+  "landing.scope.criminal": null;
+  "landing.scope.criminal.texts": null;
+  "landing.scope.data": null;
+  "landing.scope.data.texts": null;
+  "landing.scope.enterprise": null;
+  "landing.scope.enterprise.texts": null;
+  "landing.scope.insurance": null;
+  "landing.scope.insurance.texts": null;
+  "landing.scope.labour": null;
+  "landing.scope.labour.texts": null;
+  "landing.scope.land": null;
+  "landing.scope.land.texts": null;
+  "landing.scope.none": null;
+  "landing.scope.status.covered": null;
+  "landing.scope.status.notYet": null;
+  "landing.scope.status.partial": null;
+  "landing.scope.tax": null;
+  "landing.scope.tax.texts": null;
+  "landing.scope.traffic": null;
+  "landing.scope.traffic.texts": null;
   "landing.seePricing": null;
-  "landing.startFree": null;
+  "landing.stats.articles": null;
+  "landing.stats.clauses": null;
+  "landing.stats.documents": null;
+  "landing.stats.label": null;
+  "landing.stats.updated": null;
   "landing.suggest.body": null;
   "landing.suggest.prefill": null;
   "landing.suggest.title": null;
@@ -1672,11 +1807,6 @@ export type MessageParams = {
   "landing.trust.validity.title": null;
   "landing.trust.verify.body": null;
   "landing.trust.verify.title": null;
-  "landing.unsupported.criminal": null;
-  "landing.unsupported.enterprise": null;
-  "landing.unsupported.family": null;
-  "landing.unsupported.land": null;
-  "landing.unsupported.otherTax": null;
   "legal.draftNotice": null;
   "login.forgot": null;
   "login.noAccount": null;
@@ -1752,8 +1882,10 @@ export type MessageParams = {
   "plan.value.days": { n: string | number };
   "plan.value.documents": { n: string | number };
   "plan.value.forever": null;
-  "plan.value.people": { n: string | number };
+  "plan.value.oneUser": null;
   "plan.value.perMinute": { n: string | number };
+  "plan.value.unlimitedUsers": null;
+  "plan.value.users": { n: string | number };
   "pricing.benefit": null;
   "pricing.compare": null;
   "pricing.contact": null;
@@ -1764,7 +1896,6 @@ export type MessageParams = {
   "pricing.fallback": null;
   "pricing.footnote": null;
   "pricing.perMonth": null;
-  "pricing.popular": null;
   "pricing.redirecting": null;
   "pricing.subtitle": null;
   "pricing.title": null;
@@ -1826,6 +1957,10 @@ export type MessageParams = {
   "sales.sentTitle": null;
   "sales.submit": null;
   "sales.teamSize": null;
+  "security.answers": null;
+  "security.data": null;
+  "security.lead": null;
+  "security.title": null;
   "sessions.active": null;
   "sessions.browser": null;
   "sessions.browserOn": { browser: string | number; os: string | number };
@@ -1860,14 +1995,17 @@ export type MessageParams = {
   "sources.amendments.replaced": null;
   "sources.amendments.title": null;
   "sources.cardLabel": { citation: string | number; n: string | number };
+  "sources.citedGroup": { count: string | number };
   "sources.close": null;
   "sources.collapse": null;
   "sources.empty": null;
   "sources.expand": null;
+  "sources.moreActions": null;
   "sources.noFullText": null;
   "sources.ocrBadge": null;
   "sources.ocrHint": null;
   "sources.openOriginal": null;
+  "sources.relatedGroup": { count: string | number };
   "sources.title": null;
   "sources.watch": null;
   "status.allOk": null;
