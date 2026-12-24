@@ -73,7 +73,8 @@ def test_understand_prompt_covers_schema_fields():
 
 def test_prompts_compact():
     assert len(SYSTEM_ANSWER) < 2500 and len(SYSTEM_UNDERSTAND) < 3200 and len(SYSTEM_SUMMARIZE) < 600
-    assert len(SYSTEM_ANSWER_EN) < 3600 and len(SYSTEM_SUMMARIZE_EN) < 600
+    # EN dài hơn: thêm quy tắc nguồn do hệ thống tìm, dòng [[NO_BASIS]] và mức tiền đã điều chỉnh (24/12/2026).
+    assert len(SYSTEM_ANSWER_EN) < 3900 and len(SYSTEM_SUMMARIZE_EN) < 600
 
 
 def test_system_prompt_per_language():

@@ -301,7 +301,8 @@ export function useChat(routeId: string | null, cb: Callbacks, transport: ChatTr
                 id: f.message_id,
                 content: f.answer ?? m.content,
                 payload: f,
-                sources: f.sources?.length ? f.sources : m.sources,
+                // no_basis: final không kèm nguồn thì bỏ các nguồn đã hiện trong lúc tìm (không liên quan câu hỏi).
+                sources: f.sources?.length || f.status === "no_basis" ? (f.sources ?? []) : m.sources,
                 streaming: false,
                 phase: undefined,
               }));
