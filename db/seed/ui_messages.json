@@ -187,6 +187,14 @@
     "en": "Created",
     "vi": "Tạo lúc"
   },
+  "admin.demoData": {
+    "en": "Demo data",
+    "vi": "Dữ liệu mẫu"
+  },
+  "admin.demoDataHint": {
+    "en": "This environment runs on seed data; the figures are not real usage.",
+    "vi": "Môi trường này chạy trên dữ liệu mẫu (seed); số liệu không phải lượt dùng thật."
+  },
   "admin.enable2fa": {
     "en": "Enable 2FA on the Account page",
     "vi": "Bật 2FA trong trang Tài khoản"
@@ -1487,21 +1495,17 @@
     "en": "As-of date",
     "vi": "Ngày áp dụng"
   },
-  "composer.disclaimer": {
-    "en": "For reference only, not legal advice. Check the sources before relying on it.",
-    "vi": "Thông tin tham khảo, không thay thế tư vấn pháp lý. Hãy kiểm tra nguồn trước khi sử dụng."
-  },
   "composer.inputLabel": {
     "en": "Your legal question",
     "vi": "Câu hỏi pháp luật của bạn"
   },
+  "composer.notice": {
+    "en": "For reference only, not legal advice · English text is an unofficial translation · Don't enter sensitive data",
+    "vi": "Chỉ để tham khảo, không thay thế tư vấn pháp lý · Bản tiếng Anh không chính thức · Không nhập dữ liệu nhạy cảm"
+  },
   "composer.placeholder": {
     "en": "Ask about Vietnamese law… (Enter to send, Shift+Enter for a new line)",
     "vi": "Hỏi mình về pháp luật Việt Nam… (Enter để gửi, Shift+Enter xuống dòng)"
-  },
-  "composer.privacy": {
-    "en": "Don't enter sensitive personal data (ID numbers, phone numbers, bank accounts).",
-    "vi": "Đừng nhập dữ liệu cá nhân nhạy cảm (số CCCD, số điện thoại, số tài khoản ngân hàng)."
   },
   "composer.send": {
     "en": "Send question",
@@ -3087,13 +3091,21 @@
     "en": "Forever",
     "vi": "Vĩnh viễn"
   },
-  "plan.value.people": {
-    "en": "up to {n}",
-    "vi": "{n} người"
+  "plan.value.oneUser": {
+    "en": "1 user",
+    "vi": "1 người dùng"
   },
   "plan.value.perMinute": {
     "en": "{n} questions/min",
     "vi": "{n} câu/phút"
+  },
+  "plan.value.unlimitedUsers": {
+    "en": "Unlimited users",
+    "vi": "Không giới hạn người dùng"
+  },
+  "plan.value.users": {
+    "en": "Up to {n} users",
+    "vi": "Tối đa {n} người dùng"
   },
   "pricing.benefit": {
     "en": "Benefit",
@@ -3134,10 +3146,6 @@
   "pricing.perMonth": {
     "en": "/ month",
     "vi": "/ tháng"
-  },
-  "pricing.popular": {
-    "en": "Most popular",
-    "vi": "Phổ biến nhất"
   },
   "pricing.redirecting": {
     "en": "Redirecting to checkout…",
@@ -3538,6 +3546,10 @@
   "sources.expand": {
     "en": "Show full Article",
     "vi": "Xem toàn văn Điều"
+  },
+  "sources.moreActions": {
+    "en": "More actions",
+    "vi": "Thao tác khác"
   },
   "sources.noFullText": {
     "en": "(Full text not available)",

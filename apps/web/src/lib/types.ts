@@ -166,6 +166,8 @@ export type ApiKey = {
 };
 
 export type AdminStats = {
+  /** Số liệu là dữ liệu mẫu (seed): hiện nhãn "Demo data". */
+  demo_data?: boolean;
   users: number;
   orgs: number;
   paying_orgs: number;
@@ -258,6 +260,7 @@ export type AiTraceBrief = {
 };
 export type AiOverview = {
   days: number;
+  demo_data?: boolean;
   questions: number;
   cost_usd: number;
   cost_by_day: { day: string; model: string; cost_usd: number; questions: number }[];

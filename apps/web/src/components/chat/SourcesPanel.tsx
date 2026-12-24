@@ -13,13 +13,17 @@ type Props = {
   /** Văn bản câu trả lời: nguồn có [n] trong đó là nguồn được trích. */
   answer?: string;
   focus: { n: number; key: number } | null;
+  /** Câu trả lời đã hoàn tất: tự mở toàn văn nguồn đầu tiên của nhóm "Được trích". */
+  autoOpenFirst?: boolean;
+  /** Đổi khi chuyển sang câu trả lời khác để thẻ nguồn khởi tạo lại trạng thái mở/đóng. */
+  listKey?: string;
   open: boolean;
   onClose: () => void;
   onWatch?: (s: Source) => void;
   loading?: boolean;
 };
 
-function List({ sources, cited, answer, focus, onWatch, loading }: Omit<Props, "open" | "onClose">) {
+function List({ sources, cited, answer, focus, autoOpenFirst, listKey, onWatch, loading }: Omit<Props, "open" | "onClose">) {
   const t = useT();
   const relatedId = useId();
   const split = splitCitedSources(sources, answer ?? "", cited);
@@ -42,11 +46,13 @@ function List({ sources, cited, answer, focus, onWatch, loading }: Omit<Props, "
   if (sources.length === 0) {
     return <p className="text-sm text-fg-muted">{t("sources.empty")}</p>;
   }
+  const autoOpenN = autoOpenFirst ? (split.cited[0]?.n ?? null) : null;
   const card = (s: Source, isCited: boolean) => (
     <SourceCard
-      key={`${s.n}-${s.dieu_id}`}
+      key={`${listKey ?? ""}-${s.n}-${s.dieu_id}`}
       source={s}
       flashKey={focus?.n === s.n ? focus.key : undefined}
+      autoOpen={autoOpenN === s.n}
       onWatch={onWatch}
       cited={isCited}
     />

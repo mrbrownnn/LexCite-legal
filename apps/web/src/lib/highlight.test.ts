@@ -52,3 +52,33 @@ describe("highlightSegments", () => {
     expect(highlightSegments("", ["x"])).toEqual([{ text: "", mark: false }]);
   });
 });
+
+describe("point chunks (clause header + point)", () => {
+  const ART48 =
+    "Điều 48. Nguyên tắc giảm trừ gia cảnh\n" +
+    "1. Giảm trừ gia cảnh cho bản thân người nộp thuế.\n" +
+    "2. Giảm trừ gia cảnh cho người phụ thuộc\n" +
+    "a) Người nộp thuế được tính giảm trừ cho người phụ thuộc;\n" +
+    "b) Khi người nộp thuế đăng ký người phụ thuộc;\n" +
+    "c) Trường hợp nhiều người nộp thuế có chung người phụ thuộc.";
+
+  it("marks the clause header and the cited point, not the points in between", () => {
+    const segs = highlightSegments(ART48, [
+      "2. Giảm trừ gia cảnh cho người phụ thuộc\nc) Trường hợp nhiều người nộp thuế có chung người phụ thuộc.",
+    ]);
+    expect(segs.filter((s) => s.mark).map((s) => s.text)).toEqual([
+      "2. Giảm trừ gia cảnh cho người phụ thuộc",
+      "c) Trường hợp nhiều người nộp thuế có chung người phụ thuộc.",
+    ]);
+  });
+
+  it("marks nothing when one line of the passage is not in the article", () => {
+    const segs = highlightSegments(ART48, ["2. Giảm trừ gia cảnh cho người phụ thuộc\nd) Điểm không có trong Điều."]);
+    expect(segs.some((s) => s.mark)).toBe(false);
+  });
+
+  it("does not match lines out of order", () => {
+    const segs = highlightSegments(ART48, ["c) Trường hợp nhiều người nộp thuế\n2. Giảm trừ gia cảnh cho người phụ thuộc"]);
+    expect(segs.some((s) => s.mark)).toBe(false);
+  });
+});

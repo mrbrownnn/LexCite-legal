@@ -48,6 +48,8 @@ export const MESSAGE_KEYS = [
   "admin.costByOrg",
   "admin.costToday",
   "admin.createdAt",
+  "admin.demoData",
+  "admin.demoDataHint",
   "admin.enable2fa",
   "admin.evalCandidates",
   "admin.forbidden",
@@ -373,10 +375,9 @@ export const MESSAGE_KEYS = [
   "composer.clearDate",
   "composer.dateButton",
   "composer.dateTitle",
-  "composer.disclaimer",
   "composer.inputLabel",
+  "composer.notice",
   "composer.placeholder",
-  "composer.privacy",
   "composer.send",
   "composer.stop",
   "documents.approve",
@@ -773,8 +774,10 @@ export const MESSAGE_KEYS = [
   "plan.value.days",
   "plan.value.documents",
   "plan.value.forever",
-  "plan.value.people",
+  "plan.value.oneUser",
   "plan.value.perMinute",
+  "plan.value.unlimitedUsers",
+  "plan.value.users",
   "pricing.benefit",
   "pricing.compare",
   "pricing.contact",
@@ -785,7 +788,6 @@ export const MESSAGE_KEYS = [
   "pricing.fallback",
   "pricing.footnote",
   "pricing.perMonth",
-  "pricing.popular",
   "pricing.redirecting",
   "pricing.subtitle",
   "pricing.title",
@@ -886,6 +888,7 @@ export const MESSAGE_KEYS = [
   "sources.collapse",
   "sources.empty",
   "sources.expand",
+  "sources.moreActions",
   "sources.noFullText",
   "sources.ocrBadge",
   "sources.ocrHint",
@@ -1033,6 +1036,8 @@ export type MessageParams = {
   "admin.costByOrg": null;
   "admin.costToday": null;
   "admin.createdAt": null;
+  "admin.demoData": null;
+  "admin.demoDataHint": null;
   "admin.enable2fa": null;
   "admin.evalCandidates": null;
   "admin.forbidden": null;
@@ -1358,10 +1363,9 @@ export type MessageParams = {
   "composer.clearDate": null;
   "composer.dateButton": null;
   "composer.dateTitle": null;
-  "composer.disclaimer": null;
   "composer.inputLabel": null;
+  "composer.notice": null;
   "composer.placeholder": null;
-  "composer.privacy": null;
   "composer.send": null;
   "composer.stop": null;
   "documents.approve": null;
@@ -1758,8 +1762,10 @@ export type MessageParams = {
   "plan.value.days": { n: string | number };
   "plan.value.documents": { n: string | number };
   "plan.value.forever": null;
-  "plan.value.people": { n: string | number };
+  "plan.value.oneUser": null;
   "plan.value.perMinute": { n: string | number };
+  "plan.value.unlimitedUsers": null;
+  "plan.value.users": { n: string | number };
   "pricing.benefit": null;
   "pricing.compare": null;
   "pricing.contact": null;
@@ -1770,7 +1776,6 @@ export type MessageParams = {
   "pricing.fallback": null;
   "pricing.footnote": null;
   "pricing.perMonth": null;
-  "pricing.popular": null;
   "pricing.redirecting": null;
   "pricing.subtitle": null;
   "pricing.title": null;
@@ -1871,6 +1876,7 @@ export type MessageParams = {
   "sources.collapse": null;
   "sources.empty": null;
   "sources.expand": null;
+  "sources.moreActions": null;
   "sources.noFullText": null;
   "sources.ocrBadge": null;
   "sources.ocrHint": null;

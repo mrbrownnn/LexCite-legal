@@ -90,6 +90,8 @@ export function SharedConversationView({ token }: { token: string }) {
           cited={active?.payload?.cited}
           answer={active?.content ?? ""}
           focus={focus}
+          autoOpenFirst={!!active && !active.streaming}
+          listKey={active?.key}
           open={panelOpen && !!active}
           onClose={() => setPanelOpen(false)}
         />
@@ -101,6 +103,8 @@ export function SharedConversationView({ token }: { token: string }) {
           cited={active?.payload?.cited}
           answer={active?.content ?? ""}
           focus={focus}
+          autoOpenFirst={!!active && !active.streaming}
+          listKey={active?.key}
           open={panelOpen && !!active}
           onClose={() => setPanelOpen(false)}
         />

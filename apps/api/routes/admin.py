@@ -41,7 +41,7 @@ async def stats(request: Request):
         days = await conn.fetch(f"SELECT {VN_DAY} AS day, sum(cost_usd) AS cost_usd, count(*) AS questions "
                                 f"FROM usage_events WHERE created_at > now() - interval '30 days' GROUP BY 1 ORDER BY 1")
     return {"users": users, "orgs": orgs, "paying_orgs": paying, "questions_today": today["q"],
-            "cost_today_usd": float(today["c"]),
+            "cost_today_usd": float(today["c"]), "demo_data": request.app.state.settings.demo_data,
             "cost_by_day": [{"day": d["day"].isoformat(), "cost_usd": float(d["cost_usd"]), "questions": d["questions"]}
                             for d in days]}
 

@@ -8,6 +8,7 @@ from functools import lru_cache
 from xml.sax.saxutils import escape
 
 from apps.api.i18n import tr
+from core.i18n_messages import msg
 
 FONT_CANDIDATES = [
     os.getenv("PDF_FONT_PATH", ""),
@@ -39,6 +40,11 @@ def _pdf_font() -> str:
 
 def _clean_answer(text: str) -> str:
     return text.replace("**", "")
+
+
+def _disclaimer(final: dict, lang: str) -> str:
+    """Lưu ý pháp lý luôn có trong file xuất (giao diện chỉ hiện một dòng dưới ô nhập, không kèm từng câu trả lời)."""
+    return final.get("disclaimer") or msg("disclaimer", lang)
 
 
 def split_sources(final: dict) -> tuple[list[dict], list[dict]]:
@@ -92,8 +98,7 @@ def export_pdf(question: str, final: dict, lang: str = "vi") -> bytes:
             story.append(para(_source_line(s)))
             if s.get("url"):
                 story.append(para(s["url"], small))
-    if final.get("disclaimer"):
-        story += [Spacer(1, 8), para(final["disclaimer"], small)]
+    story += [Spacer(1, 8), para(_disclaimer(final, lang), small)]
     doc.build(story)
     return buf.getvalue()
 
@@ -115,8 +120,7 @@ def export_docx(question: str, final: dict, lang: str = "vi") -> bytes:
         d.add_heading(tr(key, lang), level=2)
         for s in group:
             d.add_paragraph(_source_line(s) + (f" ({s['url']})" if s.get("url") else ""))
-    if final.get("disclaimer"):
-        d.add_paragraph().add_run(final["disclaimer"]).italic = True
+    d.add_paragraph().add_run(_disclaimer(final, lang)).italic = True
     buf = io.BytesIO()
     d.save(buf)
     return buf.getvalue()
