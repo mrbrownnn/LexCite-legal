@@ -23,7 +23,7 @@ from collections.abc import Iterable
 from dataclasses import replace
 from datetime import date
 
-from core.models import Document, Edge, EdgeType, ValidityStatus
+from core.models import DocType, Document, Edge, EdgeType, ValidityStatus
 
 # trường manifest -> (loại cạnh, văn bản này là nguồn?)
 RELATION_FIELDS: dict[str, tuple[EdgeType, bool]] = {
@@ -76,6 +76,19 @@ def _contradicts(e: Edge, docs: dict[str, Document], today: date) -> bool:
     return False
 
 
+# Văn bản dưới luật do Chính phủ / bộ ban hành (Nghị định, Quyết định, Thông tư) không sửa đổi hay bãi bỏ văn bản
+# có thứ bậc cao hơn (Luật, Nghị quyết của Quốc hội). Cạnh như vậy là trích nhầm đích (câu "Bổ sung giá đất ... quy
+# định tại khoản 6 Điều 3 của Nghị quyết số 254/2025/QH15" trong NĐ 49/2026).
+_SUBORDINATE = {DocType.NGHI_DINH, DocType.QUYET_DINH, DocType.THONG_TU}
+
+
+def _below_target(e: Edge, docs: dict[str, Document]) -> bool:
+    if e.type not in (EdgeType.SUA_DOI_BO_SUNG, EdgeType.BAI_BO, EdgeType.THAY_THE) or e.method == "manifest":
+        return False
+    src, dst = docs.get(_doc_of(e.src)), docs.get(_doc_of(e.dst))
+    return src is not None and dst is not None and src.doc_type in _SUBORDINATE and dst.rank < src.rank
+
+
 def reconcile(docs: dict[str, Document], edges: list[Edge], uncertain: list[Edge],
               today: date | None = None) -> tuple[list[Edge], list[Edge]]:
     today = today or date.today()
@@ -83,7 +96,10 @@ def reconcile(docs: dict[str, Document], edges: list[Edge], uncertain: list[Edge
     unc = list(uncertain)
     for e in edges:
         whole_doc = e.type == EdgeType.THAY_THE or (e.type == EdgeType.BAI_BO and e.dst in docs)
-        if whole_doc and _contradicts(e, docs, today):
+        if _below_target(e, docs):
+            unc.append(replace(e, confidence=min(e.confidence, 0.3),
+                               evidence=f"{e.evidence} [văn bản cấp thấp hơn không sửa đổi / bãi bỏ {_doc_of(e.dst)}]"))
+        elif whole_doc and _contradicts(e, docs, today):
             unc.append(replace(e, confidence=min(e.confidence, 0.3),
                                evidence=f"{e.evidence} [mâu thuẫn metadata chính thức của {e.dst}]"))
         else:
