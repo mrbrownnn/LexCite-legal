@@ -54,6 +54,7 @@ async def test_admin_requires_2fa(app, client):
     h = bearer(r.json()["access_token"])
     r = await client.get("/api/v1/admin/stats", headers=h)
     assert r.status_code == 200 and r.json()["users"] >= 1 and "cost_by_day" in r.json()
+    assert isinstance(r.json()["demo_data"], bool)
     r = await client.get("/api/v1/admin/users", headers=h, params={"q": u["email"]})
     assert r.status_code == 200 and r.json()[0]["email"] == u["email"]
     assert (await client.get("/api/v1/admin/costs?days=30", headers=h)).status_code == 200

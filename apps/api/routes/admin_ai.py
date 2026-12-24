@@ -73,6 +73,7 @@ async def overview(request: Request, days: int = Query(7, ge=1, le=90), lowest: 
     ver_w = float(total["ver_w"] or 0)
     return {
         "days": days,
+        "demo_data": request.app.state.settings.demo_data,
         "questions": n_q,
         "cost_usd": round(sum(float(r["cost_usd"] or 0) for r in cost), 6),
         "cost_by_day": [{"day": r["day"].isoformat(), "model": r["model"], "cost_usd": _f(r["cost_usd"]),

@@ -96,8 +96,9 @@ async def test_admin_ai_endpoints_authz(app, client):
     assert r.status_code == 200, r.text
     data = r.json()
     for key in ("cost_by_day", "status_mix", "stage_latency_ms", "verification_failure_rate", "lowest_scoring",
-                "latency_ms", "fallback_rate"):
+                "latency_ms", "fallback_rate", "demo_data"):
         assert key in data
+    assert isinstance(data["demo_data"], bool)
     assert any(s["stage"] == "understand" for s in data["stage_latency_ms"])
     assert any(t["id"] == tid for t in data["lowest_scoring"])
 
