@@ -124,3 +124,13 @@ def test_format_sources_matches_offline_parser():
     block = format_sources([("khoản 1 Điều 35 BLLĐ", "Còn hiệu lực", "Điều 35. Quyền ...\n1. Người lao động")])
     assert block.startswith('<nguon so="1" trich_dan="khoản 1 Điều 35 BLLĐ" hieu_luc="Còn hiệu lực">')
     assert RE_SOURCE.findall(block)[0][0] == "1"
+
+
+def test_answer_prompts_style_rules():
+    """Giao diện đã có dòng lưu ý dưới ô nhập: prompt không yêu cầu model tự viết câu lưu ý; không lặp tóm tắt; "6", không "06"."""
+    en, vi = SYSTEM_ANSWER_EN, SYSTEM_ANSWER
+    assert "Add one short sentence noting" not in en
+    assert "Do not add a disclaimer" in en
+    assert '"6 months"' in en and '"06 months"' in en and "do not repeat the opening answer" in en
+    assert '"6 tháng"' in vi and "không lặp lại câu trả lời mở đầu" in vi
+    assert "Không tự viết câu lưu ý pháp lý" in vi
