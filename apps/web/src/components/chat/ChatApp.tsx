@@ -22,7 +22,7 @@ import { Spinner } from "@/components/ui/Spinner";
 import { copyText, CopyButton } from "@/components/ui/CopyButton";
 import { Modal } from "@/components/ui/Modal";
 import { useToast } from "@/components/ui/Toast";
-import { displayCitation } from "@/lib/citations";
+import { displayCitation, firstCitedSource } from "@/lib/citations";
 import { Logo } from "@/components/site/Logo";
 import { useI18n } from "@/lib/i18n/I18nProvider";
 
@@ -344,7 +344,10 @@ export function ChatApp() {
           <div className="md:hidden">
             <Logo href="/chat" />
           </div>
-          <h1 className="hidden min-w-0 flex-1 truncate text-sm font-medium md:block">
+          <h1
+            className="hidden min-w-0 flex-1 truncate text-sm font-medium md:block"
+            title={chat.title || undefined}
+          >
             {chat.title || t("chat.newConversation")}
           </h1>
           <div className="ml-auto flex items-center gap-1">
@@ -471,6 +474,8 @@ export function ChatApp() {
             sources={activeMessage?.sources ?? []}
             cited={activeMessage?.payload?.cited}
             focus={focus}
+            autoOpenN={activeMessage && !activeMessage.streaming ? firstCitedSource(activeMessage.content, activeMessage.sources) : null}
+            listKey={activeMessage?.key}
             open={panelOpen && !!activeMessage}
             onClose={() => setPanelOpen(false)}
             onWatch={handleWatch}

@@ -6,6 +6,7 @@ import { api, ApiError, errorMessage } from "@/lib/api";
 import type { SharedConversation } from "@/lib/types";
 import { fromServerMessage } from "@/components/chat/useChat";
 import { AssistantMessage, UserMessage } from "@/components/chat/MessageView";
+import { firstCitedSource } from "@/lib/citations";
 import { SourcesPanel } from "@/components/chat/SourcesPanel";
 import { Alert } from "@/components/ui/Alert";
 import { Spinner } from "@/components/ui/Spinner";
@@ -89,6 +90,8 @@ export function SharedConversationView({ token }: { token: string }) {
           sources={active?.sources ?? []}
           cited={active?.payload?.cited}
           focus={focus}
+          autoOpenN={active && !active.streaming ? firstCitedSource(active.content, active.sources) : null}
+          listKey={active?.key}
           open={panelOpen && !!active}
           onClose={() => setPanelOpen(false)}
         />
@@ -99,6 +102,8 @@ export function SharedConversationView({ token }: { token: string }) {
           sources={active?.sources ?? []}
           cited={active?.payload?.cited}
           focus={focus}
+          autoOpenN={active && !active.streaming ? firstCitedSource(active.content, active.sources) : null}
+          listKey={active?.key}
           open={panelOpen && !!active}
           onClose={() => setPanelOpen(false)}
         />

@@ -36,7 +36,36 @@ function normalizeNeedle(s: string): string {
   return normalize(s.normalize("NFC").trim()).norm;
 }
 
-/** Tìm các khoảng [start, end) (theo chuỗi đã NFC) cần tô sáng, đã gộp phần chồng lấn. */
+function rangeAt(src: string, map: number[], at: number, len: number): [number, number] {
+  const start = map[at];
+  const lastOrig = map[at + len - 1];
+  const cp = src.codePointAt(lastOrig)!;
+  return [start, lastOrig + String.fromCodePoint(cp).length];
+}
+
+/**
+ * Đoạn trích gồm nhiều dòng không liền nhau trong toàn văn, ví dụ chunk của một điểm:
+ * "2. Giảm trừ gia cảnh cho người phụ thuộc\nc) Trường hợp ..." (giữa khoản 2 và điểm c còn điểm a, b).
+ * Chỉ tô khi mọi dòng đều tìm thấy đúng nguyên văn và theo đúng thứ tự; thiếu một dòng thì không tô gì.
+ */
+function orderedLines(src: string, norm: string, map: number[], h: string): [number, number][] {
+  const lines = h
+    .split(/\n+/)
+    .map(normalizeNeedle)
+    .filter((l) => l.length >= 2);
+  if (lines.length < 2) return [];
+  const out: [number, number][] = [];
+  let from = 0;
+  for (const line of lines) {
+    const at = norm.indexOf(line, from);
+    if (at === -1) return [];
+    out.push(rangeAt(src, map, at, line.length));
+    from = at + line.length;
+  }
+  return out;
+}
+
+/** Tìm các khoảng [start, end) (theo chuỗi đã NFC) cần tô sáng, đã gộp phần chồng lấn. Chỉ khớp nguyên văn. */
 export function findHighlightRanges(text: string, highlights: readonly string[]): [number, number][] {
   const src = text.normalize("NFC");
   const { norm, map } = normalize(src);
@@ -46,17 +75,15 @@ export function findHighlightRanges(text: string, highlights: readonly string[])
     const needle = normalizeNeedle(h);
     if (needle.length < 2) continue;
     let from = 0;
+    let found = false;
     for (;;) {
       const at = norm.indexOf(needle, from);
       if (at === -1) break;
-      const start = map[at];
-      const lastIdx = at + needle.length - 1;
-      const lastOrig = map[lastIdx];
-      const cp = src.codePointAt(lastOrig)!;
-      const end = lastOrig + String.fromCodePoint(cp).length;
-      ranges.push([start, end]);
+      ranges.push(rangeAt(src, map, at, needle.length));
+      found = true;
       from = at + needle.length;
     }
+    if (!found) ranges.push(...orderedLines(src, norm, map, h.normalize("NFC")));
   }
   ranges.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
   const merged: [number, number][] = [];

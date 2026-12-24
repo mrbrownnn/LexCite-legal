@@ -109,7 +109,7 @@ export function ChatSidebar({ conversations, error, activeId, onNew, onRename, o
                   href={`/chat/${c.id}`}
                   onClick={onNavigate}
                   aria-current={active ? "page" : undefined}
-                  className={`block truncate rounded-md py-1.5 pl-2 pr-16 text-sm focus-visible:outline-2 focus-visible:outline-brand ${
+                  className={`block truncate rounded-md py-1.5 pl-2 pr-16 text-sm md:pr-2 md:group-focus-within:pr-16 md:group-hover:pr-16 focus-visible:outline-2 focus-visible:outline-brand ${
                     active ? "bg-surface-3 font-medium text-fg" : "text-fg hover:bg-surface-3"
                   }`}
                   title={c.title}

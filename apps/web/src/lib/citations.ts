@@ -89,3 +89,9 @@ function linkifyPlain(text: string, valid?: ReadonlySet<number>): string {
 export function displayCitation(source: { citation: string; citation_en?: string }, locale: string): string {
   return locale === "en" && source.citation_en ? source.citation_en : source.citation;
 }
+
+/** Số nguồn được trích đầu tiên trong câu trả lời (theo thứ tự xuất hiện) có trong danh sách nguồn, hoặc null. */
+export function firstCitedSource(content: string, sources: readonly { n: number }[]): number | null {
+  const valid = new Set(sources.map((s) => s.n));
+  return extractCitedNumbers(content).find((n) => valid.has(n)) ?? null;
+}

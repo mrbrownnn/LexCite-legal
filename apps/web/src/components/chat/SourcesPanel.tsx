@@ -10,13 +10,17 @@ type Props = {
   sources: Source[];
   cited?: number[];
   focus: { n: number; key: number } | null;
+  /** Nguồn tự mở toàn văn (nguồn được trích đầu tiên của câu trả lời đã hoàn tất). */
+  autoOpenN?: number | null;
+  /** Đổi khi chuyển sang câu trả lời khác để thẻ nguồn khởi tạo lại trạng thái mở/đóng. */
+  listKey?: string;
   open: boolean;
   onClose: () => void;
   onWatch?: (s: Source) => void;
   loading?: boolean;
 };
 
-function List({ sources, cited, focus, onWatch, loading }: Omit<Props, "open" | "onClose">) {
+function List({ sources, cited, focus, autoOpenN, listKey, onWatch, loading }: Omit<Props, "open" | "onClose">) {
   const t = useT();
   const citedSet = cited && cited.length ? new Set(cited) : null;
   if (loading && sources.length === 0) {
@@ -35,9 +39,10 @@ function List({ sources, cited, focus, onWatch, loading }: Omit<Props, "open" | 
     <div className="space-y-2">
       {sources.map((s) => (
         <SourceCard
-          key={`${s.n}-${s.dieu_id}`}
+          key={`${listKey ?? ""}-${s.n}-${s.dieu_id}`}
           source={s}
           flashKey={focus?.n === s.n ? focus.key : undefined}
+          autoOpen={autoOpenN === s.n}
           onWatch={onWatch}
           cited={!citedSet || citedSet.has(s.n)}
         />
