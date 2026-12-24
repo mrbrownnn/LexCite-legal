@@ -199,17 +199,20 @@ export async function newPage(browser: Browser): Promise<{ context: BrowserConte
 // ---------------------------------------------------------------- chat
 export const composer = (page: Page) => page.locator("#composer-input");
 
-/** Gửi câu hỏi và đợi câu trả lời kết thúc (hiện dòng miễn trừ). */
+/** Câu trả lời đã hoàn tất (MessageView gắn data-answer-final khi nhận sự kiện final). */
+export const finalAnswers = (page: Page) => page.locator("main [data-answer-final]");
+
+/** Gửi câu hỏi và đợi câu trả lời kết thúc. */
 export async function ask(page: Page, question: string, opts: { waitFinal?: boolean } = {}): Promise<void> {
-  const before = await page.getByText("Thông tin tham khảo, không thay thế tư vấn pháp lý.", { exact: true }).count();
+  const before = await finalAnswers(page).count();
   await composer(page).fill(question);
   await page.getByRole("button", { name: "Gửi câu hỏi" }).click();
   if (opts.waitFinal !== false) await waitAnswers(page, before + 1);
 }
 
-/** Đợi đủ `n` câu trả lời hoàn tất (mỗi câu trả lời có một dòng miễn trừ trách nhiệm). */
+/** Đợi đủ `n` câu trả lời hoàn tất. */
 export async function waitAnswers(page: Page, n: number): Promise<void> {
-  await expect(page.getByText("Thông tin tham khảo, không thay thế tư vấn pháp lý.", { exact: true })).toHaveCount(n, {
+  await expect(finalAnswers(page)).toHaveCount(n, {
     timeout: 45_000,
   });
 }

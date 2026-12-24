@@ -39,7 +39,8 @@ test.describe("Hỏi đáp", () => {
     await expect(panel).toBeVisible();
     await expect(panel.getByRole("heading", { name: /Điều 35/ }).first()).toBeVisible();
     await expect(page.locator("main")).toContainText("45 ngày");
-    await expect(page.locator("main").getByText("Thông tin tham khảo, không thay thế tư vấn pháp lý.", { exact: true })).toBeVisible();
+    // Lưu ý pháp lý chỉ còn một dòng dưới ô nhập, không lặp dưới từng câu trả lời
+    await expect(page.locator("main").getByText(/Chỉ để tham khảo, không thay thế tư vấn pháp lý/)).toHaveCount(1);
 
     // Chip [1] mở và tô sáng nguồn 1
     await page.locator("main").getByRole("button", { name: "Xem nguồn số 1" }).first().click();
