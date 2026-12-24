@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { I18nProvider } from "@/lib/i18n/I18nProvider";
 import { LOCALES, SEED_MESSAGES, type Locale } from "@/lib/i18n/core";
-import { formatDay, HERO_DEMO, splitCitations } from "@/lib/heroDemo";
+import { HERO_DEMO, splitCitations } from "@/lib/heroDemo";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
@@ -57,7 +57,4 @@ describe("HeroDemo", () => {
     expect(render("en")).toContain(HERO_DEMO.sources[0].lines[1]);
   });
 
-  it("formats calendar days without time-zone drift", () => {
-    expect(formatDay("en", "2021-01-01")).toBe("Jan 1, 2021");
-  });
 });

@@ -6,7 +6,8 @@
 
 import { useCallback, useRef, useState } from "react";
 import { useI18n } from "@/lib/i18n/I18nProvider";
-import { formatDay, HERO_DEMO, heroSourceKeys, SERIF, splitCitations } from "@/lib/heroDemo";
+import { HERO_DEMO, heroSourceKeys, SERIF, splitCitations } from "@/lib/heroDemo";
+import { landingDate } from "@/lib/landing";
 
 function prefersReducedMotion(): boolean {
   return typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -99,7 +100,7 @@ export function HeroDemo() {
                       {t(keys.title)}
                     </h3>
                     <p className="text-xs text-fg-muted">
-                      {t(keys.sub)} · {t("landing.hero.inForce", { date: formatDay(locale, s.valid_from) })}
+                      {t(keys.sub)} · {t("landing.hero.inForce", { date: landingDate(locale, s.valid_from) })}
                     </p>
                   </div>
                 </header>
@@ -123,16 +124,19 @@ export function HeroDemo() {
                       );
                     }
                     if (i !== 0 && !open) {
-                      // One ellipsis per run of folded points, so "a) … d)" never reads as consecutive.
+                      // An ellipsis only between marked points, so "a) … d)" never reads as consecutive;
+                      // trailing folded points are announced by the toggle below.
                       const prevShown = i - 1 === 0 || marked.has(i - 1);
-                      return prevShown ? (
+                      const laterMarked = s.lines.some((_, j) => j > i && marked.has(j));
+                      return prevShown && laterMarked ? (
                         <p key={i} className="text-fg-muted" aria-hidden>
                           …
                         </p>
                       ) : null;
                     }
                     return (
-                      <p key={i} className="text-fg-muted">
+                      // Folded view: the clause lead-in is clipped to two lines; "Show full clause" restores it.
+                      <p key={i} className={`text-fg-muted ${i === 0 && !open && hidden > 0 ? "line-clamp-2" : ""}`}>
                         {line}
                       </p>
                     );
@@ -170,7 +174,7 @@ export function HeroDemo() {
       </ol>
 
       <figcaption className="text-xs text-fg-muted">
-        {t("landing.hero.provenance", { date: formatDay(locale, HERO_DEMO.generated[locale]) })}
+        {t("landing.hero.provenance", { date: landingDate(locale, HERO_DEMO.generated[locale]) })}
       </figcaption>
     </figure>
   );

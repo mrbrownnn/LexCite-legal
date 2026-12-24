@@ -2,7 +2,7 @@
 // quoted verbatim from the corpus (heroDemo.json; tests/test_hero_demo.py checks the quotes).
 
 import data from "./heroDemo.json";
-import { INTL_LOCALE, type Locale, type PlainKey } from "./i18n/core";
+import type { Locale, PlainKey } from "./i18n/core";
 
 /** Serif for the headline and law quotes (Source Serif 4, loaded with next/font on the landing page). */
 export const SERIF = "font-[family-name:var(--font-source-serif),Georgia,serif]";
@@ -46,11 +46,4 @@ export function splitCitations(text: string): CitePart[] {
   }
   if (last < text.length) out.push(text.slice(last));
   return out;
-}
-
-/** Calendar date ("2021-01-01") formatted without shifting through the viewer's time zone. */
-export function formatDay(locale: Locale, day: string): string {
-  const d = new Date(`${day}T00:00:00Z`);
-  if (Number.isNaN(d.getTime())) return day;
-  return d.toLocaleDateString(INTL_LOCALE[locale], { dateStyle: "medium", timeZone: "UTC" });
 }
