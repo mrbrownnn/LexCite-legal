@@ -264,11 +264,32 @@ class _Applier:
             return base_eff
         return when
 
+    def section_articles(self, node_id: str) -> list[str] | None:
+        """Các Điều thuộc nút Chương / Mục (id "<văn bản>:C<n>[:M<n>]"); None nếu không phải nút Chương / Mục."""
+        if not re.search(r":C[^:]+(?::M[^:]+)?$", node_id):
+            return None
+        parsed = self.corpus._parsed.get(node_id.split(":")[0])
+        node = parsed.by_id().get(node_id) if parsed is not None else None
+        if node is None:
+            return None
+        out, stack = [], list(node.children)
+        while stack:
+            n = stack.pop(0)
+            if n.level.name == "DIEU":
+                out.append(n.node_id)
+            else:
+                stack = list(n.children) + stack
+        return out
+
     def repeal(self, e: Edge) -> None:
         if e.dst.startswith("ext/"):
             return
         if e.dst in self.docs:
             return self.replace_doc(e)
+        if (arts := self.section_articles(e.dst)) is not None:
+            for a in arts:
+                self.repeal(replace(e, dst=a))
+            return
         when = self.event_date(e)
         by = e.src.split(":")[0]
         chunks = self.current(e.dst, when)
