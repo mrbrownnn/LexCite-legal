@@ -16,7 +16,8 @@ MESSAGES: dict[str, dict[str, str]] = {
     # ------------------------------------------------------------------ trạng thái câu trả lời
     "no_basis": {
         "vi": (
-            "Mình chưa tìm thấy căn cứ pháp lý đủ chắc chắn trong dữ liệu hiện có để trả lời câu hỏi này, "
+            "Mình chưa tìm thấy căn cứ pháp lý đủ chắc chắn trong kho văn bản pháp luật LexCite hiện có để trả lời "
+            "câu hỏi này, "
             "nên không muốn đoán. Bạn có thể thử:\n"
             "- Nêu rõ hơn tình huống (ví dụ loại hợp đồng, bạn là người lao động hay doanh nghiệp, "
             "sự việc xảy ra năm nào).\n"
@@ -25,7 +26,8 @@ MESSAGES: dict[str, dict[str, str]] = {
             "- Nêu tên văn bản hoặc số điều nếu bạn đã biết."
         ),
         "en": (
-            "I couldn't find a sufficiently reliable legal basis in the Vietnamese legal texts I have, "
+            "I couldn't find a sufficiently reliable legal basis in the Vietnamese legal texts currently loaded in "
+            "LexCite, "
             "so I'd rather not guess. You could try:\n"
             "- Describing the situation in more detail (for example the contract type, whether you are "
             "the employee or the employer, and the year it happened).\n"
@@ -87,8 +89,14 @@ MESSAGES: dict[str, dict[str, str]] = {
     # ------------------------------------------------------------------ hiệu lực
     "validity_valid": {"vi": "Còn hiệu lực", "en": "In force"},
     "validity_amended": {"vi": "Còn hiệu lực (đã sửa đổi bởi {doc})", "en": "In force (amended by {doc})"},
-    "validity_until": {"vi": "Còn hiệu lực đến {date}", "en": "In force until {date}"},
+    "validity_until": {"vi": "Còn hiệu lực đến hết ngày {date}", "en": "In force until {date}"},
+    "validity_from": {"vi": "áp dụng từ {date}", "en": "applies from {date}"},
     "validity_expired": {"vi": "Hết hiệu lực tại ngày áp dụng", "en": "Not in force on the applicable date"},
+    "adjusted_note": {
+        "vi": "(Lưu ý: mức tiền tại đây đã được điều chỉnh bởi {citation}, áp dụng từ {date}; dùng mức đã điều chỉnh)",
+        "en": ("(Note: the amounts here were adjusted by {citation}, applying from {date}; "
+               "use the adjusted amounts)"),
+    },
     "amended_note": {
         "vi": "(Nội dung đã được sửa đổi, bổ sung bởi văn bản số {doc})",
         "en": "(This text has been amended or supplemented by document No. {doc})",
@@ -105,8 +113,8 @@ MESSAGES: dict[str, dict[str, str]] = {
                "language model."),
     },
     "offline_no_source": {
-        "vi": "Mình chưa tìm thấy căn cứ trong các nguồn được cung cấp.",
-        "en": "I could not find a legal basis in the sources provided.",
+        "vi": "Mình chưa tìm thấy căn cứ trong kho văn bản pháp luật LexCite hiện có.",
+        "en": "I could not find a legal basis in the legal texts currently loaded in LexCite.",
     },
     "offline_suggest": {
         "vi": "{citation} quy định gì?",

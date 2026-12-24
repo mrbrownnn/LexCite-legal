@@ -36,7 +36,14 @@ from core.conversation.suggest import (
 )
 from core.corpus import Corpus
 from core.generation.citations_en import bilingual_citation
-from core.generation.prompts import LANG_NAMES, format_sources, system_answer, system_summarize
+from core.generation.prompts import (
+    LANG_NAMES,
+    NO_BASIS_SENTINEL,
+    format_sources,
+    is_no_basis,
+    system_answer,
+    system_summarize,
+)
 from core.generation.verify_citations import (
     VerificationResult,
     article_numbers,
@@ -46,7 +53,7 @@ from core.generation.verify_citations import (
     verify,
 )
 from core.graph.expand import expand_definitions, expand_one_hop, order_by_hierarchy
-from core.graph.validity import validity_code, validity_label
+from core.graph.validity import amount_adjustments, validity_code, validity_label
 from core.i18n_messages import Lang, msg, norm_lang
 from core.llm import LLM, LLMError, LLMRefused, QueryUnderstanding, StreamResult, UsageRecord
 from core.models import ScoredChunk
@@ -145,6 +152,7 @@ class Source:
     citation_en: str = ""        # "Article 35.1, Labour Code No. 45/2019/QH14 (Khoản 1 Điều 35 Bộ luật Lao động)"
     validity_code: str = ""      # valid | amended | valid_until | expired (không phụ thuộc ngôn ngữ)
     injection_score: float = 0.0  # điểm nghi chèn lệnh của nội dung nguồn (>= 0.4: được đánh dấu khi đưa vào model)
+    valid_from: str = ""         # YYYY-MM-DD: ngày bắt đầu áp dụng nội dung này (bản sửa đổi: ngày văn bản sửa có hiệu lực)
 
     def public(self) -> dict:
         return {k: v for k, v in self.__dict__.items() if k != "article_text"} | {"article_text": self.article_text}
@@ -266,6 +274,11 @@ class RAGPipeline:
             note = ""
             if best.source_doc_id and best.source_doc_id != best.doc_id:
                 note = "\n" + msg("amended_note", lang, doc=best.source_doc_id)
+            # Mức tiền đã bị một văn bản sau điều chỉnh (Nghị quyết 954/2020 với mức 3,6 triệu của Luật Thuế TNCN):
+            # câu chữ không đổi nên chunk vẫn "còn hiệu lực"; ghi rõ để model và người đọc không dùng mức cũ.
+            for adj in amount_adjustments(owner, [i.chunk.provision_id for i in items], as_of, best.valid_from):
+                when = f"{adj.valid_from:%d/%m/%Y}" if adj.valid_from else "?"
+                note += "\n" + msg("adjusted_note", lang, citation=adj.citation, date=when)
             citation = best.citation if len(items) == 1 else _merge_citations([i.chunk.citation for i in items])
             article_text = owner.article_text(best, as_of) + note
             sources.append(Source(
@@ -277,6 +290,7 @@ class RAGPipeline:
                 ocr=any(i.chunk.ocr for i in items),
                 citation_en=bilingual_citation(citation), validity_code=validity_code(best, as_of),
                 injection_score=detect(article_text).score,
+                valid_from=best.valid_from.isoformat() if best.valid_from else "",
             ))
         return sources
 
@@ -518,6 +532,10 @@ class RAGPipeline:
                 if stop_emitting:
                     continue
                 buffer += piece
+                head = buffer.lstrip()
+                if not emitted and (NO_BASIS_SENTINEL.startswith(head) or head.startswith(NO_BASIS_SENTINEL)):
+                    stop_emitting = head.startswith(NO_BASIS_SENTINEL)  # không có căn cứ: không stream gì
+                    continue
                 if (cut := find_marker(buffer)) >= 0:
                     if delta := safe_stream.push(buffer[:cut], final=True):
                         yield {"type": "token", "text": delta}
@@ -551,11 +569,26 @@ class RAGPipeline:
                                outcome="cancelled" if cancelled else "error", exc=exc)
             raise
         self._end_generate(gen_span, t_gen, first_token, result.usage, obs, st_ms, outcome="ok")
+        if is_no_basis(result.text):
+            # Model báo không nguồn nào trả lời được: cùng thông báo và trạng thái như khi điểm tìm kiếm dưới ngưỡng,
+            # không kèm nguồn (các nguồn đã gửi ở sự kiện "sources" không liên quan tới câu hỏi).
+            if result.usage:
+                usage.append(result.usage)
+            text = msg("no_basis", lang)
+            state.add_assistant(text, [])
+            yield {"type": "sources", "sources": []}
+            yield {"type": "final", "answer": text, "sources": [], "cited": [], "citations": [], "suggestions": [],
+                   "status": "no_basis", "lang": lang, "detected_lang": u.detected_lang, "trace": trace.__dict__,
+                   **_usage_summary(usage, t_start)}
+            return
         if not stop_emitting and (delta := safe_stream.push(buffer, final=True)):
             yield {"type": "token", "text": delta}
         if result.usage:
             usage.append(result.usage)
         answer_text, suggestions = split_answer_and_suggestions(result.text)
+        if NO_BASIS_SENTINEL in answer_text:  # dòng báo không có căn cứ lẫn sau một phần câu trả lời: bỏ dòng đó
+            answer_text = answer_text.replace(NO_BASIS_SENTINEL, "").strip()
+            safe_stream.dirty = True
         report = safe_stream.report
         answer_text = sanitize_markdown(answer_text, domains, lang, report)
         suggestions = [sanitize_markdown(x, domains, lang, report) for x in suggestions]
@@ -709,7 +742,7 @@ class RAGPipeline:
         """Tin nhắn user cho bước sinh câu trả lời. Mọi phần do người dùng / tài liệu kiểm soát đều được thoát thẻ;
         nguồn được spotlight theo `boundary` (mã ngẫu nhiên theo câu hỏi)."""
         en = lang == "en"
-        parts = [format_sources([(s.citation, s.validity, s.article_text, s.citation_en if en else "")
+        parts = [format_sources([(s.citation, _validity_for_model(s, lang), s.article_text, s.citation_en if en else "")
                                  for s in sources], boundary=boundary)]
         parts.append(f"Ngôn ngữ trả lời: {LANG_NAMES[norm_lang(lang)]}")
         parts.append(f"Ngày áp dụng: {as_of.strftime('%d/%m/%Y')}")
@@ -739,6 +772,15 @@ class RAGPipeline:
 
 
 _RE_CIT = re.compile(r"^(?:Điểm (?P<diem>\S+) )?(?:Khoản (?P<khoan>\S+) )?Điều (?P<dieu>\S+) (?P<doc>.+)$")
+
+
+def _validity_for_model(s: Source, lang: str) -> str:
+    """Nhãn hiệu lực kèm ngày bắt đầu áp dụng: khi hai nguồn nêu hai mức khác nhau cho cùng một việc (Luật ghi
+    3,6 triệu, Nghị quyết 954/2020 điều chỉnh thành 4,4 triệu), model chọn được mức áp dụng muộn nhất."""
+    if not s.valid_from:
+        return s.validity
+    d = date.fromisoformat(s.valid_from).strftime("%d/%m/%Y")
+    return f"{s.validity}; {msg('validity_from', lang, date=d)}"
 
 
 def _merge_citations(cits: list[str]) -> str:

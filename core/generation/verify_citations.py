@@ -412,12 +412,24 @@ def _roles_in(text: str) -> set[str]:
     return {role for role, (_, vi) in _ROLES.items() if vi in t}
 
 
-def subject_mismatch(subject: str | None, segment: str) -> bool:
+# "The employer must pay at least 85% of the salary" với nguồn "Tiền lương của người lao động ... ít nhất phải bằng 85%":
+# người lao động chỉ là người được hưởng khoản tiền, người trả là người sử dụng lao động dù nguồn không nhắc tên.
+_RE_CLAIM_PAYS = re.compile(r"\b(?:pays?|paid|paying)\b|\btrả\b(?!\s+lại)", re.IGNORECASE)
+_RE_EMPLOYEE_RECEIVES = re.compile(
+    r"(?:tiền lương|lương|tiền công|trợ cấp|phụ cấp|tiền thưởng)(?:\s+\S+){0,3}?\s+(?:của|cho)\s+người lao động")
+_RE_EMPLOYEE_PAYS = re.compile(r"người lao động(?:\s+\S+){0,3}?\s+(?:trả|bồi thường|hoàn trả|nộp|đóng)\b")
+
+
+def subject_mismatch(subject: str | None, segment: str, claim: str = "") -> bool:
     if subject is None:
         return False
     roles = _roles_in(segment)
     if subject == "employee" and roles & {"female", "male"}:
         roles.add("employee")
+    if subject == "employer" and roles == {"employee"} and _RE_CLAIM_PAYS.search(claim):
+        seg = fold_for_match(segment)
+        if _RE_EMPLOYEE_RECEIVES.search(seg) and not _RE_EMPLOYEE_PAYS.search(seg):
+            return False  # người sử dụng lao động trả khoản tiền mà nguồn quy định người lao động được hưởng
     return subject not in roles and bool(roles & _ROLE_CONFLICTS[subject])
 
 
@@ -505,7 +517,7 @@ def verify(
             if chk.support < support_threshold:
                 chk.ok = False
                 chk.reasons.append("low_support")
-            elif subject_mismatch(subject, seg):
+            elif subject_mismatch(subject, seg, body):
                 chk.ok = False
                 chk.reasons.append(f"subject_mismatch:{subject}")
         results.append(chk)

@@ -24,8 +24,8 @@ Các dạng sửa đổi:
 from __future__ import annotations
 
 import re
-from dataclasses import replace
-from datetime import date
+from dataclasses import dataclass, replace
+from datetime import date, timedelta
 from typing import TYPE_CHECKING
 
 from core.models import Chunk, Edge, EdgeType, ValidityStatus
@@ -452,10 +452,49 @@ def validity_label(chunk: Chunk, as_of: date, lang: str = "vi") -> str:
     code = validity_code(chunk, as_of)
     if code == "amended":
         return msg("validity_amended", lang, doc=chunk.source_doc_id)
-    if code == "valid_until":
-        return msg("validity_until", lang, date=f"{chunk.valid_to:%d/%m/%Y}")
+    if code == "valid_until":  # valid_to là ngày đầu tiên hết hiệu lực: nhãn ghi ngày cuối cùng còn áp dụng
+        return msg("validity_until", lang, date=f"{chunk.valid_to - timedelta(days=1):%d/%m/%Y}")
     return msg(f"validity_{code}", lang)
 
 
 def with_validity(chunk: Chunk, **kw) -> Chunk:
     return replace(chunk, **kw)
+
+
+# "Điều chỉnh mức giảm trừ gia cảnh quy định tại khoản 1 Điều 19 ...": văn bản (thường là Nghị quyết UBTVQH) thay mức
+# tiền của một điều khoản mà không sửa câu chữ của nó. Graph chỉ có cạnh DAN_CHIEU, nên điều khoản gốc vẫn "còn hiệu
+# lực" với mức cũ. Chỉ nhận câu mở đầu bằng "Điều chỉnh mức" (bỏ qua "trình Chính phủ xem xét điều chỉnh mức ...").
+RE_ADJUSTS_AMOUNT = re.compile(r"^(?:Điều\s+\d+[a-zđ]?\.[^\n]*\n)?(?:\d+[a-zđ]?\.\s*)?Điều chỉnh (?:các )?mức\b",
+                               re.IGNORECASE)
+
+
+@dataclass(frozen=True)
+class Adjustment:
+    doc_id: str
+    valid_from: date | None
+    citation: str
+
+
+def amount_adjustments(corpus: Corpus, provision_ids: list[str], as_of: date,
+                       since: date | None = None) -> list[Adjustment]:
+    """Văn bản còn hiệu lực tại as_of điều chỉnh mức tiền của các điều khoản này (hoặc điều khoản mà chúng sửa đổi),
+    có hiệu lực sau `since` (ngày bắt đầu áp dụng nội dung đang xét)."""
+    targets: set[str] = set()
+    for pid in provision_ids:
+        targets.add(pid)
+        targets.update(e.dst for e in corpus.out_edges(pid, {EdgeType.SUA_DOI_BO_SUNG}))
+    own_docs = {pid.split(":")[0] for pid in provision_ids}
+    out: dict[str, Adjustment] = {}
+    for t in targets:
+        for e in corpus.in_edges(t, {EdgeType.DAN_CHIEU}):
+            src_doc = e.src.split(":")[0]
+            if src_doc in own_docs or src_doc in out:
+                continue
+            for c in corpus.chunks_for_provision(e.src, as_of):
+                if not RE_ADJUSTS_AMOUNT.match(c.text):
+                    continue
+                if since and c.valid_from and c.valid_from <= since:
+                    continue
+                out[src_doc] = Adjustment(src_doc, c.valid_from, c.citation)
+                break
+    return sorted(out.values(), key=lambda a: a.valid_from or date.min)
