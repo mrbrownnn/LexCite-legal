@@ -297,6 +297,7 @@ export const MESSAGE_KEYS = [
   "chat.shareDisabled",
   "chat.shareInfo",
   "chat.shareTitle",
+  "chat.showRelatedSources",
   "chat.showSources",
   "chat.sidebar",
   "chat.sources",
@@ -557,6 +558,7 @@ export const MESSAGE_KEYS = [
   "export.heading",
   "export.myDataFilename",
   "export.question",
+  "export.relatedSources",
   "export.sources",
   "faq.a1",
   "faq.a2",
@@ -879,6 +881,7 @@ export const MESSAGE_KEYS = [
   "sources.amendments.replaced",
   "sources.amendments.title",
   "sources.cardLabel",
+  "sources.citedGroup",
   "sources.close",
   "sources.collapse",
   "sources.empty",
@@ -887,6 +890,7 @@ export const MESSAGE_KEYS = [
   "sources.ocrBadge",
   "sources.ocrHint",
   "sources.openOriginal",
+  "sources.relatedGroup",
   "sources.title",
   "sources.watch",
   "status.allOk",
@@ -1278,6 +1282,7 @@ export type MessageParams = {
   "chat.shareDisabled": null;
   "chat.shareInfo": null;
   "chat.shareTitle": null;
+  "chat.showRelatedSources": { count: string | number };
   "chat.showSources": { count: string | number };
   "chat.sidebar": null;
   "chat.sources": null;
@@ -1538,6 +1543,7 @@ export type MessageParams = {
   "export.heading": null;
   "export.myDataFilename": null;
   "export.question": null;
+  "export.relatedSources": null;
   "export.sources": null;
   "faq.a1": null;
   "faq.a2": null;
@@ -1860,6 +1866,7 @@ export type MessageParams = {
   "sources.amendments.replaced": null;
   "sources.amendments.title": null;
   "sources.cardLabel": { citation: string | number; n: string | number };
+  "sources.citedGroup": { count: string | number };
   "sources.close": null;
   "sources.collapse": null;
   "sources.empty": null;
@@ -1868,6 +1875,7 @@ export type MessageParams = {
   "sources.ocrBadge": null;
   "sources.ocrHint": null;
   "sources.openOriginal": null;
+  "sources.relatedGroup": { count: string | number };
   "sources.title": null;
   "sources.watch": null;
   "status.allOk": null;

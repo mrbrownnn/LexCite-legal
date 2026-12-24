@@ -2,6 +2,10 @@
 
 Chi phí và tỷ lệ trạng thái đọc từ usage_events (mọi câu hỏi). Độ trễ từng bước, kiểm chứng, fallback đọc từ
 rag_traces (lấy mẫu; tỷ lệ tính có trọng số sample_weight để không lệch về phía lỗi luôn được ghi 100%).
+
+verification_failure_rate: tỷ lệ câu trả lời (có kiểm chứng) mà bản cuối còn >= 1 câu không đạt.
+fallback_rate: tỷ lệ câu trả lời đã gọi model dự phòng (bản nháp đầu fail_ratio > max_fail_ratio), mọi kết quả.
+Định nghĩa đầy đủ và vì sao khác status_mix: docs/api.md, mục quản trị AI.
 """
 from __future__ import annotations
 

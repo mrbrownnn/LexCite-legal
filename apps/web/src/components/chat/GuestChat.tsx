@@ -267,6 +267,7 @@ export function GuestChat() {
         <SourcesPanel
           sources={activeMessage?.sources ?? []}
           cited={activeMessage?.payload?.cited}
+          answer={activeMessage?.content ?? ""}
           focus={focus}
           open={panelOpen && !!activeMessage}
           onClose={() => setPanelOpen(false)}

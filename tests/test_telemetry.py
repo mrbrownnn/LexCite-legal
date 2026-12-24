@@ -136,7 +136,8 @@ def test_build_row_has_no_raw_text():
     dump = json.dumps(row, ensure_ascii=False)
     assert PII_Q not in dump and "bí mật" not in dump and "nva@example.com" not in dump
     assert row["question_len"] == len(PII_Q) and row["input_tokens"] == 12 and row["output_tokens"] == 5
-    assert row["verification"] == {"fail_ratio": 0.5, "failed": 1, "cited": 1}
+    assert row["verification"] == {"fail_ratio": 0.5, "failed": 1, "cited": 1, "checked": None,
+                                   "support_unchecked": 0}
     assert row["trace_id"] == "a" * 32 and row["top_score"] == 0.7
 
 
