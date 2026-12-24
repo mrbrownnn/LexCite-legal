@@ -55,7 +55,8 @@ RE_DAN_CHIEU_KHOAN_NAY = re.compile(
 RE_REF_TOKEN = re.compile(
     r"(?P<kw>điểm|khoản|Điều)\s+(?P<list>[\da-zđ]+\b(?:\s*(?:,|và|hoặc)\s*(?:(?:các\s+)?(?P=kw)\s+)?[\da-zđ]+\b)*)"
 )
-RE_INSERT = re.compile(r"\s+vào\s+(?:sau|trước|cuối|đầu)\s+(?:của\s+)?")
+# "vào sau" / "vào trước" / "vào cuối"; "Bổ sung Điều 2a sau Điều 2" (NĐ 54/2026) thiếu "vào".
+RE_INSERT = re.compile(r"\s+(?:vào\s+(?:sau|trước|cuối|đầu)\s+(?:của\s+)?|sau\s+(?=(?:các\s+)?(?:điểm|khoản|Điều)\s+[\da-zđ]))")
 RE_SUA_DOI = re.compile(r"(?:[Ss]ửa đổi,?\s*bổ sung|[Ss]ửa đổi|[Bb]ổ sung)\s+(?:một số\s+)?(?P<body>[^:]*?)(?:\s+như sau)?\s*:")
 # Câu dẫn của điểm/khoản con trong một khối "Sửa đổi, bổ sung một số điểm, khoản của Điều X như sau:"
 # có thể không có dấu ":" ("1. Sửa đổi, bổ sung điểm c khoản 1 Điều 25" rồi nội dung ở dòng sau).
@@ -72,6 +73,7 @@ RE_BAI_BO_PASSIVE = re.compile(r"^(?P<body>" + _REF_START + r"[^.;:]*?)\s+(?:đ�
 # "Bộ luật Lao động số 49/2019/QH14" (lỗi đánh máy của bản gốc, đúng là 45/2019/QH14).
 RE_NAMED_SO = re.compile(r"(?P<kind>" + DOC_KIND + r")(?P<name>[^,;.:()“”\"]*?)\s+số\s+(?P<so>" + SO_HIEU + r")")
 RE_INSTRUCTION = re.compile(r"^(?:Sửa đổi|Bổ sung|Bãi bỏ|Thay thế|Thay|Bỏ)\b")
+RE_ARTICLE_AMEND_TITLE = re.compile(r"^\s*(?:Sửa đổi,?\s*bổ sung|Sửa đổi|Bổ sung)\s+Điều\s+(\d+[a-z]?)\s*$")
 RE_BAI_BO = re.compile(r"[Bb]ãi bỏ\s+(?P<body>[^.;:]*)")
 _Q = r"[“\"](?P<{}>[^”\"]+)[”\"]"
 RE_THAY_CUM_TU = re.compile(
@@ -141,6 +143,7 @@ def scan_refs(body: str) -> list[Ref]:
     "khoản 3 Điều 5 và Điều 7"             -> (5,3), (7)
     "các Điều 3, 4 và 5"                    -> (3), (4), (5)
     """
+    body = re.sub(r"\bcác điều\b", "các Điều", body)  # "bãi bỏ ... các điều 31, 33, 242" (Luật 05/2017/QH14)
     out: list[Ref] = []
     pending_diems: list[str] = []
     groups: list[tuple[str, list[str]]] = []
@@ -247,6 +250,10 @@ RE_EFFECT_ARTICLE = re.compile(
 RE_NAME_TAIL = re.compile(r"\s+(?:như sau|số\s+\S|đã\s+(?:được\s+)?sửa đổi|được\s+sửa đổi|ngày\s+\d).*$")
 RE_SCOPE_ARTICLE = re.compile(r"^\s*Phạm vi điều chỉnh", re.IGNORECASE)
 RE_AMEND_ARTICLE = re.compile(r"^\s*(?:Sửa đổi|Bổ sung|Bãi bỏ|Thay thế|Thay|Bỏ)\b")
+RE_AMENDING_TITLE = re.compile(r"\b(?:[Ss]ửa đổi|[Bb]ổ sung|[Bb]ãi bỏ|[Tt]hay thế)\b")
+# Khoản liệt kê các quy định hết hiệu lực / bị bãi bỏ ở các điểm con:
+# "3. Các quy định sau đây hết hiệu lực kể từ ...:" + "b) Khoản 3 Điều 18; ... của Nghị định số 101/2024/NĐ-CP;"
+RE_LIST_REPEAL = re.compile(r"sau đây\s+(?:hết hiệu lực|bị bãi bỏ)|[Bb]ãi bỏ\s+(?:các|một số)\s+[^.;:]*sau đây")
 
 
 def external_doc_id(kind: str, name: str) -> str:
@@ -297,6 +304,9 @@ def _amend_target_doc(node: Node, parents: list[Node], doc: Document, preamble: 
     amends = [a for a in doc.extra.get("amends") or () if a != doc.doc_id]
     # "(đã được sửa đổi bởi Nghị định số X)": văn bản sửa đổi văn bản bị sửa, không phải văn bản bị sửa thứ hai.
     title = _drop_amended_lists(re.sub(r"\([^)]*\)", " ", doc.title or ""))
+    if not RE_AMENDING_TITLE.search(title):
+        # "Nghị định quy định chi tiết ... Nghị quyết số 254/2025/QH15": văn bản được hướng dẫn, không phải bị sửa.
+        title = ""
     title_named = []
     for m in RE_SO_HIEU.finditer(title):
         if m.group(0) != doc.doc_id:
@@ -469,6 +479,10 @@ def extract_edges(parsed: ParseResult, doc: Document, resolve: DocResolver,
         if m is None and not in_effect_article and (ctx is not None or quoted_follows(node, head)):
             m = RE_SUA_DOI_CHILD.match(head)
         body = _lower_ref(m.group("body")) if m else ""
+        if (m and ctx is None and "Điều" not in body and node.level == NodeLevel.DIEU
+                and (tm := RE_ARTICLE_AMEND_TITLE.match(node.title or ""))):
+            # "Điều 33. Sửa đổi, bổ sung Điều 30" + đoạn không đánh số "Sửa đổi, bổ sung khoản 2 như sau:" (NĐ 54/2026)
+            body = f"{body} Điều {tm.group(1)}"
         if m and ctx is not None and "Điều" not in body:
             # "Bổ sung điểm g và điểm h vào sau điểm e khoản 1" trong khối sửa Điều 112 -> ... Điều 112
             body = f"{body} Điều {ctx.split(':D', 1)[1]}"
@@ -540,6 +554,16 @@ def extract_edges(parsed: ParseResult, doc: Document, resolve: DocResolver,
             for so in sos:
                 dst = resolve("", so) or so
                 res.edges.append(Edge(this, dst, EdgeType.THAY_THE, evidence=m.group(0)[:300], confidence=0.9))
+
+        # --- Điểm của khoản "Các quy định sau đây hết hiệu lực": mỗi điểm nêu điều khoản + văn bản bị bãi bỏ.
+        par = by_id.get(node.parent_id) if node.level == NodeLevel.DIEM and node.parent_id else None
+        if par is not None and RE_LIST_REPEAL.search(_first_line(par.text or "")):
+            item = _drop_amended_lists(re.sub(r"\([^)]*\)", " ", _first_line(text)))
+            if RE_SO_HIEU.search(item) and re.search(r"\b(?:Điều|khoản|điểm)\b", item, re.IGNORECASE):
+                amending = True
+                for dst in _refs_in(_lower_ref(item), this, None, resolve):
+                    if dst.split(":")[0] != this:
+                        res.edges.append(Edge(node.node_id, dst, EdgeType.BAI_BO, evidence=item[:300], confidence=0.9))
 
         # --- Dẫn chiếu trong cùng văn bản hoặc sang văn bản khác (bỏ qua câu dẫn sửa đổi/bãi bỏ).
         if not amending:

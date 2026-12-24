@@ -354,7 +354,6 @@ export const MESSAGE_KEYS = [
   "common.copy",
   "common.delete",
   "common.deleting",
-  "common.disclaimerShort",
   "common.done",
   "common.language",
   "common.loading",
@@ -1404,7 +1403,6 @@ export type MessageParams = {
   "common.copy": null;
   "common.delete": null;
   "common.deleting": null;
-  "common.disclaimerShort": null;
   "common.done": null;
   "common.language": null;
   "common.loading": null;
