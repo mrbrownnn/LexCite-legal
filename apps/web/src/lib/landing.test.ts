@@ -4,7 +4,6 @@ import { FALLBACK_PLANS } from "./plans";
 import {
   buildJsonLd,
   FAQ_TEASER,
-  fieldLabel,
   jsonLdString,
   localeHome,
   parseCorpusMeta,
@@ -13,7 +12,10 @@ import {
   ROBOTS_DISALLOW,
   siteUrl,
   stripTags,
-  UNSUPPORTED,
+  landingDate,
+  SCOPE,
+  scopeView,
+  type CorpusMeta,
 } from "./landing";
 
 const vi = createTranslator("vi", SEED_MESSAGES.vi, { strict: true });
@@ -30,23 +32,71 @@ describe("landing data", () => {
         expect(vi(k)).not.toBe(en(k));
       }
     }
-    expect(UNSUPPORTED.length).toBeGreaterThan(0);
     expect(FAQ_TEASER).toHaveLength(5);
   });
 
-  it("nhãn lĩnh vực theo ngôn ngữ, mã lạ giữ nguyên", () => {
-    expect(fieldLabel(vi, "thue_tncn")).toBe("Thuế thu nhập cá nhân");
-    expect(fieldLabel(en, "thue_tncn")).toBe("Personal income tax");
-    expect(fieldLabel(en, "dat_dai")).toBe("dat_dai");
-  });
-
-  it("parseCorpusMeta chặn dữ liệu sai", () => {
+  it("parseCorpusMeta chặn dữ liệu sai, giữ đơn vị văn bản / điều / khoản", () => {
     expect(parseCorpusMeta(null)).toBeNull();
     expect(parseCorpusMeta({ documents: 0 })).toBeNull();
     expect(
-      parseCorpusMeta({ documents: 25, provisions: 900, articles: 400, updated_at: "2026-12-01T00:00:00+00:00", fields: ["lao_dong", 3, ""], documents_list: [] }),
-    ).toEqual({ documents: 25, provisions: 900, articles: 400, updated_at: "2026-12-01T00:00:00+00:00", fields: ["lao_dong"] });
-    expect(parseCorpusMeta({ documents: 3, articles: "x" })).toMatchObject({ articles: 0, updated_at: null, fields: [] });
+      parseCorpusMeta({
+        documents: 25, provisions: 900, articles: 400, clauses: 700, updated_at: "2026-12-01T00:00:00+00:00",
+        fields: ["lao_dong", 3, ""], fields_detail: [{ field: "lao_dong", documents: 25, articles: 400 }, { x: 1 }],
+        documents_list: [{ doc_id: "45/2019/QH14", title: "Bộ luật Lao động", legal_field: "lao_dong" }, null],
+      }),
+    ).toEqual({
+      documents: 25, provisions: 900, articles: 400, clauses: 700, updated_at: "2026-12-01T00:00:00+00:00",
+      fields: ["lao_dong"], fields_detail: [{ field: "lao_dong", documents: 25, articles: 400 }],
+      documents_list: [{ doc_id: "45/2019/QH14", title: "Bộ luật Lao động", legal_field: "lao_dong" }],
+    });
+    // API cũ chưa có clauses -> null (trang chủ ẩn ô khoản thay vì hiện 0)
+    expect(parseCorpusMeta({ documents: 3, articles: "x" })).toMatchObject({ articles: 0, clauses: null, updated_at: null, fields: [] });
+  });
+
+  it("ngày trên trang chủ: tiếng Việt dd/mm/yyyy, không lệch múi giờ", () => {
+    expect(landingDate("vi", "2021-01-01")).toBe("01/01/2021");
+    expect(landingDate("vi", "2026-12-19T05:36:11+00:00")).toBe("19/12/2026");
+    expect(landingDate("en", "2021-01-01")).toBe("Jan 1, 2021");
+    expect(landingDate("en", null)).toBe("—");
+  });
+
+  describe("phạm vi lấy từ dữ liệu", () => {
+    const meta = (extra: Partial<CorpusMeta> = {}): CorpusMeta => ({
+      documents: 10, provisions: 0, articles: 0, clauses: null, updated_at: null, fields: [],
+      fields_detail: [
+        { field: "lao_dong", documents: 9, articles: 528 },
+        { field: "dan_su", documents: 4, articles: 983 },
+        { field: "doanh_nghiep", documents: 4, articles: 367 },
+      ],
+      documents_list: [{ doc_id: "59/2020/QH14", title: "Luật Doanh nghiệp", legal_field: "doanh_nghiep" }],
+      ...extra,
+    });
+    const view = (m: CorpusMeta | null, id: string) => scopeView(m).find((v) => v.row.id === id)!;
+
+    it("mỗi lĩnh vực có nhãn và mô tả hai ngôn ngữ", () => {
+      for (const r of SCOPE) for (const k of [r.label, r.texts]) expect(vi(k)).not.toBe(en(k));
+    });
+
+    it("có văn bản -> trạng thái đã quyết; không có -> Not yet", () => {
+      expect(view(meta(), "labour")).toMatchObject({ status: "covered", documents: 9, articles: 528 });
+      expect(view(meta(), "civil").status).toBe("partial");
+      expect(view(meta(), "criminal")).toMatchObject({ status: "notYet", documents: 0 });
+      expect(view(meta(), "traffic").status).toBe("notYet");
+    });
+
+    it("doanh nghiệp lên Covered khi có Luật Đầu tư và Luật Thương mại", () => {
+      expect(view(meta(), "enterprise").status).toBe("partial");
+      const more = meta().documents_list.concat(
+        { doc_id: "61/2020/QH14", title: "Luật Đầu tư", legal_field: "doanh_nghiep" },
+        { doc_id: "36/2005/QH11", title: "Luật Thương mại", legal_field: "doanh_nghiep" },
+      );
+      expect(view(meta({ documents_list: more }), "enterprise").status).toBe("covered");
+    });
+
+    it("không tải được số liệu -> giữ trạng thái đã quyết, hình sự vẫn Not yet", () => {
+      expect(view(null, "labour").status).toBe("covered");
+      expect(view(null, "criminal").status).toBe("notYet");
+    });
   });
 
   it("URL trang chủ theo ngôn ngữ và SITE_URL", () => {

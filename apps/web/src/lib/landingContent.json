@@ -1,0 +1,28 @@
+{
+  "_note": "Verbatim law text and provenance for the landing feature rows. tests/test_hero_demo.py checks quotes against data/corpus.real.json. Answer excerpts live in the i18n seed (landing.aud.*, landing.feature.refuse.*).",
+  "answersGenerated": "2026-12-24",
+  "cite": {
+    "provision_id": "45/2019/QH14:D35:K1",
+    "point": "a) Ít nhất 45 ngày nếu làm việc theo hợp đồng lao động không xác định thời hạn;",
+    "breadcrumb": "Bộ luật Lao động 2019 › Chương III HỢP ĐỒNG LAO ĐỘNG › Mục 3 CHẤM DỨT HỢP ĐỒNG LAO ĐỘNG › Điều 35 Quyền đơn phương chấm dứt hợp đồng lao động của người lao động › Khoản 1"
+  },
+  "validity": {
+    "dates": ["2025-06-15", "2026-01-15"],
+    "versions": [
+      {
+        "id": "v1",
+        "provision_id": "954/2020/UBTVQH14:D1:K2",
+        "valid_from": "2020-07-01",
+        "valid_to": "2026-01-01",
+        "text": "2. Mức giảm trừ đối với mỗi người phụ thuộc là 4,4 triệu đồng/tháng."
+      },
+      {
+        "id": "v2",
+        "provision_id": "110/2025/UBTVQH15:D1",
+        "valid_from": "2026-01-01",
+        "valid_to": null,
+        "text": "b) Mức giảm trừ đối với mỗi người phụ thuộc là 6,2 triệu đồng/tháng."
+      }
+    ]
+  }
+}

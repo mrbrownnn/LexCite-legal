@@ -1,14 +1,23 @@
 // Dữ liệu và logic thuần của trang chủ (dùng được ở server lẫn client, không phụ thuộc React).
 
 import type { Plan } from "./types";
+import content from "./landingContent.json";
 import type { Locale, PlainKey, Translator } from "./i18n/core";
 
+export type FieldDetail = { field: string; documents: number; articles: number };
+export type CorpusDoc = { doc_id: string; title: string; legal_field: string };
+
+/** GET /corpus/meta: the single source for landing numbers. Units: documents (văn bản), articles (điều),
+ *  clauses (khoản; null when the API predates the field). `provisions` is the indexed-chunk count, not shown. */
 export type CorpusMeta = {
   documents: number;
   provisions: number;
   articles: number;
+  clauses: number | null;
   updated_at: string | null;
   fields: string[];
+  fields_detail: FieldDetail[];
+  documents_list: CorpusDoc[];
 };
 
 export type Persona = { id: string; title: PlainKey; body: PlainKey; questions: PlainKey[] };
@@ -47,33 +56,141 @@ export const HERO_EXAMPLES: { q: PlainKey; persona: string }[] = [
   { q: "landing.persona.legal.q1", persona: "legal" },
 ];
 
-/** Nhãn lĩnh vực theo mã legal_field của kho văn bản; mã lạ -> null (hiện nguyên mã). */
-const FIELD_LABELS: Record<string, PlainKey> = {
-  lao_dong: "landing.field.lao_dong",
-  thue_tncn: "landing.field.thue_tncn",
-  bhxh: "landing.field.bhxh",
-  mau: "landing.field.mau",
+/** Verbatim law text for the feature rows (checked against the corpus by tests/test_hero_demo.py). */
+export const LANDING_CONTENT: {
+  answersGenerated: string;
+  cite: { provision_id: string; point: string; breadcrumb: string };
+  validity: {
+    dates: string[];
+    versions: { id: string; provision_id: string; valid_from: string; valid_to: string | null; text: string }[];
+  };
+} = content;
+
+export type Audience = {
+  id: string;
+  title: PlainKey;
+  body: PlainKey;
+  question: PlainKey;
+  answer: PlainKey;
+  sources: PlainKey;
+  more: PlainKey[];
 };
 
-export function fieldLabel(t: Translator, field: string): string {
-  const key = FIELD_LABELS[field];
-  return key ? t(key) : field;
+/** Audience tabs: one real question per audience with an excerpt of the product's answer (generated 2026-12-24). */
+export const AUDIENCES: Audience[] = [
+  {
+    id: "employee",
+    title: "landing.persona.employee.title",
+    body: "landing.persona.employee.body",
+    question: "landing.persona.employee.q2",
+    answer: "landing.aud.employee.a",
+    sources: "landing.aud.employee.src",
+    more: ["landing.persona.employee.q1", "landing.persona.employee.q3"],
+  },
+  {
+    id: "hr",
+    title: "landing.persona.hr.title",
+    body: "landing.persona.hr.body",
+    question: "landing.persona.hr.q1",
+    answer: "landing.aud.hr.a",
+    sources: "landing.aud.hr.src",
+    more: ["landing.persona.hr.q2", "landing.persona.hr.q3"],
+  },
+  {
+    id: "tax",
+    title: "landing.persona.tax.title",
+    body: "landing.persona.tax.body",
+    question: "landing.persona.tax.q1",
+    answer: "landing.aud.tax.a",
+    sources: "landing.aud.tax.src",
+    more: ["landing.persona.tax.q2", "landing.persona.tax.q3"],
+  },
+  {
+    id: "legal",
+    title: "landing.persona.legal.title",
+    body: "landing.persona.legal.body",
+    question: "landing.persona.legal.q1",
+    answer: "landing.aud.legal.a",
+    sources: "landing.aud.legal.src",
+    more: ["landing.persona.legal.q2", "landing.persona.legal.q3"],
+  },
+];
+
+// ---------------------------------------------------------------------- scope
+export type ScopeStatus = "covered" | "partial" | "notYet";
+
+export type ScopeRow = {
+  id: string;
+  label: PlainKey;
+  texts: PlainKey;
+  /** legal_field codes of the corpus that make up this area. */
+  fields: string[];
+  /** Status while the area has documents. */
+  status: Exclude<ScopeStatus, "notYet">;
+  /** Partial areas that become Covered once every listed law title is in the corpus. */
+  coveredWhen?: string[];
+  /** No documents loaded today (used when the corpus stats are unavailable). */
+  empty?: boolean;
+};
+
+/** Areas shown in the Scope table. Status comes from the corpus: no documents -> Not yet; a Partial area flips to
+ *  Covered once the laws in `coveredWhen` are loaded. Decided with the product owner on 2026-12-24. */
+export const SCOPE: ScopeRow[] = [
+  { id: "labour", label: "landing.scope.labour", texts: "landing.scope.labour.texts", fields: ["lao_dong"], status: "covered" },
+  { id: "insurance", label: "landing.scope.insurance", texts: "landing.scope.insurance.texts", fields: ["bao_hiem"], status: "covered" },
+  { id: "tax", label: "landing.scope.tax", texts: "landing.scope.tax.texts", fields: ["thue"], status: "covered" },
+  { id: "land", label: "landing.scope.land", texts: "landing.scope.land.texts", fields: ["bat_dong_san"], status: "covered" },
+  { id: "data", label: "landing.scope.data", texts: "landing.scope.data.texts", fields: ["du_lieu_ca_nhan"], status: "covered" },
+  { id: "consumer", label: "landing.scope.consumer", texts: "landing.scope.consumer.texts", fields: ["nguoi_tieu_dung"], status: "covered" },
+  { id: "traffic", label: "landing.scope.traffic", texts: "landing.scope.traffic.texts", fields: ["giao_thong"], status: "covered" },
+  { id: "civil", label: "landing.scope.civil", texts: "landing.scope.civil.texts", fields: ["dan_su"], status: "partial" },
+  {
+    id: "enterprise",
+    label: "landing.scope.enterprise",
+    texts: "landing.scope.enterprise.texts",
+    fields: ["doanh_nghiep"],
+    status: "partial",
+    coveredWhen: ["Luật Đầu tư", "Luật Thương mại"],
+  },
+  { id: "criminal", label: "landing.scope.criminal", texts: "landing.scope.criminal.texts", fields: ["hinh_su"], status: "partial", empty: true },
+];
+
+export type ScopeView = { row: ScopeRow; status: ScopeStatus; documents: number; articles: number };
+
+/** Status and evidence per area from /corpus/meta. Without meta, areas keep their decided status (counts 0). */
+export function scopeView(meta: CorpusMeta | null): ScopeView[] {
+  return SCOPE.map((row) => {
+    if (!meta) return { row, status: row.empty ? "notYet" : row.status, documents: 0, articles: 0 };
+    const detail = meta.fields_detail.filter((d) => row.fields.includes(d.field));
+    const documents = detail.reduce((n, d) => n + d.documents, 0);
+    const articles = detail.reduce((n, d) => n + d.articles, 0);
+    let status: ScopeStatus = documents > 0 ? row.status : "notYet";
+    if (status === "partial" && row.coveredWhen) {
+      const titles = meta.documents_list.filter((d) => row.fields.includes(d.legal_field)).map((d) => d.title);
+      if (row.coveredWhen.every((law) => titles.some((title) => title === law || title.startsWith(`${law} `)))) {
+        status = "covered";
+      }
+    }
+    return { row, status, documents, articles };
+  });
 }
 
-/** Lĩnh vực chưa hỗ trợ (nói rõ để người dùng không hỏi nhầm). */
-export const UNSUPPORTED: PlainKey[] = [
-  "landing.unsupported.land",
-  "landing.unsupported.criminal",
-  "landing.unsupported.family",
-  "landing.unsupported.enterprise",
-  "landing.unsupported.otherTax",
-];
+/** Landing dates: "Dec 19, 2026" in English, "19/12/2026" in Vietnamese; calendar days do not drift by time zone. */
+export function landingDate(locale: Locale, iso: string | null | undefined): string {
+  if (!iso) return "—";
+  const day = iso.slice(0, 10);
+  const d = new Date(`${day}T00:00:00Z`);
+  if (Number.isNaN(d.getTime())) return iso;
+  return locale === "vi"
+    ? d.toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" })
+    : d.toLocaleDateString("en-US", { dateStyle: "medium", timeZone: "UTC" });
+}
 
 export const FAQ_TEASER: { q: PlainKey; a: PlainKey }[] = [
   { q: "faq.q1", a: "faq.a1" },
   { q: "faq.q2", a: "faq.a2" },
   { q: "faq.q3", a: "faq.a3" },
-  { q: "faq.q6", a: "faq.a6" },
+  { q: "landing.faq.data.q", a: "landing.faq.data.a" },
   { q: "faq.q7", a: "faq.a7" },
 ];
 
@@ -82,14 +199,23 @@ export function parseCorpusMeta(raw: unknown): CorpusMeta | null {
   if (!raw || typeof raw !== "object") return null;
   const r = raw as Record<string, unknown>;
   const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? Math.floor(v) : 0);
+  const str = (v: unknown) => (typeof v === "string" ? v : "");
+  const list = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is Record<string, unknown> => !!x && typeof x === "object") : []);
   const documents = num(r.documents);
   if (!documents) return null;
   return {
     documents,
     provisions: num(r.provisions),
     articles: num(r.articles),
+    clauses: typeof r.clauses === "number" && r.clauses > 0 ? Math.floor(r.clauses) : null,
     updated_at: typeof r.updated_at === "string" ? r.updated_at : null,
     fields: Array.isArray(r.fields) ? r.fields.filter((f): f is string => typeof f === "string" && !!f) : [],
+    fields_detail: list(r.fields_detail)
+      .map((d) => ({ field: str(d.field), documents: num(d.documents), articles: num(d.articles) }))
+      .filter((d) => d.field),
+    documents_list: list(r.documents_list)
+      .map((d) => ({ doc_id: str(d.doc_id), title: str(d.title), legal_field: str(d.legal_field) }))
+      .filter((d) => d.doc_id),
   };
 }
 
