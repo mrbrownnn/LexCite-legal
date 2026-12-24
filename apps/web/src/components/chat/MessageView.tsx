@@ -17,6 +17,7 @@ import type { ChatMessage } from "./useChat";
 import { AnswerMarkdown } from "./AnswerMarkdown";
 import { CopyButton } from "@/components/ui/CopyButton";
 import { useT } from "@/lib/i18n/I18nProvider";
+import { splitCitedSources } from "@/lib/citations";
 
 const PHASE_LABEL = {
   thinking: "chat.phase.thinking",
@@ -129,6 +130,7 @@ export function AssistantMessage({
   const t = useT();
   const p = message.payload;
   const validNumbers = message.sources.map((s) => s.n);
+  const citedCount = splitCitedSources(message.sources, message.content, p?.cited).cited.length;
   const final = !message.streaming && !!p;
 
   return (
@@ -233,7 +235,9 @@ export function AssistantMessage({
       {message.sources.length > 0 && (
         <button className="btn-secondary px-3 py-1.5 text-xs" onClick={onShowSources}>
           <BookOpenText className="h-3.5 w-3.5" aria-hidden />
-          {t("chat.showSources", { count: message.sources.length })}
+          {citedCount > 0
+            ? t("chat.showSources", { count: citedCount })
+            : t("chat.showRelatedSources", { count: message.sources.length })}
         </button>
       )}
 

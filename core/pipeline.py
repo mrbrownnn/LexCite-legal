@@ -21,7 +21,7 @@ import logging
 import re
 import time
 from collections.abc import AsyncIterator
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 
 from core import telemetry
@@ -40,7 +40,9 @@ from core.generation.prompts import LANG_NAMES, format_sources, system_answer, s
 from core.generation.verify_citations import (
     VerificationResult,
     article_numbers,
+    cited_in_order,
     mark_unverified,
+    renumber_citations,
     verify,
 )
 from core.graph.expand import expand_definitions, expand_one_hop, order_by_hierarchy
@@ -626,8 +628,19 @@ class RAGPipeline:
             status = status if status != "ok" else "partially_verified"
 
         suggestions = filter_answerable(suggestions, self._quick_score, self.cfg.suggest_threshold)
-        cited = sorted(ver.cited_indices)
-        citations = [pid for s in sources if s.n in cited for pid in s.provision_ids]
+        verified = ver.cited_indices
+        citations = [pid for s in sources if s.n in verified for pid in s.provision_ids]
+        # Một cách đánh số cho mọi nơi (chat, trang chia sẻ, PDF/DOCX): nguồn được trích lên đầu, theo thứ tự [n] xuất
+        # hiện; "cited" = mọi nguồn có [n] trong câu trả lời (kể cả câu chưa kiểm chứng), phần còn lại là nguồn liên quan.
+        n_cited = len(cited_in_order(answer_text, len(sources)))
+        renumbered, order = renumber_citations(answer_text, len(sources))
+        if order != [s.n for s in sources]:
+            by_n = {s.n: s for s in sources}
+            sources = [replace(by_n[old], n=i + 1) for i, old in enumerate(order)]
+        if renumbered != answer_text:
+            answer_text = renumbered
+            yield {"type": "replace", "text": answer_text}
+        cited = list(range(1, n_cited + 1))
         state.add_assistant(answer_text, citations)
 
         final = {

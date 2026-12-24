@@ -10,7 +10,9 @@ import pytest
 from apps.api.rag_traces import sample_decision
 from core.generation.verify_citations import (
     article_numbers,
+    cited_in_order,
     claim_numbers,
+    renumber_citations,
     source_numbers,
     support_segments,
     verify,
@@ -193,6 +195,18 @@ def test_offer_sentence_is_exempt():
     assert not v.failed
 
 
+# ---------------------------------------------------------------- đánh số lại theo thứ tự xuất hiện
+def test_renumber_by_first_appearance():
+    text, order = renumber_citations("A [3]. B [2][3]. C [2, 5]. D [9].", 5)
+    assert text == "A [1]. B [2][1]. C [2, 3]. D [9]." and order == [3, 2, 5, 1, 4]
+    assert cited_in_order("A [3]. B [2][3]. C [2, 5]. D [9].", 5) == [3, 2, 5]
+
+
+def test_renumber_identity_and_ranges():
+    assert renumber_citations("A [1]. B [2].", 3) == ("A [1]. B [2].", [1, 2, 3])
+    assert renumber_citations("A [2-3].", 3) == ("A [1, 2].", [2, 3, 1])
+
+
 # ---------------------------------------------------------------- lấy mẫu rag_traces
 def test_failed_verification_is_always_sampled():
     assert sample_decision("regenerated", 0.1, lambda: 0.99, verification_failed=True) == (
@@ -225,3 +239,40 @@ def test_true_claims_pass_with_bge(bge, lang, sent):
 def test_wrong_claims_fail_with_bge(bge, lang, sent):
     chk = _check(sent, bge, lang)
     assert not chk.ok, (chk.reasons, chk.support)
+
+
+# ---------------------------------------------------------------- xuất PDF/DOCX: cùng cách tách nguồn
+def test_export_split_matches_answer_markers():
+    from apps.api.exports import split_sources
+
+    final = {"answer": "A [1]. B [2][1].", "cited": [1, 2],
+             "sources": [{"n": i, "citation": f"Điều {i}"} for i in (1, 2, 3, 4)]}
+    cited, related = split_sources(final)
+    assert [s["n"] for s in cited] == [1, 2] and [s["n"] for s in related] == [3, 4]
+    # câu trả lời cũ (chưa đánh số lại, "cited" chỉ gồm câu đã kiểm chứng): vẫn lấy theo [n] trong văn bản
+    legacy = {"answer": "A [3]. B [2].", "cited": [3], "sources": final["sources"]}
+    cited, related = split_sources(legacy)
+    assert [s["n"] for s in cited] == [3, 2] and [s["n"] for s in related] == [1, 4]
+
+
+# ---------------------------------------------------------------- toàn luồng: đánh số lại ở backend
+async def test_pipeline_renumbers_sources_by_first_citation(corpus):
+    from core.conversation.memory import ConversationState
+    from core.llm import QueryUnderstanding
+    from tests.fakes import FakeLLM
+    from tests.test_bilingual import mk
+
+    u = QueryUnderstanding(standalone_question="thời hạn báo trước đơn phương chấm dứt hợp đồng lao động",
+                           intent="legal", search_queries=["báo trước đơn phương chấm dứt hợp đồng lao động"])
+    probe = [e async for e in mk(corpus, FakeLLM("x", u)).answer("q", ConversationState("p"), lang="vi")][-1]
+    assert len(probe["sources"]) >= 2
+    last = len(probe["sources"])
+    answer = f"Nội dung thứ nhất có căn cứ [{last}]. Nội dung thứ hai có căn cứ [{last}][1]."
+    events = [e async for e in mk(corpus, FakeLLM(answer, u)).answer("q", ConversationState("s"), lang="vi")]
+    final = events[-1]
+    assert "Nội dung thứ nhất có căn cứ [1]." in final["answer"] and "[1][2]" in final["answer"]
+    assert [s["n"] for s in final["sources"]] == list(range(1, last + 1))
+    assert final["sources"][0]["dieu_id"] == probe["sources"][last - 1]["dieu_id"]
+    assert final["sources"][1]["dieu_id"] == probe["sources"][0]["dieu_id"]
+    assert final["cited"] == [1, 2]
+    assert any(e["type"] == "replace" and e["text"] == final["answer"] for e in events)

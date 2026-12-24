@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { citeNumberFromHref, displayCitation, extractCitedNumbers, linkifyCitations, parseCitationMarkers } from "./citations";
+import {
+  citeNumberFromHref,
+  displayCitation,
+  extractCitedNumbers,
+  linkifyCitations,
+  parseCitationMarkers,
+  splitCitedSources,
+} from "./citations";
 
 describe("parseCitationMarkers", () => {
   it("splits text and markers", () => {
@@ -54,5 +61,22 @@ describe("displayCitation", () => {
     expect(displayCitation(s, "en")).toBe(s.citation_en);
     expect(displayCitation(s, "vi")).toBe(s.citation);
     expect(displayCitation({ citation: s.citation }, "en")).toBe(s.citation);
+  });
+});
+
+describe("splitCitedSources", () => {
+  const src = [1, 2, 3, 4, 5].map((n) => ({ n }));
+  it("puts sources cited in the answer first, in order of appearance", () => {
+    const { cited, related } = splitCitedSources(src, "A [1]. B [2][1].", [1, 2]);
+    expect(cited.map((s) => s.n)).toEqual([1, 2]);
+    expect(related.map((s) => s.n)).toEqual([3, 4, 5]);
+  });
+  it("counts only cited sources for legacy answers that were not renumbered", () => {
+    const { cited, related } = splitCitedSources(src, "A [3]. B [2].", [3]);
+    expect(cited.map((s) => s.n)).toEqual([3, 2]);
+    expect(related).toHaveLength(3);
+  });
+  it("ignores markers that point outside the source list", () => {
+    expect(splitCitedSources(src, "A [9].", []).cited).toEqual([]);
   });
 });

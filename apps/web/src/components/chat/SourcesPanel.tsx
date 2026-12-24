@@ -1,14 +1,17 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import { BookOpenText, X } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
+import { BookOpenText, ChevronDown, X } from "lucide-react";
 import type { Source } from "@/lib/types";
 import { SourceCard } from "./SourceCard";
 import { useT } from "@/lib/i18n/I18nProvider";
+import { splitCitedSources } from "@/lib/citations";
 
 type Props = {
   sources: Source[];
   cited?: number[];
+  /** Văn bản câu trả lời: nguồn có [n] trong đó là nguồn được trích. */
+  answer?: string;
   focus: { n: number; key: number } | null;
   open: boolean;
   onClose: () => void;
@@ -16,9 +19,17 @@ type Props = {
   loading?: boolean;
 };
 
-function List({ sources, cited, focus, onWatch, loading }: Omit<Props, "open" | "onClose">) {
+function List({ sources, cited, answer, focus, onWatch, loading }: Omit<Props, "open" | "onClose">) {
   const t = useT();
-  const citedSet = cited && cited.length ? new Set(cited) : null;
+  const relatedId = useId();
+  const split = splitCitedSources(sources, answer ?? "", cited);
+  // Không có [n] nào (đang viết, hoặc câu trả lời không trích): hiện tất cả như trước, không tách nhóm.
+  const grouped = split.cited.length > 0;
+  const focusInRelated = grouped && !!focus && split.related.some((s) => s.n === focus.n);
+  const [relatedToggled, setRelatedOpen] = useState(false);
+  // Bấm [n] trỏ tới nguồn liên quan (ví dụ câu trả lời cũ): mở nhóm để cuộn tới được.
+  const relatedOpen = relatedToggled || focusInRelated;
+
   if (loading && sources.length === 0) {
     return (
       <div className="space-y-2" aria-busy="true">
@@ -31,24 +42,52 @@ function List({ sources, cited, focus, onWatch, loading }: Omit<Props, "open" | 
   if (sources.length === 0) {
     return <p className="text-sm text-fg-muted">{t("sources.empty")}</p>;
   }
+  const card = (s: Source, isCited: boolean) => (
+    <SourceCard
+      key={`${s.n}-${s.dieu_id}`}
+      source={s}
+      flashKey={focus?.n === s.n ? focus.key : undefined}
+      onWatch={onWatch}
+      cited={isCited}
+    />
+  );
+  if (!grouped) {
+    return <div className="space-y-2">{sources.map((s) => card(s, true))}</div>;
+  }
   return (
-    <div className="space-y-2">
-      {sources.map((s) => (
-        <SourceCard
-          key={`${s.n}-${s.dieu_id}`}
-          source={s}
-          flashKey={focus?.n === s.n ? focus.key : undefined}
-          onWatch={onWatch}
-          cited={!citedSet || citedSet.has(s.n)}
-        />
-      ))}
+    <div className="space-y-4">
+      <section aria-labelledby={`${relatedId}-cited`} className="space-y-2">
+        <h3 id={`${relatedId}-cited`} className="text-xs font-semibold uppercase tracking-wide text-fg-muted">
+          {t("sources.citedGroup", { count: split.cited.length })}
+        </h3>
+        {split.cited.map((s) => card(s, true))}
+      </section>
+      {split.related.length > 0 && (
+        <section className="space-y-2">
+          <button
+            type="button"
+            className="flex w-full items-center justify-between gap-2 rounded-md px-1 py-1 text-left text-xs font-semibold uppercase tracking-wide text-fg-muted hover:text-fg"
+            aria-expanded={relatedOpen}
+            aria-controls={`${relatedId}-related`}
+            onClick={() => setRelatedOpen(!relatedOpen)}
+          >
+            {t("sources.relatedGroup", { count: split.related.length })}
+            <ChevronDown className={`h-4 w-4 transition-transform motion-reduce:transition-none ${relatedOpen ? "rotate-180" : ""}`} aria-hidden />
+          </button>
+          {relatedOpen && (
+            <div id={`${relatedId}-related`} className="space-y-2">
+              {split.related.map((s) => card(s, false))}
+            </div>
+          )}
+        </section>
+      )}
     </div>
   );
 }
 
 /** Bảng nguồn: cột phải trên màn hình lớn, bottom sheet trên di động. */
 export function SourcesPanel(props: Props) {
-  const { sources, focus, open, onClose } = props;
+  const { focus, open, onClose } = props;
   const t = useT();
   const desktopRef = useRef<HTMLDivElement>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
@@ -79,7 +118,7 @@ export function SourcesPanel(props: Props) {
     <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-3">
       <h2 className="flex items-center gap-2 text-sm font-semibold">
         <BookOpenText className="h-4 w-4 text-brand" aria-hidden />
-        {t("sources.title")} {sources.length > 0 && <span className="text-fg-muted">({sources.length})</span>}
+        {t("sources.title")}
       </h2>
       <button className="btn-icon" onClick={onClose} aria-label={t("sources.close")}>
         <X className="h-4 w-4" />
