@@ -49,6 +49,9 @@ RE_DOC_NAME_TAIL = re.compile(_DOC_KIND + r"[^,.;:?!]{0,40}$", re.IGNORECASE)
 RE_EN_BEFORE_YEAR = re.compile(r"\bbefore\s+(?:the\s+year\s+)?(\d{4})\b", re.IGNORECASE)
 RE_EN_YEAR = re.compile(r"\b(?:in|during|as of|back in)\s+(?:the\s+year\s+)?(\d{4})\b", re.IGNORECASE)
 RE_EN_DOC_NAME_TAIL = re.compile(r"\b(?:code|law|decree|circular|resolution)\b[^,.;:?!]{0,20}$", re.IGNORECASE)
+# Người dùng hỏi về thời điểm hiện tại: chỉ khi đó ngày model trả về bằng hôm nay mới được đè ngày áp dụng đã chọn.
+RE_NOW = re.compile(r"\b(?:hiện nay|hiện tại|hiện hành|bây giờ|hôm nay|năm nay|lúc này|now|nowadays|currently|current"
+                    r"|today|this year|at present|presently)\b", re.IGNORECASE)
 
 
 def build_understand_input(state: ConversationState, question: str, fields: list[str], today: date,
@@ -58,6 +61,8 @@ def build_understand_input(state: ConversationState, question: str, fields: list
         f"Ngôn ngữ trả lời: {LANG_NAMES[norm_lang(lang)]}",
         f"Các lĩnh vực có dữ liệu: {', '.join(fields) or 'chưa rõ'}",
     ]
+    if selected := parse_as_of(state.as_of_date):
+        parts.append(f"Ngày áp dụng đang chọn: {selected.isoformat()}")
     if state.user_facts:
         parts.append("Dữ kiện người dùng đã cho: " + "; ".join(state.user_facts))
     if state.active_provisions:
@@ -153,6 +158,10 @@ async def understand(
     # Ngày do model trả về có thể sai định dạng: chuẩn hóa hoặc bỏ qua.
     parsed = parse_as_of(u.as_of_date)
     u.as_of_date = parsed.isoformat() if parsed else ""
+    # Model hay điền ngày hôm nay khi câu hỏi không nêu mốc thời gian (nó tự thêm "hiện hành" khi viết lại), làm mất
+    # ngày áp dụng người dùng đã chọn. Hôm nay là mặc định: chỉ giữ khi người dùng thật sự hỏi về hiện tại.
+    if parsed == today and not RE_NOW.search(question):
+        u.as_of_date = ""
     # Câu hỏi tiếng Anh: bảo đảm luôn có một truy vấn tiếng Việt cho BM25 kể cả khi model quên dịch.
     if detect_lang(question) == "en":
         u.detected_lang = "en"

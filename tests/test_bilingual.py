@@ -129,8 +129,8 @@ def test_bilingual_citation_keeps_official_label():
 def test_validity_label_and_code():
     c = Chunk("x", "x", "D", "D:D1", "t", "b", "c", valid_to=date(2030, 1, 1))
     assert validity_code(c, TODAY) == "valid_until"
-    assert validity_label(c, TODAY, "en") == "In force until 01/01/2030"
-    assert validity_label(c, TODAY) == "Còn hiệu lực đến 01/01/2030"
+    assert validity_label(c, TODAY, "en") == "In force until 31/12/2029"  # valid_to = ngày đầu hết hiệu lực
+    assert validity_label(c, TODAY) == "Còn hiệu lực đến hết ngày 31/12/2029"
     assert validity_label(c, date(2031, 1, 1), "en") == "Not in force on the applicable date"
     amended = Chunk("y", "y", "D", "D:D1", "t", "b", "c", source_doc_id="A")
     assert validity_code(amended, TODAY) == "amended"
