@@ -108,7 +108,7 @@ The evaluation questions were drafted with AI help and have **not yet been revie
 
 ## Corpus
 
-**100 Vietnamese laws, decrees and resolutions** (about 5.9k articles) from the official national database [vbpl.vn](https://vbpl.vn): labour, social insurance, tax, land, housing and real estate, enterprise and investment, commercial, civil and family, consumer protection, personal data, road traffic. Each document records its source URL, amendment relations and validity. A daily workflow checks vbpl.vn for status changes and opens a PR. Criminal law is not covered yet, and the assistant says so instead of guessing.
+**111 Vietnamese laws, decrees and resolutions** (about 6.5k articles) from the official national database [vbpl.vn](https://vbpl.vn): labour, social insurance, tax, land, housing and real estate, enterprise and investment, commercial, civil and family, consumer protection, personal data, road traffic. Each document records its source URL, amendment relations and validity. A daily workflow checks vbpl.vn for status changes and opens a PR. Criminal law is not covered yet, and the assistant says so instead of guessing.
 
 ## It's a full SaaS, not a notebook
 
