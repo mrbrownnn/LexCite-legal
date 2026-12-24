@@ -75,7 +75,13 @@ async def ask(request, store: EphemeralStore, owner: str, conv_id, body, *,
               locale: str = "vi",
               allow_fallback: bool = False) -> StreamingResponse:
     """Hỏi trong hội thoại Redis: cùng luồng sự kiện SSE với hội thoại Postgres."""
-    from apps.api.routes.chat import client_final, default_titles, llm_question, rebuild_state
+    from apps.api.routes.chat import (
+        client_final,
+        default_titles,
+        llm_question,
+        rebuild_state,
+        title_from_question,
+    )
 
     st = request.app.state
     cid = str(conv_id)
@@ -118,7 +124,7 @@ async def ask(request, store: EphemeralStore, owner: str, conv_id, body, *,
     conv["messages"].append(user_msg)
     conv["lang"] = lang
     if conv["title"] in default_titles():
-        conv["title"] = question[:80] + ("…" if len(question) > 80 else "")
+        conv["title"] = title_from_question(question)
     await store.save(owner, conv)
 
     queue: asyncio.Queue[str | None] = asyncio.Queue()
