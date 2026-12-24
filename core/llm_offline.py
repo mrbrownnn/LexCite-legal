@@ -14,6 +14,7 @@ from datetime import date
 
 from core.conversation.rewrite import heuristic_understanding
 from core.conversation.suggest import SUGGEST_MARKERS
+from core.generation.verify_citations import split_sentences
 from core.i18n_messages import msg
 from core.llm import QueryUnderstanding, StreamResult, UsageRecord
 
@@ -49,7 +50,9 @@ class OfflineLLM:
                 body_lines = "\n\n".join(f"- “{l.strip().rstrip(';.')}” [{n}]." for l in lines[:8])
                 cit = en_cits.get(n) or citation
             else:
-                body_lines = "\n\n".join(f"{l.strip().rstrip(';.')} [{n}]." for l in lines[:8])
+                # [n] sau từng câu (khoản nhiều câu): mỗi câu pháp lý đều có trích dẫn, đúng như yêu cầu với model.
+                body_lines = "\n\n".join(" ".join(f"{x.rstrip(';.')} [{n}]." for x in split_sentences(l.strip()))
+                                           for l in lines[:8])
                 cit = citation
             text = (f"{msg('offline_found', lang, citation=cit, n=n)}\n{body_lines}\n\n"
                     f"{msg('offline_demo_note', lang)}\n"

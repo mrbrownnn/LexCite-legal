@@ -37,7 +37,12 @@ from core.conversation.suggest import (
 from core.corpus import Corpus
 from core.generation.citations_en import bilingual_citation
 from core.generation.prompts import LANG_NAMES, format_sources, system_answer, system_summarize
-from core.generation.verify_citations import VerificationResult, article_numbers, mark_unverified, verify
+from core.generation.verify_citations import (
+    VerificationResult,
+    article_numbers,
+    mark_unverified,
+    verify,
+)
 from core.graph.expand import expand_definitions, expand_one_hop, order_by_hierarchy
 from core.graph.validity import validity_code, validity_label
 from core.i18n_messages import Lang, msg, norm_lang
@@ -578,9 +583,10 @@ class RAGPipeline:
         # 8. Kiểm chứng trích dẫn
         src_texts = [s.article_text for s in sources]
         known = article_numbers([s.citation for s in sources] + src_texts)
+        labels = [f"{s.citation}\n{s.citation_en}" for s in sources]
         with stage("verify_citations", parent=pctx, sink=st_ms) as sp:
             ver = verify(answer_text, src_texts, self.reranker, support_threshold=self.cfg.support_threshold,
-                         lang=lang, known_articles=known)
+                         lang=lang, known_articles=known, labels=labels)
             sp.set_attributes(_ver_attrs(ver))
         status = "ok"
         if allow_fallback and ver.fail_ratio > self.cfg.max_fail_ratio:
@@ -598,7 +604,7 @@ class RAGPipeline:
                     answer2 = sanitize_markdown(answer2, domains, lang, report)
                     sugg2 = [sanitize_markdown(x, domains, lang, report) for x in sugg2]
                     ver2 = verify(answer2, src_texts, self.reranker, support_threshold=self.cfg.support_threshold,
-                                  lang=lang, known_articles=known)
+                                  lang=lang, known_articles=known, labels=labels)
                     if (answer2.strip() and ver2.checked and ver2.fail_ratio <= ver.fail_ratio
                             and not detect_leak(answer2, system, canary())):
                         answer_text, suggestions, ver, status = answer2, sugg2 or suggestions, ver2, "regenerated"
@@ -740,7 +746,8 @@ def _merge_citations(cits: list[str]) -> str:
 
 def _ver_attrs(v: VerificationResult) -> dict:
     return {"rag.verification.checked": len(v.checked),
-            "rag.verification.failed": len(v.failed), "rag.verification.fail_ratio": round(v.fail_ratio, 3)}
+            "rag.verification.failed": len(v.failed), "rag.verification.fail_ratio": round(v.fail_ratio, 3),
+            "rag.verification.support_unchecked": v.support_unchecked}
 
 
 def _ver_outcome(v: VerificationResult, status: str) -> str:
@@ -762,7 +769,8 @@ def _host(url: str) -> str:
 
 
 def _ver_summary(v: VerificationResult) -> dict:
-    return {"fail_ratio": round(v.fail_ratio, 3),
+    return {"fail_ratio": round(v.fail_ratio, 3), "checked": len(v.checked),
+            "support_unchecked": v.support_unchecked,
             "failed": [{"text": s.text, "reasons": s.reasons} for s in v.failed]}
 
 

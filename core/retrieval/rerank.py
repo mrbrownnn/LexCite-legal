@@ -13,11 +13,15 @@ from core.text.normalize import simple_tokenize
 
 
 class Reranker(Protocol):
+    """`cross_lingual` (thuộc tính tùy chọn, mặc định True): điểm có nghĩa khi truy vấn và văn bản khác ngôn ngữ."""
+
     def score(self, query: str, texts: list[str]) -> list[float]: ...
 
 
 class TEIReranker:
     """POST /rerank của Text Embeddings Inference. Điểm trả về trong [0, 1] (sigmoid)."""
+
+    cross_lingual = True  # bge-reranker-v2-m3
 
     def __init__(self, base_url: str, timeout: float = 60.0, batch_size: int = 64):
         self.base_url, self.batch_size = base_url.rstrip("/"), batch_size
@@ -36,7 +40,13 @@ class TEIReranker:
 
 
 class LexicalReranker:
-    """Reranker giả lập theo độ phủ từ khóa, chỉ dùng cho test/eval offline."""
+    """Reranker giả lập theo độ phủ từ khóa, chỉ dùng cho test/eval offline.
+
+    Không so được câu tiếng Anh với nguồn tiếng Việt (chỉ khớp chữ số và vài thuật ngữ dịch): cross_lingual=False
+    để bước kiểm chứng không dùng điểm này cho câu trả lời tiếng Anh.
+    """
+
+    cross_lingual = False
 
     def score(self, query: str, texts: list[str]) -> list[float]:
         q = set(simple_tokenize(query))
