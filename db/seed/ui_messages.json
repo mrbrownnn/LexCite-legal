@@ -1192,12 +1192,12 @@
     "vi": "Chia sẻ cuộc trò chuyện"
   },
   "chat.showRelatedSources": {
-    "en": "View {count} related sources",
-    "vi": "Xem {count} nguồn liên quan"
+    "en": "View related sources ({count})",
+    "vi": "Xem nguồn liên quan ({count})"
   },
   "chat.showSources": {
-    "en": "View {count} cited sources",
-    "vi": "Xem {count} nguồn trích dẫn"
+    "en": "View cited sources ({count})",
+    "vi": "Xem nguồn trích dẫn ({count})"
   },
   "chat.sidebar": {
     "en": "Sidebar",
