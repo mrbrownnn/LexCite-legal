@@ -10,7 +10,7 @@ import json
 import re
 from collections import defaultdict
 from dataclasses import asdict, dataclass, field
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 from core.ingest.chunk import build_chunks
@@ -131,6 +131,12 @@ class Corpus:
                         # Mọi văn bản cùng tên đều ban hành sau văn bản đang trích: đích là một văn bản cũ hơn không
                         # có trong corpus ("Luật Nhà ở" trong Luật 03/2022/QH15 là Luật Nhà ở 2014, không phải 2023/2026).
                         return None
+            elif before and ties[0] not in prefer and (
+                    (self.docs[ties[0]].issued_date or date.min) > before + timedelta(days=365)):
+                # Văn bản duy nhất khớp tên ban hành hơn một năm sau văn bản đang trích: đích là văn bản cùng tên đời
+                # trước không có trong corpus ("Luật Đầu tư công" trong Luật 03/2022/QH15 là Luật 39/2019/QH14, không
+                # phải 58/2024/QH15). Cho phép lệch dưới một năm: các luật cùng kỳ họp dẫn chiếu lẫn nhau.
+                return None
             return max(ties, key=lambda i: (self.docs[i].issued_date or date.min, i))
         return self._resolve_short_number(key)
 

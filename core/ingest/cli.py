@@ -9,7 +9,12 @@ Mỗi dòng manifest (JSONL):
 Trường nào để trống thì được đoán từ nội dung văn bản (core/ingest/metadata.py).
 
 Trường không thuộc Document (fetch_url, notes, verified_from, unverified, amended_by, amends, replaced_by,
-replaces, guides, partially_repealed_by...) được giữ trong Document.extra. Quan hệ replaced_by/replaces/guides
+replaces, guides, partially_repealed_by...) được giữ trong Document.extra.
+
+`text_fixes`: [{"line": "<dòng lỗi>", "replace": "<dòng đúng>", "source": "<bản chính thức đối chiếu>"}] sửa dòng
+tiêu đề bị lỗi trong bản HTML nguồn (ví dụ vbpl.vn mất chữ "Điều 12." hoặc tách "Điều 2 2 ."), theo một bản chính
+thức khác (Công báo). Dòng lỗi phải khớp nguyên dòng và đúng một lần; nếu không, bản sửa bị bỏ qua và ghi cảnh báo
+(nguồn đã đổi: cần rà lại). Quan hệ replaced_by/replaces/guides
 thành cạnh doc-level method="manifest" (core/graph/manifest_edges.py). Các trường metadata có trong manifest
 (status, expiry_date, effective_date, issued_date) là metadata chính thức: ghi vào extra["official_fields"]
 và không bị apply_validity ghi đè.
@@ -61,6 +66,18 @@ def read_source(path: Path) -> str:
     return raw
 
 
+def apply_text_fixes(text: str, fixes: list[dict], doc_id: str = "") -> str:
+    """Thay nguyên dòng theo `text_fixes` của manifest (chỉ khi dòng lỗi xuất hiện đúng một lần)."""
+    lines = text.splitlines()
+    for fx in fixes or ():
+        hits = [i for i, ln in enumerate(lines) if ln.strip() == fx["line"].strip()]
+        if len(hits) != 1:
+            log.warning("%s: text_fix không áp dụng (%d dòng khớp): %r", doc_id, len(hits), fx["line"])
+            continue
+        lines[hits[0]] = fx["replace"]
+    return "\n".join(lines)
+
+
 def build_corpus(manifest: Path) -> Corpus:
     corpus = Corpus()
     base = manifest.parent
@@ -81,6 +98,8 @@ def build_corpus(manifest: Path) -> Corpus:
             entry["ocr"] = bool(entry.get("ocr")) or used_ocr
         else:
             text = read_source(path)
+        if fixes := entry.get("text_fixes"):
+            text = apply_text_fixes(text, fixes, entry.get("doc_id", ""))
         doc_kw, extra = split_entry(entry)
         doc = extract_metadata(text, **doc_kw)
         doc.extra = extra

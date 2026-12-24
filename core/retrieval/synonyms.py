@@ -394,6 +394,23 @@ EN_VI: dict[str, str] = {
     "under": "dưới",
     "right": "quyền",
     "obligation": "nghĩa vụ",
+    # thương mại, đất đai chuyên ngành (Luật 44/2019, 75/2025, 71/2025, 93/2025, 95/2025)
+    "commercial advertising": "quảng cáo thương mại",
+    "advertising": "quảng cáo",
+    "promotion": "khuyến mại",
+    "promotions": "khuyến mại",
+    "alcohol content": "độ cồn",
+    "railway": "đường sắt",
+    "railways": "đường sắt",
+    "laboratory": "phòng thí nghiệm",
+    "laboratories": "phòng thí nghiệm",
+    "incubator": "ươm tạo",
+    "incubators": "ươm tạo",
+    "digital technology industry": "công nghiệp công nghệ số",
+    "digital technology": "công nghệ số",
+    "land rent": "tiền thuê đất",
+    "land use fee": "tiền sử dụng đất",
+    "land use fees": "tiền sử dụng đất",
 }
 
 # Danh từ chính đứng sau trong cụm tiếng Anh nhưng đứng trước trong tiếng Việt ("X fee" -> "phí X").

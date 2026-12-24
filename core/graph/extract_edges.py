@@ -80,7 +80,16 @@ RE_THAY_CUM_TU = re.compile(
     r"(?:[Tt]hay thế|[Tt]hay)\s+(?:cụm\s+)?từ\s+" + _Q.format("old") + r"\s+bằng\s+(?:cụm\s+)?từ\s+"
     + _Q.format("new") + r"\s+(?:tại|ở|trong)\s+(?P<body>[^.;:]*)"
 )
-RE_BO_CUM_TU = re.compile(r"[Bb]ỏ\s+(?:cụm\s+)?từ\s+" + _Q.format("old") + r"\s+(?:tại|ở|trong)\s+(?P<body>[^.;:]*)")
+RE_BO_CUM_TU = re.compile(r"[Bb]ỏ\s+(?:(?:các\s+)?(?:cụm\s+)?từ|đoạn)\s+" + _Q.format("old")
+                          + r"\s+(?:tại|ở|trong)\s+(?P<body>[^.;:]*)")
+# Các cụm từ tiếp theo trong cùng câu bỏ cụm từ: "Bãi bỏ cụm từ “A” tại khoản 1 Điều 16; cụm từ “B” tại khoản 5 Điều 17".
+RE_BO_CUM_TU_MORE = re.compile(r"\s*[;,]\s*(?:và\s+)?(?:(?:bãi\s+)?bỏ\s+)?(?:cụm\s+)?từ\s+" + _Q.format("old")
+                               + r"\s+(?:tại|ở|trong)\s+(?P<body>[^.;:]*)")
+# "Bãi bỏ cụm từ / từ / đoạn “...” tại ...": bỏ chữ, không bãi bỏ cả điều khoản (cạnh replace_phrase lo phần này).
+# "Bãi bỏ Mục 2 Chương IV của Luật Thương mại", "..., Chương VII": cạnh tới nút Mục / Chương (id như parse_structure:
+# "<văn bản>:C<số Chương>[:M<số Mục>]"); apply_validity bãi bỏ mọi Điều thuộc nút đó.
+RE_SECTION_REF = re.compile(r"(?<![\w/])(?:Mục\s+(?P<muc>\d+|[IVXLC]+)\s+(?:của\s+)?)?Chương\s+(?P<chuong>[IVXLC]+|\d+)\b")
+RE_BAI_BO_PHRASE = re.compile(r"^\s*(?:các\s+)?(?:cụm\s+từ|từ|đoạn)\s")
 RE_THAY_THE = re.compile(r"(?:" + DOC_KIND + r") này thay thế\s+(?P<body>[^.;]*)")
 RE_HET_HIEU_LUC = re.compile(r"(?P<before>[^.;]*?)\bhết hiệu lực")
 RE_HUONG_DAN = re.compile(
@@ -475,6 +484,12 @@ def extract_edges(parsed: ParseResult, doc: Document, resolve: DocResolver,
 
         # --- Sửa đổi, bổ sung (chỉ ở văn bản sửa đổi; câu dẫn kết thúc bằng "như sau:").
         in_effect_article = dieu is not None and bool(RE_EFFECT_ARTICLE.match(dieu.title or ""))
+        if (in_effect_article and node.level == NodeLevel.KHOAN and RE_SUA_DOI.match(head)
+                and quoted_follows(node, head) and (nt := _named_target(head, doc, resolve))
+                and not nt.startswith("ext/")):
+            # Điều "Hiệu lực thi hành" có khoản sửa luật khác (khoản 4 Điều 102 Luật Đầu tư công 58/2024 sửa điểm a
+            # khoản 4 Điều 67 Luật Đất đai): câu dẫn nêu đích danh văn bản bị sửa, nội dung mới trong ngoặc kép.
+            in_effect_article = False
         m = None if in_effect_article else (RE_SUA_DOI.match(head) or RE_SUA_DOI_PASSIVE.match(head))
         if m is None and not in_effect_article and (ctx is not None or quoted_follows(node, head)):
             m = RE_SUA_DOI_CHILD.match(head)
@@ -517,21 +532,41 @@ def extract_edges(parsed: ParseResult, doc: Document, resolve: DocResolver,
             for m in ([] if in_effect_article else rx.finditer(raw_head)):
                 amending = True
                 target_doc = amend_doc()
-                for dst in _refs_in(m.group("body"), this, target_doc, resolve):
-                    if dst.split(":")[0] != this:
-                        res.edges.append(Edge(node.node_id, dst, EdgeType.SUA_DOI_BO_SUNG, evidence=m.group(0)[:300],
-                                              method="replace_phrase"))
+                segs = [m]
+                while rx is RE_BO_CUM_TU and (nxt := RE_BO_CUM_TU_MORE.match(raw_head, segs[-1].end())):
+                    segs.append(nxt)
+                for sm in segs:
+                    for dst in _refs_in(sm.group("body"), this, target_doc, resolve):
+                        if dst.split(":")[0] != this:
+                            res.edges.append(Edge(node.node_id, dst, EdgeType.SUA_DOI_BO_SUNG,
+                                                  evidence=sm.group(0).lstrip(" ;,")[:300], method="replace_phrase"))
+                if re.search(r"\bsau đây\b", m.group("body")) and not _refs_in(m.group("body"), this, target_doc, resolve):
+                    # "Thay thế cụm từ “A” bằng cụm từ “B” tại các luật, nghị quyết sau đây:" + mỗi điểm con nêu
+                    # điều khoản và văn bản đích ("a) Khoản 22 Điều 79 và khoản 1 Điều 202 của Luật Đất đai số ...").
+                    for ch in node.children:
+                        item = re.sub(r"^\s*[a-zđ]\d*\)\s*", "", _drop_amended_lists(_first_line(ch.text or "")))
+                        for dst in _refs_in(_lower_ref(item), this, None, resolve):
+                            if dst.split(":")[0] != this:
+                                res.edges.append(Edge(ch.node_id, dst, EdgeType.SUA_DOI_BO_SUNG,
+                                                      evidence=m.group(0)[:300], method="replace_phrase"))
 
         # --- Bãi bỏ.
         for m in [*RE_BAI_BO.finditer(head), *filter(None, [RE_BAI_BO_PASSIVE.match(head)])]:
             amending = True
+            if "body" in m.re.groupindex and m.re is RE_BAI_BO and RE_BAI_BO_PHRASE.match(m.group("body")):
+                continue
             body = _lower_ref(m.group("body"))
             target_doc = amend_doc() or this
             dsts = _refs_in(body, this, target_doc, resolve)
             if not dsts and not re.search(r"\b(?:Điều|khoản|điểm)\b", body) and RE_WHOLE_DOC.match(body):
                 # "Bãi bỏ Thông tư số X": cả văn bản (không nhận "Bãi bỏ quy định về ... tại Phụ lục ... Luật X")
                 dsts = [resolve("", so) or so for so in RE_SO_HIEU.findall(_drop_amended_lists(body))]
-            for dst in dsts:
+            sec_doc = _named_target(body, doc, resolve) or (target_doc if target_doc != this else None)
+            if sec_doc and not sec_doc.startswith("ext/"):
+                for sm in RE_SECTION_REF.finditer(_drop_amended_lists(body)):
+                    sid = f"{sec_doc}:C{sm.group('chuong')}" + (f":M{sm.group('muc')}" if sm.group("muc") else "")
+                    dsts.append(sid)
+            for dst in dict.fromkeys(dsts):
                 if dst.split(":")[0] != this:
                     res.edges.append(Edge(node.node_id, dst, EdgeType.BAI_BO, evidence=m.group(0)[:300]))
 
@@ -558,7 +593,7 @@ def extract_edges(parsed: ParseResult, doc: Document, resolve: DocResolver,
         # --- Điểm của khoản "Các quy định sau đây hết hiệu lực": mỗi điểm nêu điều khoản + văn bản bị bãi bỏ.
         par = by_id.get(node.parent_id) if node.level == NodeLevel.DIEM and node.parent_id else None
         if par is not None and RE_LIST_REPEAL.search(_first_line(par.text or "")):
-            item = _drop_amended_lists(re.sub(r"\([^)]*\)", " ", _first_line(text)))
+            item = _drop_phrase_segments(_drop_amended_lists(re.sub(r"\([^)]*\)", " ", _first_line(text))))
             if RE_SO_HIEU.search(item) and re.search(r"\b(?:Điều|khoản|điểm)\b", item, re.IGNORECASE):
                 amending = True
                 for dst in _refs_in(_lower_ref(item), this, None, resolve):
@@ -607,6 +642,23 @@ def extract_edges(parsed: ParseResult, doc: Document, resolve: DocResolver,
 
     res.edges = list(dict.fromkeys(res.edges))
     return res
+
+
+RE_PHRASE_SEGMENT = re.compile(r"^\s*(?:[a-zđ]\d*\)\s*)?(?:(?:bãi\s+)?bỏ\s+)?(?:các\s+)?(?:cụm\s+từ|từ|đoạn)\b",
+                               re.IGNORECASE)
+RE_OF_DOC_TAIL = re.compile(r"\bcủa\s+(?:" + DOC_KIND + r")\b.*$")
+
+
+def _drop_phrase_segments(item: str) -> str:
+    """Bỏ các đoạn "bãi bỏ cụm từ ... tại khoản X Điều Y" (bỏ chữ, đã có cạnh replace_phrase) khỏi một mục liệt kê
+    bãi bỏ, giữ phần "của Luật ..." để các đoạn bãi bỏ điều khoản thật còn lại vẫn biết văn bản đích."""
+    out = []
+    for seg in item.split(";"):
+        if RE_PHRASE_SEGMENT.match(seg):
+            m = RE_OF_DOC_TAIL.search(seg)
+            seg = m.group(0) if m else ""
+        out.append(seg)
+    return ";".join(out)
 
 
 def _strip_quotes(text: str) -> str:
