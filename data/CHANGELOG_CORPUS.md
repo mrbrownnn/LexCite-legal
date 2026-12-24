@@ -1,5 +1,25 @@
 # Nhật ký thay đổi corpus
 
+## 2026-12-24 (b)
+
+Corpus 100 -> 111 văn bản (manifest 101 -> 112 dòng), 29.426 -> 32.376 chunk. Nguồn: vbpl.vn; chữ thiếu/lỗi lấy từ Công báo (congbao.chinhphu.vn) qua trường `text_fixes` của manifest (thay đúng một dòng, bỏ qua và cảnh báo nếu không khớp duy nhất).
+
+Thêm:
+- Sửa Luật Thương mại 36/2005: Luật PCTH rượu, bia 44/2019/QH14 (hiệu lực 01/01/2020; khoản 4 Điều 100, khoản 4 Điều 109), Luật 75/2025/QH15 sửa Luật Quảng cáo (hiệu lực 01/01/2026; khoản 2 Điều 4, bãi bỏ Mục 2 Chương IV - Điều 102-116).
+- Sửa Luật Đất đai 31/2024 (đã đối chiếu từng luật): 47/2024/QH15 Quy hoạch đô thị và nông thôn (01/7/2025), 58/2024/QH15 Đầu tư công (01/01/2025; điểm a khoản 4 Điều 67, khoản 4 Điều 102 — vbpl cắt cụt, bổ sung theo Công báo số 1527+1528), 71/2025/QH15 Công nghiệp công nghệ số (01/01/2026; cũng sửa BLLĐ 45/2019 khoản 8a Điều 154), 84/2025/QH15 Thanh tra (01/7/2025; cũng sửa 27/2023, 41/2024), 93/2025/QH15 KH, CN và ĐMST (01/10/2025), 95/2025/QH15 Đường sắt (01/01/2026).
+- Nghị định 71/2024/NĐ-CP giá đất (01/8/2024), 140/2025 và 144/2025/NĐ-CP (01/7/2025, tự hết hiệu lực 01/3/2027; sửa bởi NĐ 54/2026).
+
+Sửa:
+- Tiêu đề Điều bị vỡ trên vbpl: NĐ 96/2026 Điều 12, 27, 47, 91 (Công báo số 215); NĐ 54/2026 Điều 22, 31 (Công báo số 121); Luật 44/2019 Điều 10.
+- Trích cạnh: "Bãi bỏ cụm từ/đoạn" là sửa chữ, không còn bãi bỏ cả khoản (ảnh hưởng 41/2024, 31/2024, 27/2023, 123/2024, 168/2025, 88/2024); bãi bỏ Mục/Chương đóng mọi Điều trong đó; khoản trong Điều hiệu lực sửa luật khác; "thay thế cụm từ ... tại các luật sau đây".
+- Tên văn bản không còn khớp văn bản cùng tên ban hành sau hơn một năm ("Luật Đầu tư công" trong Luật 03/2022 không trỏ tới 58/2024).
+
+Chưa nạp / chưa mô hình hóa:
+- NĐ 261/2025/NĐ-CP (sửa NĐ 100/2024, ban hành và hiệu lực 10/10/2025) và Luật Đất đai 47/2026/QH16 (ban hành 21/11/2026, hiệu lực 01/7/2027): chỉ có PDF trên datafiles.chinhphu.vn mà robots.txt chặn; chưa đặt `expiry_date` cho 31/2024.
+- Văn bản sửa NĐ 96/2026 (vbpl ghi hết hiệu lực một phần từ 22/4/2026): không tìm thấy trên vbpl, Công báo.
+- Hiệu lực tách theo điều chưa mô hình hóa (pipeline chỉ có hiệu lực theo văn bản): 71/2024 Điều 37 (27/6/2024), 27/2026/QH16 khoản 2 Điều 5 (01/01/2028, corpus dùng 01/7/2027), các mốc ở mục 2026-12-24.
+- NĐ 151/2025 (sửa 71/2024) chưa nạp; vbpl ghi 58/2024 hết hiệu lực 01/01/2027 nhưng chưa có văn bản thay thế trong corpus nên không đặt.
+
 ## 2026-12-24
 
 Corpus 87 -> 100 văn bản có toàn văn (manifest 88 -> 101 dòng). Hiệu lực tra trên vbpl.vn ngày 24/12/2026; không xóa văn bản cũ, điều khoản bị thay thế đóng bằng `valid_to`.
@@ -25,7 +45,7 @@ Sửa:
 - 34/2026/QH16 có nhiều mốc hiệu lực (khoản 8 Điều 1 áp dụng từ ngày thông qua) — corpus dùng 31/3/2027.
 - 24/2026/QH16: vbpl.vn ghi "Còn hiệu lực" dù ngày hiệu lực 01/3/2027 — manifest ghi "Chưa có hiệu lực".
 - 96/2026/NĐ-CP: vbpl.vn ghi hết hiệu lực một phần từ 22/4/2026 nhưng không nêu văn bản sửa đổi.
-- 36/2005: sửa đổi bởi Luật 44/2019/QH14 và 75/2025/QH15 chưa nạp; một số điều có thể còn chữ cũ.
+- 36/2005: sửa đổi bởi Luật 44/2019/QH14 và 75/2025/QH15 chưa nạp; một số điều có thể còn chữ cũ. (Đã nạp ở mục 2026-12-24 (b).)
 - NĐ 49/2026: Chương IV chỉ thực hiện đến trước 01/3/2027 (chưa mô hình hóa). NQ 29/2026: các mốc 2029/2031 chỉ ghi trong notes.
 - NĐ 71/2024 (giá đất), NĐ 261/2025 (sửa NĐ 100/2024), NĐ 140/2025, 144/2025 chưa nạp (không tìm thấy hoặc ngoài phạm vi): cạnh bãi bỏ/sửa đổi tới chúng chưa đóng điều khoản nào; NĐ 100/2024 có thể còn điều đã bị NĐ 261/2025 sửa.
 - Luật Đất đai 31/2024: các luật sửa 47/2024, 58/2024, 71/2025, 84/2025, 93/2025, 95/2025 chưa nạp; Luật Đất đai 47/2026/QH16 (thông qua 21/11/2026) chưa có trên vbpl.vn nên chưa đặt `expiry_date`.
