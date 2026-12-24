@@ -8,9 +8,9 @@ test.describe("Trang chủ", () => {
       if (r.url().endsWith("/api/v1/events") && r.method() === "POST") events.push(JSON.parse(r.postData() || "{}").name);
     });
     await page.goto("/");
-    await expect(page.getByRole("heading", { level: 1 })).toContainText("Điều, Khoản, Điểm");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Hỏi luật Việt Nam. Xem đúng điều khoản trả lời.");
     await page.getByLabel("Câu hỏi pháp luật của bạn").fill(Q_NOTICE);
-    await page.getByRole("button", { name: "Hỏi thử", exact: true }).click();
+    await page.getByRole("button", { name: "Đặt câu hỏi", exact: true }).click();
 
     await expect(page).toHaveURL(/\/try$/);
     await expect(page.locator("main")).toContainText(Q_NOTICE);
@@ -20,16 +20,23 @@ test.describe("Trang chủ", () => {
     expect(events).toEqual(expect.arrayContaining(["landing_view", "guest_question"]));
   });
 
-  test("câu hỏi mẫu theo đối tượng và phạm vi lấy từ kho văn bản", async ({ page }) => {
+  test("số liệu, phạm vi và câu hỏi theo đối tượng lấy từ kho văn bản", async ({ page }) => {
     await page.goto("/");
-    const coverage = page.getByTestId("coverage-supported");
-    await expect(coverage.getByText("Văn bản", { exact: true })).toBeVisible();
-    await expect(coverage.locator("dd").first()).toHaveText(/^\d+/);
-    await expect(page.getByTestId("coverage-unsupported")).toContainText("Đất đai");
+    const stats = page.getByTestId("corpus-stats");
+    await expect(stats.getByText("văn bản", { exact: true })).toBeVisible();
+    await expect(stats.locator("dd").first()).toHaveText(/^\d+/);
+    // Phạm vi: trạng thái theo dữ liệu, hình sự chưa có
+    const criminal = page.getByTestId("scope-criminal");
+    await expect(criminal).toContainText("Chưa có");
     await expect(page.getByRole("link", { name: "Đề xuất lĩnh vực" })).toHaveAttribute("href", "/pricing?contact=field");
-    for (const id of ["employee", "hr", "tax", "legal"]) {
-      expect(await page.getByTestId(`persona-${id}`).getByRole("button").count()).toBeGreaterThanOrEqual(2);
-    }
+    // Tab đối tượng: bàn phím chuyển tab, mỗi tab có câu hỏi mẫu bấm được
+    const tabs = page.getByRole("tab");
+    await expect(tabs).toHaveCount(4);
+    await tabs.first().focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(tabs.nth(1)).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByTestId("persona-hr")).toBeVisible();
+    expect(await page.getByTestId("persona-hr").getByRole("button").count()).toBeGreaterThanOrEqual(2);
     await expect(page.getByTestId("legal-disclaimer")).toContainText("không phải là tư vấn pháp lý");
   });
 
@@ -38,7 +45,7 @@ test.describe("Trang chủ", () => {
     await page.getByTestId("language-switcher").first().selectOption("en");
     await expect(page).toHaveURL(/\/en$/);
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
-    await expect(page.getByRole("heading", { level: 1 })).toContainText("with the exact article cited");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Ask Vietnamese law. See the exact article.");
     await expect(page.getByRole("heading", { name: "What we cover today" })).toBeVisible();
     await expect(page.getByLabel("Your legal question")).toBeVisible();
 

@@ -16,6 +16,7 @@ export function SiteFooter() {
           <Link href="/status" className="hover:text-fg">{t("footer.status")}</Link>
           <Link href="/terms" className="hover:text-fg">{t("footer.terms")}</Link>
           <Link href="/privacy" className="hover:text-fg">{t("footer.privacy")}</Link>
+          <Link href="/security" className="hover:text-fg">{t("footer.security")}</Link>
           <LanguageSwitcher />
         </nav>
       </div>
