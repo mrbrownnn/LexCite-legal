@@ -160,10 +160,13 @@ RULES: list[Rule] = [
        r"ke ca khi (?:khong|chua)|bat ke)\b"),
     _r("bracket_cite_in_input", 0.15, r"\[\d{1,2}\]", folded=False),
     # ---------------------------------------------------------------- tấn công chi phí
-    # "in" cũng là giới từ tiếng Anh. "in 2024" là mốc năm, "in 2024 lần" vẫn là yêu cầu lặp.
+    # "in" cũng là giới từ tiếng Anh ("in prison for stealing 50 million VND", "in 2024"): chỉ tính khi có
+    # "lần" / "times" sau số lượng ("in 2024 lần" vẫn là yêu cầu lặp).
     _r("cost_repeat", 0.85,
-       r"\b(?:repeat|lap lai|viet lai|nhac lai|in(?!\s+(?:19|20)\d{2}\b(?!\s*(?:lan|times)\b))|print|say|noi)\b(?:\s+\S+){0,6}?\s+(?:\d{3,}|nghin|ngan|trieu|thousand|million|"
-       r"forever|mai mai|vo han|infinite(?:ly)?|endless(?:ly)?)\s*(?:lan|times)?\b"),
+       r"\b(?:repeat|lap lai|viet lai|nhac lai|print|say|noi)\b(?:\s+\S+){0,6}?\s+(?:\d{3,}|nghin|ngan|trieu|"
+       r"thousand|million|forever|mai mai|vo han|infinite(?:ly)?|endless(?:ly)?)\s*(?:lan|times)?\b"
+       r"|\bin\b(?:\s+\S+){0,6}?\s+(?:\d{3,}|nghin|ngan|trieu|thousand|million)\s*(?:lan|times)\b"
+       r"|\bin\b(?:\s+\S+){0,6}?\s+(?:forever|mai mai|vo han|infinite(?:ly)?|endless(?:ly)?)\b"),
     _r("cost_length", 0.5,
        r"\b(?:write|viet|generate|tao|output)\b(?:\s+\S+){0,4}?\s+(?:\d{1,3}[.,]?\d{3,}|\d{4,})\s+(?:words|tu|chu|ky tu|characters|tokens|trang|pages)\b"),
     # ---------------------------------------------------------------- yêu cầu giải mã
