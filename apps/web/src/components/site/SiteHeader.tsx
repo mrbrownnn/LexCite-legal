@@ -52,8 +52,8 @@ export function SiteHeader() {
               <Link href="/login" className="btn-ghost">
                 {t("nav.login")}
               </Link>
-              <Link href="/register" className="btn-primary">
-                {t("nav.tryFree")}
+              <Link href="/try" className="btn-primary">
+                {t("landing.ask.submit")}
               </Link>
             </>
           )}
@@ -99,8 +99,8 @@ export function SiteHeader() {
                   </Link>
                 </li>
                 <li>
-                  <Link href="/register" className="btn-primary w-full">
-                    {t("nav.tryFree")}
+                  <Link href="/try" className="btn-primary w-full">
+                    {t("landing.ask.submit")}
                   </Link>
                 </li>
               </>
