@@ -171,6 +171,7 @@ def parse_text(text: str, doc_id: str) -> ParseResult:
     appendix: Node | None = None
     tail_owner: Node | None = None         # khoản/Điều đang nhận đoạn kết sau danh sách điểm
     pending_title_for: Node | None = None  # Phần/Chương/Mục/Điều/Phụ lục có tiêu đề ở dòng kế tiếp
+    title_cont_for: Node | None = None     # Phần/Chương/Mục có tiêu đề viết hoa có thể còn tiếp ở dòng sau
     in_signature = False
     quote_depth = 0
     seen_ids: set[str] = set()
@@ -244,6 +245,16 @@ def parse_text(text: str, doc_id: str) -> ParseResult:
             pending_title_for = None
             continue
 
+        # Tiêu đề Phần/Chương/Mục viết hoa ngắt thành nhiều dòng ("... CỦA NGHỊ ĐỊNH SỐ" / "96/2024/NĐ-CP NGÀY ..."):
+        # ghép các dòng viết hoa liền sau vào tiêu đề, để câu dẫn sửa đổi trong Chương tìm được văn bản đích.
+        if title_cont_for is not None:
+            node, title_cont_for = title_cont_for, None
+            if (not structural(line) and not line.startswith("|") and line[0] not in OPEN_QUOTES
+                    and _is_upper_title(line) and _is_upper_title(node.title) and len(node.title) + len(line) <= 400):
+                node.title = f"{node.title} {line}"
+                title_cont_for = node
+                continue
+
         if pending_title_for is not None:
             node, pending_title_for = pending_title_for, None
             if not structural(line) and not line.startswith("|"):
@@ -254,6 +265,8 @@ def parse_text(text: str, doc_id: str) -> ParseResult:
                     is_title = not RE_KHOAN.match(line) and not line.startswith("(")
                 if is_title:
                     node.title = line
+                    if node.level in (NodeLevel.PHAN, NodeLevel.CHUONG, NodeLevel.MUC) and _is_upper_title(line):
+                        title_cont_for = node
                     continue
 
         # ---- Phụ lục: từ đây tới phụ lục kế tiếp mọi dòng là nội dung phụ lục.
@@ -281,6 +294,8 @@ def parse_text(text: str, doc_id: str) -> ParseResult:
                 chuong = muc = dieu = khoan = diem = diem_main = tail_owner = None
                 if not title:
                     pending_title_for = phan
+                else:
+                    title_cont_for = phan
                 continue
 
         if m := RE_CHUONG.match(line):
@@ -298,6 +313,8 @@ def parse_text(text: str, doc_id: str) -> ParseResult:
                     roots.append(chuong)
                 if not title:
                     pending_title_for = chuong
+                else:
+                    title_cont_for = chuong
                 continue
 
         if m := RE_MUC.match(line):
@@ -313,6 +330,8 @@ def parse_text(text: str, doc_id: str) -> ParseResult:
                 dieu = khoan = diem = diem_main = tail_owner = None
                 if not title:
                     pending_title_for = muc
+                else:
+                    title_cont_for = muc
                 continue
 
         if m := RE_DIEU.match(line):

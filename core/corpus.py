@@ -125,8 +125,12 @@ class Corpus:
             if len(ties) > 1:
                 if pref := [i for i in ties if i in prefer]:
                     ties = pref
-                elif before and (old := [i for i in ties if (self.docs[i].issued_date or date.min) <= before]):
-                    ties = old
+                elif before:
+                    ties = [i for i in ties if (self.docs[i].issued_date or date.min) <= before]
+                    if not ties:
+                        # Mọi văn bản cùng tên đều ban hành sau văn bản đang trích: đích là một văn bản cũ hơn không
+                        # có trong corpus ("Luật Nhà ở" trong Luật 03/2022/QH15 là Luật Nhà ở 2014, không phải 2023/2026).
+                        return None
             return max(ties, key=lambda i: (self.docs[i].issued_date or date.min, i))
         return self._resolve_short_number(key)
 
