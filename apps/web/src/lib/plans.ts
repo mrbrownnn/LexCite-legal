@@ -70,7 +70,12 @@ export function planTagline(t: Translator, id: string): string {
   }
 }
 
-type Row = { label: PlainKey; value: (e: Entitlements, t: Translator, locale: Locale) => string | boolean };
+type Row = {
+  label: PlainKey;
+  value: (e: Entitlements, t: Translator, locale: Locale) => string | boolean;
+  /** Giá trị tự đủ nghĩa, hiện một mình trên thẻ gói. */
+  standalone?: boolean;
+};
 
 export const ENTITLEMENT_ROWS: Row[] = [
   { label: "plan.row.questionsPerDay", value: (e, t, l) => formatLimit(t, l, e.questions_per_day) },
@@ -88,7 +93,14 @@ export const ENTITLEMENT_ROWS: Row[] = [
   { label: "plan.row.watch", value: (e) => e.watch_provisions },
   {
     label: "plan.row.members",
-    value: (e, t, l) => (e.members === null ? t("common.unlimited") : t("plan.value.people", { n: formatLimit(t, l, e.members) })),
+    value: (e, t, l) =>
+      e.members === null
+        ? t("plan.value.unlimitedUsers")
+        : e.members === 1
+          ? t("plan.value.oneUser")
+          : t("plan.value.users", { n: formatLimit(t, l, e.members) }),
+    // Trên thẻ gói chỉ hiện giá trị ("1 user"), không kèm nhãn "Members:".
+    standalone: true,
   },
   { label: "plan.row.apiKeys", value: (e) => e.api_keys },
 ];
