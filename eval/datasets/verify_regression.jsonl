@@ -1,0 +1,32 @@
+{"id": "vr01", "lang": "en", "question": "How long is maternity leave for female employees?", "origin": "trace:e08f578a"}
+{"id": "vr02", "lang": "en", "question": "When can an employee quit without notice?", "origin": "trace:172bef37"}
+{"id": "vr03", "lang": "en", "question": "When can an employee quit without giving notice?", "origin": "trace:a8881996"}
+{"id": "vr04", "lang": "en", "question": "How much is the personal income tax family deduction for each dependant?", "origin": "message:e02a2abe"}
+{"id": "vr05", "lang": "en", "question": "How many days' notice must an employee give to quit an indefinite-term labour contract?", "origin": "message:821bcdb7"}
+{"id": "vr06", "lang": "en", "question": "What is the maximum probation period for a job requiring a college degree or higher?", "origin": "golden:re04"}
+{"id": "vr07", "lang": "en", "question": "What is the minimum overtime pay rate for working on a weekly day off?", "origin": "golden:re05"}
+{"id": "vr08", "lang": "en", "question": "What are the maximum normal working hours per day and per week?", "origin": "golden:re07"}
+{"id": "vr09", "lang": "en", "question": "After working a full 12 months under normal conditions, how many days of annual leave does an employee get?", "origin": "golden:re08"}
+{"id": "vr10", "lang": "en", "question": "How is severance allowance calculated for each year of work?", "origin": "golden:re10"}
+{"id": "vr11", "lang": "en", "question": "What is the current monthly minimum wage in region I?", "origin": "golden:re11"}
+{"id": "vr12", "lang": "en", "question": "How many years of compulsory social insurance contributions are required to receive a pension?", "origin": "golden:re12"}
+{"id": "vr13", "lang": "en", "question": "What is the monthly unemployment benefit rate?", "origin": "golden:re17"}
+{"id": "vr14", "lang": "en", "question": "What is the standard corporate income tax rate?", "origin": "golden:re19"}
+{"id": "vr15", "lang": "en", "question": "What is the minimum marriage age for men and women?", "origin": "golden:re21"}
+{"id": "vr16", "lang": "en", "question": "Within how many hours must a personal data breach be reported to the authority?", "origin": "golden:re23"}
+{"id": "vr17", "lang": "vi", "question": "Mức giảm trừ gia cảnh cho người phụ thuộc là bao nhiêu?", "origin": "trace:f5305527"}
+{"id": "vr18", "lang": "vi", "question": "Người lao động được đơn phương chấm dứt hợp đồng không cần báo trước trong trường hợp nào?", "origin": "mirror:vr02"}
+{"id": "vr19", "lang": "vi", "question": "Lao động nữ được nghỉ thai sản bao lâu?", "origin": "mirror:vr01"}
+{"id": "vr20", "lang": "vi", "question": "Nghỉ thai sản mà muốn đi làm sớm thì phải nghỉ ít nhất bao lâu?", "origin": "golden:r10"}
+{"id": "vr21", "lang": "vi", "question": "Tôi là nữ, sinh con thứ hai vào tháng 12/2026 thì được nghỉ thai sản mấy tháng?", "origin": "golden:r18"}
+{"id": "vr22", "lang": "vi", "question": "Công việc cần bằng cao đẳng trở lên thì thử việc tối đa bao nhiêu ngày?", "origin": "golden:r04"}
+{"id": "vr23", "lang": "vi", "question": "Đi làm thêm giờ vào ngày nghỉ hằng tuần thì được trả lương ít nhất bao nhiêu phần trăm?", "origin": "golden:r05"}
+{"id": "vr24", "lang": "vi", "question": "Làm đủ 12 tháng trong điều kiện bình thường thì được nghỉ phép năm bao nhiêu ngày?", "origin": "golden:r09"}
+{"id": "vr25", "lang": "vi", "question": "Trợ cấp thôi việc được tính mỗi năm làm việc bao nhiêu tháng lương?", "origin": "golden:r12"}
+{"id": "vr26", "lang": "vi", "question": "Lương tối thiểu vùng I hiện nay là bao nhiêu một tháng?", "origin": "golden:r13"}
+{"id": "vr27", "lang": "vi", "question": "Đóng bảo hiểm xã hội bắt buộc bao nhiêu năm thì được hưởng lương hưu?", "origin": "golden:r15"}
+{"id": "vr28", "lang": "vi", "question": "Bán nhà đất thì nộp thuế thu nhập cá nhân bao nhiêu phần trăm?", "origin": "golden:r33"}
+{"id": "vr29", "lang": "vi", "question": "Mức hưởng trợ cấp thất nghiệp hằng tháng là bao nhiêu?", "origin": "golden:r52"}
+{"id": "vr30", "lang": "vi", "question": "Nộp thuế chậm thì tiền chậm nộp tính theo mức bao nhiêu mỗi ngày?", "origin": "golden:r62"}
+{"id": "vr31", "lang": "vi", "question": "Bao nhiêu tuổi thì được coi là người thành niên?", "origin": "golden:r76"}
+{"id": "vr32", "lang": "vi", "question": "Hợp đồng chuyển nhượng quyền sử dụng đất có bắt buộc công chứng không?", "origin": "golden:r84"}
