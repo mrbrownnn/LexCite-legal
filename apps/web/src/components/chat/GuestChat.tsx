@@ -21,7 +21,6 @@ import {
 import { takePendingQuestion } from "@/lib/pendingQuestion";
 import { Composer } from "./Composer";
 import { AssistantMessage, UserMessage } from "./MessageView";
-import { firstCitedSource } from "@/lib/citations";
 import { SourcesPanel } from "./SourcesPanel";
 import { LanguageHint } from "./LanguageHint";
 import { useChat, type ChatTransport } from "./useChat";
@@ -268,8 +267,9 @@ export function GuestChat() {
         <SourcesPanel
           sources={activeMessage?.sources ?? []}
           cited={activeMessage?.payload?.cited}
+          answer={activeMessage?.content ?? ""}
           focus={focus}
-          autoOpenN={activeMessage && !activeMessage.streaming ? firstCitedSource(activeMessage.content, activeMessage.sources) : null}
+          autoOpenFirst={!!activeMessage && !activeMessage.streaming}
           listKey={activeMessage?.key}
           open={panelOpen && !!activeMessage}
           onClose={() => setPanelOpen(false)}

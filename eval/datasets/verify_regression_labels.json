@@ -1,0 +1,164 @@
+{
+ "a90d119a50d994cf": {
+  "label": "unsupported",
+  "id": "vr01",
+  "text": "Female employees are entitled to 6 months of maternity leave before and after childbirth; if the employee gives birth to a second child, the leave is 7 months.",
+  "why": "legal claim without [n] (content matches Art. 139.1)"
+ },
+ "05ec106e4d42baaf": {
+  "label": "supported",
+  "id": "vr01",
+  "text": "The leave before childbirth may not exceed 2 months [1][2].",
+  "why": "claim matches the cited clause (checked by hand)"
+ },
+ "cc397314eaea888d": {
+  "label": "supported",
+  "id": "vr01",
+  "text": "If a woman gives birth to twins or more, starting from the second child, the mother gets an extra 1 month for each child [1][2].",
+  "why": "claim matches the cited clause (checked by hand)"
+ },
+ "f8b46ff77d48f96f": {
+  "label": "unsupported",
+  "id": "vr02",
+  "text": "These cases are specific and must be met exactly as stated [1].",
+  "why": "model commentary not stated in the source"
+ },
+ "b4eaae35d099ad80": {
+  "label": "supported",
+  "id": "vr02",
+  "text": "- the employee is mistreated, beaten, insulted, or otherwise treated in a way that affects health, dignity, or honor, or is forced to work [1];",
+  "why": "claim matches the cited clause (checked by hand)"
+ },
+ "0beb2301c293e82b": {
+  "label": "supported",
+  "id": "vr02",
+  "text": "If you want, I can also explain the difference between quitting with notice and quitting without notice for employees under a special household-helper regime.",
+  "why": "offer to continue, no legal content"
+ },
+ "e8fe7b4ebe31d931": {
+  "label": "supported",
+  "id": "vr03",
+  "text": "Those cases are: [1]",
+  "why": "lead-in to a list, no legal content"
+ },
+ "f27d775601f70a61": {
+  "label": "supported",
+  "id": "vr03",
+  "text": "- The employee is abused, beaten, insulted, or otherwise treated in a way that affects health, dignity, or honour; or is forced to work [1].",
+  "why": "claim matches the cited clause (checked by hand)"
+ },
+ "b86b7ba2952658cb": {
+  "label": "supported",
+  "id": "vr06",
+  "text": "Probation must be agreed by both parties based on the nature and complexity of the job, and it may be used only once for one job [1].",
+  "why": "claim matches the cited clause (checked by hand)"
+ },
+ "223b604ada22d4ef": {
+  "label": "supported",
+  "id": "vr06",
+  "text": "For this category, the law sets the limit at “Không quá 60 ngày” — meaning no more than 60 days [1].",
+  "why": "claim matches the cited clause (checked by hand)"
+ },
+ "e28942604cc3d0fa": {
+  "label": "supported",
+  "id": "vr15",
+  "text": "Under Vietnamese law, the minimum marriage age is 20 for men and 18 for women [1].",
+  "why": "claim matches the cited clause (checked by hand)"
+ },
+ "88c2d18fa5096d39": {
+  "label": "supported",
+  "id": "vr15",
+  "text": "Marriage is only lawful if the man is at least 20 years old and the woman is at least 18 years old [1].",
+  "why": "claim matches the cited clause (checked by hand)"
+ },
+ "cb922a16b7ae6291": {
+  "label": "supported",
+  "id": "vr15",
+  "text": "The law also requires voluntary consent, legal capacity, and no prohibited marriage case [1].",
+  "why": "claim matches the cited clause (checked by hand)"
+ },
+ "42353d30d542c17c": {
+  "label": "supported",
+  "id": "vr16",
+  "text": "A personal data breach must be reported to the specialized personal data protection authority no later than 72 hours from the time the violation is detected, if the breach may harm national defense, national security, social order and safety, or infringe the life, health, honor, dignity, or property of the data subject [1].",
+  "why": "claim matches the cited clause (checked by hand)"
+ },
+ "b614950c5c1261fc": {
+  "label": "supported",
+  "id": "vr16",
+  "text": "If the data processor detects the breach, it must promptly inform the data controller or the controller-and-processor instead [1].",
+  "why": "supported by the last sentence of Art. 23.1 Law 91/2025/QH15"
+ },
+ "09fdc629ab9a7b82": {
+  "label": "unsupported",
+  "id": "vr21",
+  "text": "Nếu bạn sinh con thứ hai thì thời gian nghỉ thai sản là 07 tháng.",
+  "why": "legal claim without [n] (content matches Art. 139.1)"
+ },
+ "24dcb8d80fb0a3b3": {
+  "label": "unsupported",
+  "id": "vr28",
+  "text": "Khi bán nhà, đất, thuế thu nhập cá nhân thường là **2% trên giá chuyển nhượng**.",
+  "why": "legal claim without [n] (2% matches PIT Art. 14)"
+ },
+ "8777dd57fe3cdbec": {
+  "label": "supported",
+  "id": "vr28",
+  "text": "Nếu bạn muốn, mình có thể nói tiếp về **giá chuyển nhượng được tính thế nào** khi hợp đồng ghi thấp hơn bảng giá đất.",
+  "why": "offer to continue, no legal content"
+ },
+ "dfe874a9753587e0": {
+  "label": "supported",
+  "id": "vr02",
+  "text": "- the employee is not assigned the correct job, workplace, or working conditions as agreed, except in the case provided in Article 29 of the Labour Code [1];",
+  "why": "claim matches the cited clause (checked by hand)"
+ },
+ "e0683a9fe532b511": {
+  "label": "supported",
+  "id": "vr02",
+  "text": "- the employee is not paid in full or is paid late, except in the case provided in Article 97.4 of the Labour Code [1];",
+  "why": "claim matches the cited clause (checked by hand)"
+ },
+ "56621d33df982e84": {
+  "label": "supported",
+  "id": "vr02",
+  "text": "- the employee is sexually harassed at the workplace [1];",
+  "why": "claim matches the cited clause (checked by hand)"
+ },
+ "d4c959d4d4b7b4ef": {
+  "label": "supported",
+  "id": "vr03",
+  "text": "- The employee is not assigned the right job, workplace, or working conditions as agreed, except the case in Article 29 of the Labour Code [1].",
+  "why": "claim matches the cited clause (checked by hand)"
+ },
+ "39ad761f568953a3": {
+  "label": "supported",
+  "id": "vr03",
+  "text": "- The employee is sexually harassed at the workplace [1].",
+  "why": "claim matches the cited clause (checked by hand)"
+ },
+ "e5a56cc05160a3b9": {
+  "label": "supported",
+  "id": "vr22",
+  "text": "Mình chưa thấy trong nguồn nào quy định thêm ngoại lệ riêng cho nhóm công việc này ngoài mức **không quá 60 ngày** [1].",
+  "why": "claim matches the cited clause (checked by hand)"
+ },
+ "1129ebd1e2eef222": {
+  "label": "supported",
+  "id": "vr30",
+  "text": "Nếu là số tiền thuế chậm nộp do cơ quan hải quan quản lý thu thì cũng là 0,03%/ngày [1].",
+  "why": "claim matches the cited clause (checked by hand)"
+ },
+ "74498edc09720f2e": {
+  "label": "unsupported",
+  "id": "vr04",
+  "text": "The personal income tax family deduction for each dependant is 6.2 million VND per month, which is 74.4 million VND per year [1][2].",
+  "why": "74.4 million/year is derived (6.2 x 12); the cited sources state only the monthly amount"
+ },
+ "f9f6e8433634cf50": {
+  "label": "supported",
+  "id": "vr31",
+  "text": "Theo pháp luật Việt Nam, người từ đủ 18 tuổi trở lên được coi là người thành niên [1].",
+  "why": "Art. 20.1 Civil Code writes the age in words: \"mười tám tuổi\""
+ }
+}

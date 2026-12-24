@@ -28,10 +28,16 @@ def pending_key(message_id) -> str:
     return f"ragtrace:pending:{message_id}"
 
 
-def sample_decision(status: str, rate: float, rnd: Callable[[], float] = random.random) -> tuple[bool, str, float]:
-    """(ghi?, lý do, trọng số). Trọng số = 1/rate cho mẫu ngẫu nhiên để thống kê không lệch."""
+def sample_decision(status: str, rate: float, rnd: Callable[[], float] = random.random, *,
+                    verification_failed: bool = False) -> tuple[bool, str, float]:
+    """(ghi?, lý do, trọng số). Trọng số = 1/rate cho mẫu ngẫu nhiên để thống kê không lệch.
+
+    Câu trả lời còn câu không đạt kiểm chứng luôn được ghi, kể cả status "regenerated" (fallback được nhận nhưng vẫn
+    còn câu lỗi): nếu lấy mẫu 10% thì một dòng mang trọng số 10 và làm tỷ lệ lỗi kiểm chứng dao động rất mạnh."""
     if status in ALWAYS_STATUSES:
         return True, f"always:{status}", 1.0
+    if verification_failed and status not in SKIP_STATUSES:
+        return True, "always:verification_failed", 1.0
     if status in SKIP_STATUSES:
         return False, "skipped", 0.0
     if rate >= 1 or (rate > 0 and rnd() < rate):
@@ -48,7 +54,8 @@ def build_row(final: dict | None, *, status: str, org_id, user_id=None, conversa
     verification = None
     if ver is not None:
         verification = {"fail_ratio": ver.get("fail_ratio", 0), "failed": len(ver.get("failed") or []),
-                        "cited": len(final.get("cited") or [])}
+                        "cited": len(final.get("cited") or []), "checked": ver.get("checked"),
+                        "support_unchecked": ver.get("support_unchecked", 0)}
     return {
         "org_id": str(org_id), "user_id": str(user_id) if user_id else None,
         "conversation_id": str(conversation_id) if conversation_id else None,
@@ -88,7 +95,9 @@ async def insert_row(db, row: dict) -> str:
 async def save(st, row: dict, *, rnd: Callable[[], float] = random.random) -> str | None:
     """Lấy mẫu rồi ghi. Không bao giờ làm hỏng luồng trả lời (lỗi chỉ ghi log)."""
     try:
-        keep, reason, weight = sample_decision(row["status"], st.settings.RAG_TRACE_SAMPLE_RATE, rnd)
+        failed = bool((row.get("verification") or {}).get("failed"))
+        keep, reason, weight = sample_decision(row["status"], st.settings.RAG_TRACE_SAMPLE_RATE, rnd,
+                                               verification_failed=failed)
         if keep:
             return await insert_row(st.db, row | {"sample_reason": reason, "sample_weight": weight})
         if reason == "unsampled" and row.get("message_id") and getattr(st, "redis", None) is not None:

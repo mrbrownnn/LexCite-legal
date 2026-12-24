@@ -122,6 +122,8 @@ class SentenceTransformerEmbedder:
 class CrossEncoderReranker:
     """Cross-encoder (mặc định BAAI/bge-reranker-v2-m3). Điểm sigmoid trong [0, 1], cùng thang với TEIReranker."""
 
+    cross_lingual = True  # bge-reranker-v2-m3 đa ngữ: chấm được câu tiếng Anh với nguồn tiếng Việt
+
     def __init__(self, model_name: str = DEFAULT_RERANK_MODEL, *, device: str | None = None, batch_size: int = 8,
                  max_length: int = 512, half: bool | None = None):
         self.base_name, self.batch_size, self.max_length = model_name, batch_size, max_length
@@ -165,6 +167,7 @@ class CachedReranker:
         self.path = Path(cache_dir) / f"rerank_{_hash(name)[:12]}.json"
         self._json = json
         self.scores: dict[str, float] = json.loads(self.path.read_text()) if self.path.exists() else {}
+        self.cross_lingual = getattr(inner, "cross_lingual", True)
 
     def score_uncached(self, query: str, texts: list[str]) -> list[float]:
         return self.inner.score(query, texts)

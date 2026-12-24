@@ -47,6 +47,24 @@ def _disclaimer(final: dict, lang: str) -> str:
     return final.get("disclaimer") or msg("disclaimer", lang)
 
 
+def split_sources(final: dict) -> tuple[list[dict], list[dict]]:
+    """(nguồn được trích, nguồn liên quan) — cùng cách tách với bảng nguồn trên web: nguồn có [n] trong câu trả lời,
+    theo thứ tự xuất hiện. Câu trả lời mới đã được đánh số lại nên đây là [1]..[k]; câu trả lời cũ giữ số gốc."""
+    from core.generation.verify_citations import cited_in_order
+
+    sources = final.get("sources") or []
+    by_n = {s.get("n"): s for s in sources}
+    order = cited_in_order(final.get("answer", ""), max(by_n, default=0))
+    order += [n for n in final.get("cited") or [] if n not in order]
+    cited = [by_n[n] for n in order if n in by_n]
+    seen = {s.get("n") for s in cited}
+    return cited, [s for s in sources if s.get("n") not in seen]
+
+
+def _source_line(s: dict) -> str:
+    return f"[{s.get('n')}] {s.get('citation', '')} — {s.get('validity', '')}"
+
+
 def _exported_at(lang: str) -> str:
     return tr("export.exportedAt", lang, time=f"{datetime.now():%d/%m/%Y %H:%M}")
 
@@ -72,11 +90,12 @@ def export_pdf(question: str, final: dict, lang: str = "vi") -> bytes:
     story = [para(tr("export.heading", lang), h1), para(_exported_at(lang), small),
              Spacer(1, 6), para(tr("export.question", lang), h2), para(question), para(tr("export.answer", lang), h2),
              para(_clean_answer(final.get("answer", "")))]
-    sources = final.get("sources") or []
-    if sources:
-        story.append(para(tr("export.sources", lang), h2))
-        for s in sources:
-            story.append(para(f"[{s.get('n')}] {s.get('citation', '')} — {s.get('validity', '')}"))
+    for key, group in zip(("export.sources", "export.relatedSources"), split_sources(final)):
+        if not group:
+            continue
+        story.append(para(tr(key, lang), h2))
+        for s in group:
+            story.append(para(_source_line(s)))
             if s.get("url"):
                 story.append(para(s["url"], small))
     story += [Spacer(1, 8), para(_disclaimer(final, lang), small)]
@@ -95,12 +114,12 @@ def export_docx(question: str, final: dict, lang: str = "vi") -> bytes:
     d.add_heading(tr("export.answer", lang), level=2)
     for line in _clean_answer(final.get("answer", "")).split("\n"):
         d.add_paragraph(line)
-    sources = final.get("sources") or []
-    if sources:
-        d.add_heading(tr("export.sources", lang), level=2)
-        for s in sources:
-            d.add_paragraph(f"[{s.get('n')}] {s.get('citation', '')} — {s.get('validity', '')}"
-                            + (f" ({s['url']})" if s.get("url") else ""))
+    for key, group in zip(("export.sources", "export.relatedSources"), split_sources(final)):
+        if not group:
+            continue
+        d.add_heading(tr(key, lang), level=2)
+        for s in group:
+            d.add_paragraph(_source_line(s) + (f" ({s['url']})" if s.get("url") else ""))
     d.add_paragraph().add_run(_disclaimer(final, lang)).italic = True
     buf = io.BytesIO()
     d.save(buf)

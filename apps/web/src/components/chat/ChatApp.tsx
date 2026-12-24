@@ -22,7 +22,7 @@ import { Spinner } from "@/components/ui/Spinner";
 import { copyText, CopyButton } from "@/components/ui/CopyButton";
 import { Modal } from "@/components/ui/Modal";
 import { useToast } from "@/components/ui/Toast";
-import { displayCitation, firstCitedSource } from "@/lib/citations";
+import { displayCitation } from "@/lib/citations";
 import { Logo } from "@/components/site/Logo";
 import { useI18n } from "@/lib/i18n/I18nProvider";
 
@@ -473,8 +473,9 @@ export function ChatApp() {
           <SourcesPanel
             sources={activeMessage?.sources ?? []}
             cited={activeMessage?.payload?.cited}
+          answer={activeMessage?.content ?? ""}
             focus={focus}
-            autoOpenN={activeMessage && !activeMessage.streaming ? firstCitedSource(activeMessage.content, activeMessage.sources) : null}
+            autoOpenFirst={!!activeMessage && !activeMessage.streaming}
             listKey={activeMessage?.key}
             open={panelOpen && !!activeMessage}
             onClose={() => setPanelOpen(false)}

@@ -90,8 +90,24 @@ export function displayCitation(source: { citation: string; citation_en?: string
   return locale === "en" && source.citation_en ? source.citation_en : source.citation;
 }
 
-/** Số nguồn được trích đầu tiên trong câu trả lời (theo thứ tự xuất hiện) có trong danh sách nguồn, hoặc null. */
-export function firstCitedSource(content: string, sources: readonly { n: number }[]): number | null {
-  const valid = new Set(sources.map((s) => s.n));
-  return extractCitedNumbers(content).find((n) => valid.has(n)) ?? null;
+/**
+ * Tách nguồn thành "được trích" (có [n] trong câu trả lời, theo thứ tự xuất hiện) và "liên quan" (còn lại).
+ * API đã đánh số lại để nguồn được trích là 1..k và trả `cited`; với câu trả lời cũ (trước khi đánh số lại, `cited`
+ * chỉ gồm câu đã kiểm chứng) thì gộp thêm các số [n] có trong văn bản để không bỏ sót nguồn được trích.
+ */
+export function splitCitedSources<T extends { n: number }>(
+  sources: T[],
+  answer: string,
+  cited?: number[] | null,
+): { cited: T[]; related: T[] } {
+  const byN = new Map(sources.map((s) => [s.n, s] as const));
+  const order = [...extractCitedNumbers(answer), ...(cited ?? [])].filter((n) => byN.has(n));
+  const seen = new Set<number>();
+  const citedList: T[] = [];
+  for (const n of order) {
+    if (seen.has(n)) continue;
+    seen.add(n);
+    citedList.push(byN.get(n)!);
+  }
+  return { cited: citedList, related: sources.filter((s) => !seen.has(s.n)) };
 }

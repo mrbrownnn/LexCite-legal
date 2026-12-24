@@ -247,6 +247,9 @@ class Settings(BaseSettings):
             raise RuntimeError("BILLING_PROVIDER=mock không được phép khi ENV=prod; đặt BILLING_PROVIDER=stripe")
         if self.is_prod and self.EINVOICE_PROVIDER == "mock":
             raise RuntimeError("EINVOICE_PROVIDER=mock không được phép khi ENV=prod; đặt sepay hoặc none")
+        if self.is_prod and self.RERANKER == "lexical":
+            # Reranker lexical không so được câu trả lời tiếng Anh với luật tiếng Việt: verify sẽ bỏ qua điểm hỗ trợ.
+            raise RuntimeError("RERANKER=lexical không được phép khi ENV=prod; đặt RERANKER=tei hoặc st")
 
     @property
     def log_format(self) -> str:
