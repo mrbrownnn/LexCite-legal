@@ -276,7 +276,24 @@ còn lại `RAG_TRACE_SAMPLE_RATE` (10%); tỷ lệ tính có trọng số `samp
 |---|---|---|
 | GET | /admin/ai/overview?days=7&lowest=20 | `{days, questions, cost_usd, cost_by_day: [{day, model, cost_usd, questions}], status_mix: [{status, count, ratio}], stage_latency_ms: [{stage, count, p50, p95}], latency_ms: {p50, p95, ttft_p50}, traces, verification_failure_rate, fallback_rate, thumbs_down, lowest_scoring: TraceBrief[], recent_problems: TraceBrief[]}` |
 | GET | /admin/ai/traces?status=&limit=50 | `TraceBrief[]` mới nhất trước: `{id, created_at, status, source, lang, model, cost_usd, latency_ms, ttft_ms, top_score, cached, fallback, provider_failover, sample_reason, feedback, trace_id}` |
-| GET | /admin/ai/traces/{id} | `TraceBrief` + `{org_id, message_id, conversation_id, sample_weight, input_tokens, output_tokens, stage_ms, retrieved: [{chunk_id, score, source}], verification: {fail_ratio, failed, cited}, question_sha256, question_len, question, answer, feedback_note}`. 404 `err.traceNotFound` |
+| GET | /admin/ai/traces/{id} | `TraceBrief` + `{org_id, message_id, conversation_id, sample_weight, input_tokens, output_tokens, stage_ms, retrieved: [{chunk_id, score, source}], verification: {fail_ratio, failed, cited, checked, support_unchecked}, question_sha256, question_len, question, answer, feedback_note}`. 404 `err.traceNotFound` |
+
+Định nghĩa chỉ số trên dashboard AI (`/admin/ai/overview`):
+
+- `verification_failure_rate` ("Verification failures"): trên `rag_traces`, có trọng số `sample_weight`. Tử số: câu trả
+  lời mà bản cuối cùng (sau fallback nếu có) còn ít nhất một câu không đạt kiểm chứng; mẫu số: mọi dòng có
+  `verification` (không gồm no_basis, refused, lỗi). Tính theo câu trả lời, không theo câu.
+- `fallback_rate` ("Fallback model rate"): trên `rag_traces`, có trọng số. Tử số: câu trả lời đã gọi model dự phòng vì bản
+  nháp đầu có `fail_ratio` > `max_fail_ratio` (0.3), bất kể kết quả accepted / rejected / error; mẫu số: mọi dòng.
+- `status_mix`: trên `usage_events` (mọi câu hỏi, không lấy mẫu, không trọng số). `partially_verified` = còn câu không
+  đạt và không có bản fallback được nhận; `regenerated` = bản fallback được nhận (có thể vẫn còn câu không đạt).
+- Vì vậy `verification_failure_rate` khác `partially_verified + regenerated` của `status_mix`: khác bảng và mẫu số
+  (`usage_events` gồm cả greeting / no_basis), khác cách đếm (regenerated đã sạch không tính là lỗi; regenerated còn
+  lỗi thì có), và trọng số mẫu (một dòng lấy mẫu 10% mang trọng số 10). Từ bản này mọi câu trả lời còn câu không đạt
+  đều được ghi 100% (`sample_reason = always:verification_failed`), nên không còn dòng lỗi mang trọng số 10.
+- `verification.support_unchecked` (trong từng trace): số câu không chấm được điểm hỗ trợ vì reranker không so được hai
+  ngôn ngữ (`RERANKER=lexical` với câu trả lời tiếng Anh, chỉ dùng ở dev). Các kiểm tra trích nguyên văn, số liệu, số
+  Điều, câu thiếu [n] vẫn chạy. Production dùng bge-reranker-v2-m3 (`RERANKER=tei`).
 
 ### Bản dịch giao diện
 
