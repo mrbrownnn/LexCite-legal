@@ -105,6 +105,7 @@ RE_PHRASE_OP = re.compile(
     + r"(?:\s*(?P<rel>bằng|thành|(?:vào\s+)?(?:ngay\s+)?(?:sau|trước))\s*(?:(?:cụm\s+)?từ\s*)?" + _QUOTE.format("b") + r")?"
     + r"(?:\s*(?:,?\s*(?:tại|ở|trong)|(?P<end>vào\s+cuối))\s+(?P<loc>" + _PHRASE_LOC + r"))?")
 RE_PHRASE_START = re.compile(r"^\s*(?:\d+[a-zđ]?\.\s*|[a-zđ]\d*\)\s*)?(?:" + _PHRASE_VERB + r")\s+(?:các\s+)?(?:cụm\s+)?từ\s*[“\"]")
+MAX_APPENDIX_EVIDENCE = 1200  # validity đọc "... bằng Phụ lục II ban hành kèm theo Nghị định này" ở cuối câu
 MAX_PHRASE_EVIDENCE = 4000  # validity đọc cụm từ cũ / mới từ evidence: không được cắt giữa cụm từ
 # "Bãi bỏ Mục 2 Chương IV của Luật Thương mại", "..., Chương VII": cạnh tới nút Mục / Chương (id như parse_structure:
 # "<văn bản>:C<số Chương>[:M<số Mục>]"); apply_validity bãi bỏ mọi Điều thuộc nút đó.
@@ -112,10 +113,24 @@ RE_SECTION_REF = re.compile(r"(?<![\w/])(?:Mục\s+(?P<muc>\d+|[IVXLC]+)\s+(?:c�
 RE_BAI_BO_PHRASE = re.compile(r"^\s*(?:các\s+)?(?:cụm\s+từ|từ|đoạn)\s")
 # "Thay thế Phụ lục II ban hành kèm theo Nghị định số X [bằng Phụ lục I ban hành kèm theo Nghị định này]": phụ lục cũ hết
 # hiệu lực, phụ lục mới là phần của văn bản nguồn.
-RE_APPENDIX_REPLACED = re.compile(
-    r"^\s*(?:\d+[a-zđ]?\.\s*|[a-zđ]\d*\)\s*)?Thay thế\s+(?P<list>(?:các\s+)?Phụ lục\s+(?:[IVXLC]+|\d+)\b"
-    r"(?:\s*(?:,|và)\s*(?:Phụ lục\s+)?(?:[IVXLC]+|\d+)\b)*)(?P<rest>.*)$")
-RE_APPENDIX_AMENDED = re.compile(r"^\s*(?:\d+[a-zđ]?\.\s*|[a-zđ]\d*\)\s*)?Sửa đổi,?\s*bổ sung\s+Phụ lục\s+(?:[IVXLC]+|\d+)\b")
+# Các thao tác khác trên phụ lục (xem _appendix_refs): "Bãi bỏ khoản 7 Điều 15 và Phụ lục I kèm theo Nghị định số X" là bãi bỏ
+# cả phụ lục; "Bãi bỏ mục 4 Phụ lục XVIII", "Mẫu số 05, 06, 07 của Phụ lục I" chỉ đụng một phần (method="amend_appendix").
+_APP_NUM = r"(?:[IVXLC]+|\d+)\b"
+RE_APPENDIX = re.compile(
+    r"\bPhụ lục\b(?:\s+(?:số\s+)?(?P<list>" + _APP_NUM + r"(?:\s*(?:,|và)\s*(?:(?:các\s+)?Phụ lục\s+(?:số\s+)?)?" + _APP_NUM + r")*))?")
+RE_MARKER = re.compile(r"^\s*(?:\d+[a-zđ]?\.|[a-zđ]\d*\)|[-–])\s*")
+# Vị trí bên trong phụ lục, không phải Điều / khoản của văn bản: "điểm a khoản 6 Mục III Phần IV Phụ lục I", "Điều 9 của Phụ lục XI".
+RE_IN_APPENDIX = re.compile(
+    r"(?:các\s+)?(?:(?:[Đđ]iểm|[Kk]hoản|Điều|[Mm]ục|[Pp]hần|[Nn]ội dung|[Ss]ố thứ tự|[Mm]ẫu(?:\s+số)?|[Tt]iểu mục|ghi chú)\s+[^\s,;]+"
+    r"(?:\s*(?:,|và)\s*[\da-zđIVX]+\b)*\s+(?:của\s+|tại\s+|thuộc\s+)?)+(?=Phụ lục\b)")
+RE_NEW_CONTENT = re.compile(r"\s+(?:bằng|thành)(?:\s|$)|\s+như sau\b")
+# "Bãi bỏ các nội dung liên quan đến thuế thu nhập cá nhân đối với cá nhân kinh doanh hướng dẫn tại Điều 7, Điều 8, Điều 9 Thông
+# tư số 111/2013/TT-BTC": điều khoản còn nguyên với các đối tượng khác, chỉ ghi chú (method="repeal_content").
+RE_CONTENT_ONLY = re.compile(r"^\s*(?:các\s+)?(?:nội dung|quy định|hướng dẫn)\s+(?:có\s+)?liên quan\s+đến\b", re.IGNORECASE)
+# "gạch đầu dòng thứ 1, gạch đầu dòng thứ 7 điểm a khoản 2, điểm a khoản 4 Điều 7": chỉ hai dòng của điểm a khoản 2.
+RE_DASH_REF = re.compile(
+    r"(?P<lead>(?:các\s+)?gạch đầu dòng\s+thứ\s+(?P<nums>\d+(?:\s*(?:,|và)\s*(?:gạch đầu dòng\s+)?(?:thứ\s+)?\d+)*)\s+"
+    r"(?:của\s+|tại\s+)?)(?P<ref>(?:điểm\s+[a-zđ]\d*\s+)?khoản\s+\d+[a-zđ]?|điểm\s+[a-zđ]\d*)", re.IGNORECASE)
 RE_THAY_THE = re.compile(r"(?:" + DOC_KIND + r") này thay thế\s+(?P<body>[^.;]*)")
 RE_HET_HIEU_LUC = re.compile(r"(?P<before>[^.;]*?)\bhết hiệu lực")
 RE_HUONG_DAN = re.compile(
@@ -137,6 +152,7 @@ RE_KHOAN_TITLE = re.compile(r"\b(?:tên|tiêu đề)\s+(?:của\s+)?khoản\s+(\
 RE_TITLE_NOUN = re.compile(r"\btên\s+[Đđ]iều\b(?!\s+\d)")
 RE_PART_APPEND = re.compile(r"^\s*(?:đoạn\s+)?vào cuối\b")
 RE_PART_FRAGMENT = re.compile(r"\b(?:đoạn|khổ|gạch đầu dòng|công thức|nội dung giải thích)\b|\bđiểm\s+[a-zđ]\.\d")
+RE_TIET = re.compile(r"(?<!chi )\btiết\b")  # "tiết b.4 điểm b", không phải "quy định chi tiết"
 RE_LIST_LEAD = re.compile(r"^\s*(Thay thế|Bổ sung|Bãi bỏ|Bỏ)\s+(?:các|một số|điều)\b[^“\":]*(?:như sau|sau đây)\s*:\s*$")
 # "Thay thế một số cụm từ tại Điều 8 như sau:": câu dẫn của các điểm con, chỉ nêu Điều / khoản bị sửa.
 RE_PHRASE_CONTAINER = re.compile(
@@ -337,6 +353,22 @@ def _repeal_segments(body: str) -> list[str]:
         if re.match(r"\s*(?:và\s+)?(?:thay thế|sửa đổi|bổ sung)\b", seg):
             break
         out.append(seg)
+    # "khoản 1; điểm c khoản 2; điểm a khoản 8 Điều 12": các đoạn trước là của Điều 12 nêu ở đoạn sau.
+    dieu = khoan = ""
+    for i in range(len(out) - 1, -1, -1):
+        if RE_PHRASE_SEGMENT.match(out[i]):
+            continue
+        if d := re.search(r"\bĐiều\s+(?:" + ID_NUM + r"\b|này\b)", out[i]):
+            dieu, khoan = d.group(0), ""
+        elif dieu and not RE_APPENDIX.search(out[i]) and re.match(r"\s*(?:và\s+)?(?:các\s+)?(?:khoản|điểm)\s", out[i], re.IGNORECASE):
+            if not re.search(r"\bkhoản\s", out[i], re.IGNORECASE):
+                if not khoan:
+                    continue
+                out[i] = f"{out[i]} {khoan}"
+            out[i] = f"{out[i]} {dieu}"
+        else:
+            continue
+        khoan = k.group(0) if (k := re.search(r"\bkhoản\s+" + ID_NUM + r"\b", out[i])) else ""
     tail = ""
     for i in range(len(out) - 1, -1, -1):
         if m := RE_OF_DOC_TAIL.search(out[i]):
@@ -344,6 +376,78 @@ def _repeal_segments(body: str) -> list[str]:
         elif tail and not RE_SO_HIEU.search(out[i]):
             out[i] = f"{out[i]} {tail}"
     return out
+
+
+def _section_ids(body: str, doc_id: str | None) -> list[str]:
+    """"Chương III của Thông tư số X" -> ["X:CIII"]; expand_sections trải ra từng Điều."""
+    if not doc_id or doc_id.startswith("ext/"):
+        return []
+    return [f"{doc_id}:C{m.group('chuong')}" + (f":M{m.group('muc')}" if m.group("muc") else "")
+            for m in RE_SECTION_REF.finditer(_drop_amended_lists(body))]
+
+
+@dataclass(frozen=True)
+class AppendixRef:
+    dst: str      # "<văn bản>:PL<n>"
+    whole: bool   # cả phụ lục; False: một mục / dòng / mẫu trong phụ lục
+
+
+def _appendix_refs(text: str, this: str, default_doc: str | None, resolve: DocResolver) -> list[AppendixRef]:
+    """Các phụ lục (của văn bản khác) mà một câu dẫn bãi bỏ / thay thế / sửa đổi nêu.
+
+    Cả phụ lục khi "Phụ lục ..." là một mục của danh sách ("khoản 7 Điều 15 và Phụ lục I"); một phần khi đứng sau vị trí
+    bên trong nó ("Mẫu số 02 tại Phụ lục II", "mục 4 Phụ lục XX"). "Phụ lục" không đánh số có id như parse_structure: PL1."""
+    text = re.sub(r"\bDanh mục\s*\((?=(?:các\s+)?Phụ lục\b)([^()]*)\)", r"\1", _drop_amended_lists(text))
+    segs = re.sub(r"\([^()]*\)", " ", text).split(";")
+    out: list[AppendixRef] = []
+    doc = default_doc
+    for seg in reversed(segs):
+        found = list(RE_APPENDIX.finditer(seg))
+        after = seg[found[-1].end():] if found else seg
+        if so := RE_SO_HIEU.search(after):
+            doc = resolve("", so.group(0)) or so.group(0)
+        elif re.match(r"\s*(?:(?:ban hành\s+)?kèm theo\s+|của\s+)?(?:" + DOC_KIND + r") này\b", after):
+            doc = this
+        if not doc or doc == this or doc.startswith("ext/"):
+            continue
+        here: list[AppendixRef] = []
+        in_locator = {m.end() for m in RE_IN_APPENDIX.finditer(seg)}
+        for m in found:
+            before = RE_MARKER.sub("", seg[:m.start()])
+            whole = bool(re.search(r"(?:^\s*|,\s*|\bvà\s+|^\s*(?:Bãi bỏ|Bỏ|Thay thế|Sửa đổi(?:,?\s*bổ sung)?)\s+)(?:các\s+|toàn bộ\s+)?$",
+                                   before, re.IGNORECASE)) and m.start() not in in_locator
+            if not whole and m.start() not in in_locator and re.search(r"\bĐiều\s+\d", before):
+                continue  # "... khoản 1 Điều 5 về mẫu biểu quy định tại Phụ lục II": chỉ mô tả
+            for n in re.findall(_APP_NUM, m.group("list") or "") or ["1"]:
+                here.append(AppendixRef(f"{doc}:PL{int(n) if n.isdigit() else n}", whole))
+        out = here + out
+    return list(dict.fromkeys(out))
+
+
+def appendix_successors(evidence: str, src_doc: str) -> dict[str, str]:
+    """Phụ lục mới của văn bản nguồn thay cho từng phụ lục cũ: "Thay thế Phụ lục I, Phụ lục II ban hành kèm theo Nghị định số X
+    thành Phụ lục I, Phụ lục II ban hành kèm theo Nghị định này" -> {"I": "<nguồn>:PLI", "II": "<nguồn>:PLII"}."""
+    parts = re.split(r"\s(?:bằng|thành|theo)\s+(?=(?:Danh mục\s*\(\s*)?(?:các\s+)?Phụ lục\b)", evidence, maxsplit=1)
+    if len(parts) != 2 or not re.search(r"\b(?:" + DOC_KIND + r") này\b", parts[1]):
+        return {}
+    old, new = ([n for n in re.findall(_APP_NUM, m.group("list") or "") or ["1"]] if (m := RE_APPENDIX.search(p)) else []
+                for p in (_flat_appendix_list(parts[0]), _flat_appendix_list(parts[1])))
+    return {o: f"{src_doc}:PL{n}" for o, n in zip(old, new)} if len(old) == len(new) else {}
+
+
+def _flat_appendix_list(text: str) -> str:
+    return re.sub(r"\bDanh mục\s*\((?=(?:các\s+)?Phụ lục\b)([^()]*)\)", r"\1", text)
+
+
+def _dash_repeals(item: str) -> tuple[str, list[tuple[str, Ref]]]:
+    """Tách "gạch đầu dòng thứ N điểm X khoản Y" khỏi danh sách bãi bỏ: (danh sách giữ nguyên các điều khoản, [(câu, tham
+    chiếu của điểm / khoản chứa các dòng đó)]). Người gọi loại các tham chiếu này khỏi phần bãi bỏ cả điểm / khoản."""
+    found = []
+    for m in RE_DASH_REF.finditer(item):
+        if d := re.search(r"\bĐiều\s+" + ID_NUM + r"\b", item[m.end():]):
+            refs = scan_refs(f"{m.group('ref').lower()} {d.group(0)}")
+            found += [(f"Bãi bỏ {m.group(0)} {d.group(0)}", r) for r in refs[:1]]
+    return RE_DASH_REF.sub(lambda m: m.group("ref"), item), found
 
 
 def _first_line(text: str) -> str:
@@ -361,7 +465,14 @@ RE_AMEND_ARTICLE = re.compile(r"^\s*(?:Sửa đổi|Bổ sung|Bãi bỏ|Thay th�
 RE_AMENDING_TITLE = re.compile(r"\b(?:[Ss]ửa đổi|[Bb]ổ sung|[Bb]ãi bỏ|[Tt]hay thế)\b")
 # Khoản liệt kê các quy định hết hiệu lực / bị bãi bỏ ở các điểm con:
 # "3. Các quy định sau đây hết hiệu lực kể từ ...:" + "b) Khoản 3 Điều 18; ... của Nghị định số 101/2024/NĐ-CP;"
-RE_LIST_REPEAL = re.compile(r"sau đây\s+(?:hết hiệu lực|bị bãi bỏ)|[Bb]ãi bỏ\s+(?:các|một số)\s+[^.;:]*sau đây")
+# "3. Bãi bỏ quy định tại:", "3. Thông tư này bãi bỏ:", "4. Thông tư này bãi bỏ nội dung tại các Thông tư sau:".
+RE_LIST_REPEAL = re.compile(
+    r"sau đây\s+(?:sẽ\s+)?(?:hết hiệu lực|bị bãi bỏ)|[Bb]ãi bỏ\s+(?:các|một số)\s+[^.;:]*sau đây"
+    r"|^\s*(?:\d+[a-zđ]?\.\s*)?(?:(?:(?:" + DOC_KIND + r") này\s+)?bãi bỏ|Bãi bỏ)(?P<what>\s+(?:các\s+|toàn bộ\s+)?(?:quy định|nội dung)"
+    r"(?:\s+liên quan[^.;:]*?)?\s+tại(?:\s+các\s+(?:" + DOC_KIND + r")\s+sau(?:\s+đây)?)?)?\s*:\s*$")
+RE_LIST_REPLACE = re.compile(r"(?:" + DOC_KIND + r") này thay thế(?:\s+các\s+(?:" + DOC_KIND + r"|văn bản)\s+sau(?:\s+đây)?)?\s*:\s*$")
+# "Thông tư số 328/2016/TT-BTC được sửa đổi, bổ sung bởi khoản 10 Điều 1 Thông tư số 72/2021/TT-BTC"
+RE_AMENDED_BY = re.compile(r"(?:đã\s+)?được\s+sửa đổi(?:,?\s*bổ sung)?\s+(?:theo|bởi|tại)\s+[^;]*?" + SO_HIEU)
 
 
 def external_doc_id(kind: str, name: str) -> str:
@@ -563,6 +674,10 @@ def _doc_level(so: str) -> int:
     return 1 if "QH" in kind else 3 if kind.startswith(("NĐ", "NQ")) else 4 if kind.startswith("QĐ") else 5
 
 
+RE_DOC_LIST_SEP = re.compile(
+    r"\s*(?:ngày\s+\d{1,2}(?:\s+tháng\s+\d{1,2}\s+năm\s+\d{4}|/\d{1,2}/\d{4}))?\s*(?:,\s*(?:và\s+)?|và\s+)(?:" + DOC_KIND + r")\s+(?:số\s+)?")
+
+
 def ended_docs(text: str, this: str, resolve: DocResolver) -> tuple[list[str], list[str]]:
     """(văn bản bị thay thế cả, điều khoản bị bãi bỏ) trong một danh sách "... hết hiệu lực" / "thay thế ...".
 
@@ -574,7 +689,10 @@ def ended_docs(text: str, this: str, resolve: DocResolver) -> tuple[list[str], l
     whole: list[str] = []
     parts: list[str] = []
     start = 0
+    described = False
     for m in RE_SO_HIEU.finditer(text):
+        # "... sửa đổi một số điều của Thông tư số A ngày ..., Thông tư số B ngày ... và Thông tư số C": B, C cũng chỉ mô tả
+        described = described and bool(RE_DOC_LIST_SEP.fullmatch(text[start:m.start()]))
         seg, start, so = text[start:m.end()], m.end(), m.group(0)
         # phần đứng trước tên văn bản: "... kèm theo [Thông tư số]", "... từ ngày [Nghị quyết số]"
         lead = re.sub(r"(?s)^(.*)\b(?:" + DOC_KIND + r")\b.*$", r"\1", text[max(0, m.start() - 160):m.start()]).rstrip()
@@ -582,9 +700,93 @@ def ended_docs(text: str, this: str, resolve: DocResolver) -> tuple[list[str], l
             continue
         if re.search(r"\bĐiều\s+\d", seg):
             parts += [d for d in _refs_in(seg, this, None, resolve) if d.split(":")[0] != this]
-        elif not re.search(r"(?:sửa đổi|bổ sung|hướng dẫn|quy định chi tiết)[^;]*\bcủa$", lead):
+        elif described or re.search(r"(?:sửa đổi|bổ sung|hướng dẫn|quy định chi tiết)[^;]*\bcủa$", lead):
+            described = True
+        else:
             whole.append(resolve("", so) or so)
     return list(dict.fromkeys(whole)), list(dict.fromkeys(parts))
+
+
+def _list_repeal_edges(node: Node, parents: list[Node], this: str, resolve: DocResolver) -> tuple[list[Edge], list[Edge]] | None:
+    """Cạnh của một mục trong danh sách bãi bỏ / thay thế: (chắc chắn, chờ duyệt). None nếu nút không thuộc danh sách nào.
+
+    Mục con ("g) Các điều, khoản, điểm và Phụ lục của Nghị định số 226/2025/NĐ-CP, bao gồm:" + "g1) Khoản 12 Điều 1; ...")
+    lấy văn bản đích từ điểm cha. Mục có ngoại lệ ("Điều 5, trừ các điểm i khoản 1") không được áp dụng tự động."""
+    above: list[Node] = []
+    head = None
+    for p in parents if node.level == NodeLevel.DIEM else ():
+        if p.level == NodeLevel.DIEM:
+            above.append(p)
+            continue
+        head = _first_line(p.text or "")
+        break
+    if head is None or not ((lm := RE_LIST_REPEAL.search(head)) or RE_LIST_REPLACE.search(head)):
+        return None
+    limited = bool(lm and RE_CONTENT_ONLY.match(lm.groupdict().get("what") or ""))
+    default_doc = None
+    for p in above:
+        lead = _first_line(p.text or "")
+        if RE_EXCEPT.search(lead):
+            return [], []
+        if default_doc is None and lead.rstrip().endswith(":") and (so := RE_SO_HIEU.search(lead)):
+            default_doc = resolve("", so.group(0)) or so.group(0)
+    certain: list[Edge] = []
+    unsure: list[Edge] = []
+    for i, line in enumerate(strip_quotes(node.text or "").split("\n")):
+        raw = RE_MARKER.sub("", line).strip()
+        if i and not (RE_SO_HIEU.search(raw) and re.match(r"(?:các\s+)?(?:điểm|khoản|Điều|Phụ lục|Chương|Mục)\s", raw, re.IGNORECASE)):
+            continue
+        item = RE_AMENDED_BY.sub(" ", _drop_amended_lists(re.sub(r"\([^)]*\)", " ", raw)))
+        item = _drop_phrase_segments(item)
+        evidence = item[:300]
+
+        def add(dst: str, content: bool, evidence: str = evidence) -> None:
+            if dst.split(":")[0] != this:
+                certain.append(Edge(node.node_id, dst, EdgeType.SUA_DOI_BO_SUNG, evidence=f"{head.strip()} {evidence}"[:600],
+                                    method="repeal_content") if content else
+                               Edge(node.node_id, dst, EdgeType.BAI_BO, evidence=evidence, confidence=0.9))
+
+        if RE_EXCEPT.search(raw) and not limited and (default_doc or RE_SO_HIEU.search(item)):
+            unsure.append(Edge(node.node_id, f"?{raw[:80]}", EdgeType.BAI_BO, evidence=raw[:300], confidence=0.3))
+            continue
+        if RE_WHOLE_DOC.match(item):
+            # "d) Nghị định số 149/2018/NĐ-CP ... quy định chi tiết khoản 3 Điều 63 của Bộ luật Lao động ...;": bãi bỏ cả
+            # nghị định; "khoản 3 Điều 63" thuộc tên của nó.
+            for dst in ended_docs(item, this, resolve)[0]:
+                if lm:
+                    add(dst, limited)
+                else:
+                    certain.append(Edge(this, dst, EdgeType.THAY_THE, evidence=evidence))
+            continue
+        if not (default_doc or RE_SO_HIEU.search(item)) or item.rstrip().endswith(":"):
+            continue  # không rõ văn bản, hoặc chỉ là câu dẫn của các mục con ("g) Các điều, khoản ... bao gồm:")
+        # "c) Quy định việc xác định ... tại điểm a khoản 1 Điều 11": chỉ phần nội dung đó.
+        content = limited or bool(re.match(r"(?:các\s+)?(?:quy định|nội dung)\s+(?!tại\b)", item, re.IGNORECASE))
+        item, dashes = _dash_repeals(item)
+        doc_id = default_doc
+        if so := RE_SO_HIEU.search(item):
+            doc_id = resolve("", so.group(0)) or so.group(0)
+        apps = _appendix_refs(item, this, doc_id, resolve)
+        plain = re.sub(RE_IN_APPENDIX.pattern + r"Phụ lục\b", " ", item)
+        dsts = _refs_in(_lower_ref(plain), this, default_doc, resolve)
+        if re.search(r"\b(?:Điều|[Kk]hoản|[Đđ]iểm)\b", plain) is None or not dsts:
+            dsts = _section_ids(plain[:so.end()] if so else plain, doc_id)
+        partial = {provision_id(doc_id or "", *ref): ev for ev, ref in dashes}
+        for dst in dsts:
+            if dst in partial:
+                certain.append(Edge(node.node_id, dst, EdgeType.SUA_DOI_BO_SUNG, evidence=partial[dst], method="repeal_lines"))
+            else:
+                add(dst, content)
+        for a in apps:
+            if a.whole:
+                add(a.dst, content)
+            else:
+                certain.append(Edge(node.node_id, a.dst, EdgeType.SUA_DOI_BO_SUNG, evidence=f"Bãi bỏ {evidence}",
+                                    method="amend_appendix"))
+    return certain, unsure
+
+
+RE_EXCEPT = re.compile(r"[,(]\s*trừ\s")  # không phải "giảm trừ gia cảnh" trong tên văn bản
 
 
 def extract_edges(parsed: ParseResult, doc: Document, resolve: DocResolver,
@@ -653,6 +855,7 @@ def extract_edges(parsed: ParseResult, doc: Document, resolve: DocResolver,
     # Khối sửa đổi nhiều điểm/khoản của một Điều hoặc một khoản: node_id -> id Điều / khoản bị sửa (ngữ cảnh cho câu
     # dẫn con: "Sửa đổi, bổ sung một số điểm của khoản 3 Điều 3" + "1. Sửa đổi, bổ sung điểm i như sau:").
     container_ctx: dict[str, str] = {}
+    container_app: dict[str, str] = {}  # "Sửa đổi, bổ sung Phụ lục IV như sau:" + các điểm con: node_id -> id phụ lục
 
     def head_of(n: Node) -> str:
         h = _first_line(n.text or "")
@@ -726,7 +929,7 @@ def extract_edges(parsed: ParseResult, doc: Document, resolve: DocResolver,
             elif len(refs) == 1 and nested and _phrase_verb(nested):
                 phrase_text, phrase_ctx, refs = nested, refs[0], []
                 container_ctx[node.node_id] = phrase_ctx
-            elif re.search(r"\btiết\b", body):
+            elif RE_TIET.search(body):
                 # "Sửa đổi tiết b.4 điểm b ...": tiết không phải nút riêng; không tự áp dụng lên cả điểm.
                 for dst in refs:
                     res.uncertain.append(Edge(node.node_id, dst, EdgeType.SUA_DOI_BO_SUNG, evidence=head[:300],
@@ -736,7 +939,7 @@ def extract_edges(parsed: ParseResult, doc: Document, resolve: DocResolver,
                 for dst in refs:
                     res.edges.append(Edge(node.node_id, dst, EdgeType.SUA_DOI_BO_SUNG, evidence=head[:300],
                                           method=_part_method(body, dst)))
-            if not refs and node.node_id not in container_ctx and not re.search(r"\btiết\b", body):
+            if not refs and node.node_id not in container_ctx and not RE_TIET.search(body):
                 res.uncertain.append(Edge(node.node_id, f"?{m.group('body')[:80]}", EdgeType.SUA_DOI_BO_SUNG,
                                           evidence=head[:300], confidence=0.3))
 
@@ -770,6 +973,12 @@ def extract_edges(parsed: ParseResult, doc: Document, resolve: DocResolver,
                 continue
             # "... Điều 8 Nghị định này" (khoản 3 Điều 19 NĐ 238/2026): vị trí luôn thuộc văn bản bị sửa.
             loc = re.sub(r"\b(?:" + DOC_KIND + r") này\b", "", op.loc)
+            if apps := _appendix_refs(loc, this, target_doc, resolve):
+                res.edges += [Edge(node.node_id, a.dst, EdgeType.SUA_DOI_BO_SUNG, evidence=op.evidence,
+                                   method="amend_appendix") for a in apps]
+                loc = RE_IN_APPENDIX.sub("", loc)
+                if not re.search(r"\bĐiều\s+\d", loc):
+                    continue
             if not re.search(r"\bĐiều\s+\d", loc):
                 if phrase_ctx is None:
                     if re.search(r"\b(?:điểm|khoản)\s", loc):
@@ -792,9 +1001,10 @@ def extract_edges(parsed: ParseResult, doc: Document, resolve: DocResolver,
             amending = True
             if "body" in m.re.groupindex and m.re is RE_BAI_BO and RE_BAI_BO_PHRASE.match(m.group("body")):
                 continue
-            body = _lower_ref(m.group("body"))
+            body = _lower_ref(RE_IN_APPENDIX.sub("", m.group("body")))
             in_ctx = ctx is not None and "Điều" not in body
             target_doc = ctx.split(":")[0] if in_ctx else amend_doc() or this
+            content_only = bool(RE_CONTENT_ONLY.match(body))
             dsts = []
             for seg in _repeal_segments(body):
                 if RE_PHRASE_SEGMENT.match(seg):
@@ -806,33 +1016,45 @@ def extract_edges(parsed: ParseResult, doc: Document, resolve: DocResolver,
                     continue
                 seg = _lower_ref(seg.strip())
                 dsts += _refs_in(_complete(seg, ctx) if in_ctx else seg, this, target_doc, resolve)
-            sec_doc = _named_target(body, doc, resolve) or (target_doc if target_doc != this else None)
-            if sec_doc and not sec_doc.startswith("ext/"):
-                for sm in RE_SECTION_REF.finditer(_drop_amended_lists(body)):
-                    sid = f"{sec_doc}:C{sm.group('chuong')}" + (f":M{sm.group('muc')}" if sm.group("muc") else "")
-                    dsts.append(sid)
+            dsts += _section_ids(body, _named_target(body, doc, resolve) or (target_doc if target_doc != this else None))
             for dst in dict.fromkeys(dsts):
                 if dst.split(":")[0] != this:
-                    res.edges.append(Edge(node.node_id, dst, EdgeType.BAI_BO, evidence=m.group(0)[:300]))
+                    res.edges.append(Edge(node.node_id, dst, EdgeType.SUA_DOI_BO_SUNG,
+                                          evidence=m.group(0)[:MAX_APPENDIX_EVIDENCE], method="repeal_content") if content_only else
+                                     Edge(node.node_id, dst, EdgeType.BAI_BO, evidence=m.group(0)[:300]))
             if not dsts and not in_effect_article and re.match(r"(?:các\s+)?(?:điểm|khoản)\s+[\da-zđ]+\b", body):
                 res.uncertain.append(Edge(node.node_id, f"?{body[:80]}", EdgeType.BAI_BO, evidence=m.group(0)[:300],
                                           confidence=0.3))
 
-        # --- Thay cả phụ lục; sửa một phần phụ lục thì chỉ ghi nhận để người xem xét (không tách được từng dòng bảng).
-        app_line = head if RE_INSTRUCTION.match(re.sub(r"^\s*(?:\d+[a-zđ]?\.|[a-zđ]\d*\))\s*", "", head)) else (
+        # --- Phụ lục: bãi bỏ / thay cả phụ lục, sửa một phần (mẫu, mục, dòng của bảng). Thao tác cụm từ đã xử lý ở trên.
+        app_line = head if RE_INSTRUCTION.match(RE_MARKER.sub("", head)) else (
             node.title if node.level == NodeLevel.DIEU else "")
-        if not in_effect_article and (am := RE_APPENDIX_REPLACED.match(app_line or "")):
-            old = am.group("rest").split(" bằng ", 1)[0]
-            so = RE_SO_HIEU.search(old)
-            target_doc = (resolve("", so.group(0)) or f"ext/{so.group(0)}") if so else amend_doc()
-            if target_doc and target_doc != this:
+        app_parent = next((container_app[p.node_id] for p in parents if p.node_id in container_app), None)
+        for ln in listed or [app_line or ""]:
+            bare = RE_MARKER.sub("", strip_quotes(ln))
+            if not (im := RE_INSTRUCTION.match(bare)) or RE_PHRASE_START.match(ln):
+                continue
+            old = RE_NEW_CONTENT.split(bare, maxsplit=1)[0]
+            if in_effect_article and not RE_SO_HIEU.search(old):
+                continue
+            verb = im.group(0)
+            apps = _appendix_refs(old, this, amend_doc(), resolve) if "Phụ lục" in old else []
+            if not apps and app_parent and "Phụ lục" not in old and "Điều" not in old:
+                apps = [AppendixRef(app_parent, False)]  # "b) Bổ sung số thứ tự 138 vào sau số thứ tự 137 như sau:"
+            successors = appendix_successors(bare, this)
+            for a in apps:
                 amending = True
-                res.edges += [Edge(node.node_id, f"{target_doc}:PL{n}", EdgeType.BAI_BO, evidence=am.group(0).strip()[:300],
-                                   method="replace_appendix")
-                              for n in re.findall(r"\b(?:[IVXLC]+|\d+)\b", am.group("list"))]
-        elif not in_effect_article and RE_APPENDIX_AMENDED.match(app_line or ""):
-            res.uncertain.append(Edge(node.node_id, f"?{app_line.strip()[:80]}", EdgeType.SUA_DOI_BO_SUNG,
-                                      evidence=app_line.strip()[:300], confidence=0.3))
+                evidence = ln.strip()[:MAX_APPENDIX_EVIDENCE]
+                if a.whole and verb in ("Bãi bỏ", "Bỏ"):
+                    e = Edge(node.node_id, a.dst, EdgeType.BAI_BO, evidence=evidence)
+                elif a.whole and (verb.startswith("Thay") or successors):
+                    e = Edge(node.node_id, a.dst, EdgeType.BAI_BO, evidence=evidence, method="replace_appendix")
+                elif a.whole and any(RE_INSTRUCTION.match(RE_MARKER.sub("", head_of(c))) for c in node.children):
+                    container_app[node.node_id] = a.dst
+                    continue
+                else:
+                    e = Edge(node.node_id, a.dst, EdgeType.SUA_DOI_BO_SUNG, evidence=evidence, method="amend_appendix")
+                res.edges.append(e)
 
         # --- Thay thế / hết hiệu lực (điều khoản thi hành).
         for m in RE_THAY_THE.finditer(text):
@@ -845,21 +1067,11 @@ def extract_edges(parsed: ParseResult, doc: Document, resolve: DocResolver,
             res.edges += [Edge(this, d, EdgeType.BAI_BO, evidence=m.group(0)[:300], confidence=0.9) for d in refs]
 
         # --- Điểm của khoản "Các quy định sau đây hết hiệu lực": mỗi điểm nêu điều khoản + văn bản bị bãi bỏ.
-        par = by_id.get(node.parent_id) if node.level == NodeLevel.DIEM and node.parent_id else None
-        if par is not None and RE_LIST_REPEAL.search(_first_line(par.text or "")):
-            item = _drop_phrase_segments(_drop_amended_lists(re.sub(r"\([^)]*\)", " ", _first_line(text))))
-            bare = re.sub(r"^\s*[a-zđ]\d*\)\s*", "", item)
-            if RE_WHOLE_DOC.match(bare):
-                # "d) Nghị định số 149/2018/NĐ-CP ... quy định chi tiết khoản 3 Điều 63 của Bộ luật Lao động ...;": bãi bỏ cả
-                # nghị định; "khoản 3 Điều 63" thuộc tên của nó.
-                for dst in [] if re.search(r"\btrừ\b", _first_line(text)) else ended_docs(bare, this, resolve)[0]:
-                    res.edges.append(Edge(node.node_id, dst, EdgeType.BAI_BO, evidence=item[:300], confidence=0.9))
-                amending = True
-            elif RE_SO_HIEU.search(item) and re.search(r"\b(?:Điều|khoản|điểm)\b", item, re.IGNORECASE):
-                amending = True
-                for dst in _refs_in(_lower_ref(item), this, None, resolve):
-                    if dst.split(":")[0] != this:
-                        res.edges.append(Edge(node.node_id, dst, EdgeType.BAI_BO, evidence=item[:300], confidence=0.9))
+        if item_edges := _list_repeal_edges(node, parents, this, resolve):
+            certain, unsure = item_edges
+            res.edges += certain
+            res.uncertain += unsure
+            amending = amending or bool(certain or unsure)
 
         # --- Dẫn chiếu trong cùng văn bản hoặc sang văn bản khác (bỏ qua câu dẫn sửa đổi/bãi bỏ).
         if not amending:

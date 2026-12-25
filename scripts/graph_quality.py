@@ -172,10 +172,11 @@ CHECKS: list[tuple[str, str, str]] = [
      "RETURN sum(CASE WHEN n > 1 THEN 1 ELSE 0 END) AS bad, count(*) AS total, "
      "collect(CASE WHEN n > 1 THEN t.name + ' @ ' + doc END)[..5] AS sample")),
     ("domain_range", ("Mỗi loại cạnh nối đúng loại nút (thay thế: văn bản → văn bản; hướng dẫn: từ văn bản; "
-                      "định nghĩa: điều khoản → thuật ngữ; sửa đổi: tới điều khoản)"),
+                      "định nghĩa: điều khoản → thuật ngữ; sửa đổi: tới điều khoản, hoặc phụ lục khi chỉ sửa một phần phụ lục)"),
      (f"MATCH (s)-[r:{_LEGAL}]->(t) WITH s, r, t, CASE type(r) "
       "WHEN 'THAY_THE' THEN s:Document AND NOT t.id CONTAINS ':' WHEN 'HUONG_DAN' THEN s:Document AND NOT t:Term "
       "WHEN 'DINH_NGHIA' THEN s.id CONTAINS ':' AND t:Term WHEN 'SUA_DOI_BO_SUNG' THEN t.id CONTAINS ':D' "
+      "OR (r.method = 'amend_appendix' AND t.id CONTAINS ':PL') "
       "ELSE NOT t:Term END AS ok "
       "RETURN sum(CASE WHEN ok THEN 0 ELSE 1 END) AS bad, count(*) AS total, "
       "collect(CASE WHEN NOT ok THEN type(r) + ' ' + s.id + ' -> ' + t.id END)[..5] AS sample")),
@@ -219,7 +220,10 @@ CHECKS: list[tuple[str, str, str]] = [
       "WITH v, p, split(p.id, ':') AS q "
       "WITH v, p, [i IN range(0, size(q) - 1) | reduce(a = q[0], x IN q[1..i + 1] | a + ':' + x)] AS up "
       "WITH v, EXISTS { MATCH (s:Node {doc_id: v.source_doc_id})-[:SUA_DOI_BO_SUNG|BAI_BO]->(t) "
-      "WHERE t.id IN up OR t.id STARTS WITH p.id + ':' } AS ok "
+      "WHERE t.id IN up OR t.id STARTS WITH p.id + ':' } "
+      # sửa phụ lục cũ đã được văn bản chứa p thay bằng phụ lục mới: nội dung sửa nằm ở phụ lục mới
+      "OR EXISTS { MATCH (:Node {doc_id: v.source_doc_id})-[:SUA_DOI_BO_SUNG {method: 'amend_appendix'}]->(old)"
+      "<-[:BAI_BO {method: 'replace_appendix'}]-(:Node {doc_id: v.doc_id}) WHERE p.id CONTAINS ':PL' } AS ok "
       "RETURN sum(CASE WHEN ok THEN 0 ELSE 1 END) AS bad, count(*) AS total, collect(CASE WHEN NOT ok THEN v.id END)[..5] AS sample")),
     ("amended_text_is_content", "Phiên bản sửa đổi chứa câu chữ mới, không phải câu lệnh sửa đổi (\"Sửa đổi cụm từ ... thành ...\")",
      ("MATCH (v:Version) WHERE v.source_doc_id <> v.doc_id "

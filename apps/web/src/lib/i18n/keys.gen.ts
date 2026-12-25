@@ -1024,6 +1024,7 @@ export const MESSAGE_KEYS = [
   "usage.upgrade",
   "usage.watch",
   "validity.amended",
+  "validity.conditional",
   "validity.expired",
   "validity.unknown",
   "validity.valid",
@@ -2073,6 +2074,7 @@ export type MessageParams = {
   "usage.upgrade": null;
   "usage.watch": null;
   "validity.amended": null;
+  "validity.conditional": null;
   "validity.expired": null;
   "validity.unknown": null;
   "validity.valid": null;
