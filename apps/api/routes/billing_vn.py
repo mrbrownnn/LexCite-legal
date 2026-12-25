@@ -417,6 +417,8 @@ async def mock_invoice_pdf(request: Request, token: str = Query(..., max_length=
 
 
 def render_mock_invoice(inv: dict) -> bytes:
+    from xml.sax.saxutils import escape
+
     from reportlab.lib.pagesizes import A4
     from reportlab.lib.styles import ParagraphStyle
     from reportlab.platypus import Paragraph, SimpleDocTemplate
@@ -432,5 +434,8 @@ def render_mock_invoice(inv: dict) -> bytes:
              f"{tr('einvoice.buyer', loc)}: {b.get('company_name') or b.get('name') or '—'} {b.get('tax_code') or ''}",
              f"{tr('einvoice.total', loc)}: {inv['total_vnd']:,} VND".replace(",", ".")]
     buf = io.BytesIO()
-    SimpleDocTemplate(buf, pagesize=A4, title=tr("einvoice.mockTitle", loc)).build([Paragraph(x, style) for x in lines])
+    # Thoát <, >, & trong từng dòng: trường của người mua (tên, công ty, MST) do người dùng nhập; reportlab coi
+    # "<...>" là thẻ định dạng nên dữ liệu chưa thoát vừa chèn được markup vào PDF vừa làm vỡ parser (ValueError).
+    SimpleDocTemplate(buf, pagesize=A4, title=tr("einvoice.mockTitle", loc)).build(
+        [Paragraph(escape(x), style) for x in lines])
     return buf.getvalue()
