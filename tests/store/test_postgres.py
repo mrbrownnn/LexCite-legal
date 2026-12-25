@@ -18,11 +18,9 @@ import pytest
 from core.corpus import Corpus
 from core.ingest.cli import build_corpus
 from core.ingest.metadata import extract_metadata
-from core.models import EdgeType
 from core.retrieval.search import SearchFilters
 from core.store.postgres import (
     PgRetriever,
-    amendment_chain,
     create_pool,
     load_corpus_from_postgres,
     load_corpus_to_postgres,
@@ -130,7 +128,7 @@ async def test_org_private_scope(pool, pg_ready):
     priv.add_document(extract_metadata(PRIVATE_TEXT, doc_id="01/2025/QC-ACME", title="Quy chế làm thêm giờ Acme"),
                       PRIVATE_TEXT)
     stats = await load_corpus_to_postgres(priv, pg_ready, org_id=org, pool=pool)
-    assert stats["chunks"] >= 1 and stats["edges"] == 0
+    assert stats["chunks"] >= 1
 
     f = SearchFilters(as_of=date(2026, 1, 1))
     q = ["quy chế nội bộ zebraquokka làm thêm"]
@@ -154,46 +152,12 @@ async def test_org_private_scope(pool, pg_ready):
     assert set(mine.docs) == {"01/2025/QC-ACME"}
 
 
-async def test_amendment_chain(pool):
-    chain = await amendment_chain(pool, f"{BASE}:D2:K1")
-    assert (f"{AMEND}:D1:K1", f"{BASE}:D2:K1", EdgeType.SUA_DOI_BO_SUNG) in {(e.src, e.dst, e.type) for e in chain}
-    # Theo dõi cả Điều 2 -> thấy sửa đổi khoản 1; theo dõi Điều 3 -> thấy bãi bỏ.
-    assert any(e.dst == f"{BASE}:D2:K1" for e in await amendment_chain(pool, f"{BASE}:D2"))
-    d3 = await amendment_chain(pool, f"{BASE}:D3")
-    assert any(e.type == EdgeType.BAI_BO for e in d3)
-    # Bắc cầu: văn bản sửa đổi bị sửa đổi tiếp.
-    await pool.execute("INSERT INTO legal_edges (src, dst, type) VALUES ('99/2099/QH99:D1', $1, 'SUA_DOI_BO_SUNG') "
-                       "ON CONFLICT DO NOTHING", f"{AMEND}:D1:K1")
-    try:
-        chain = await amendment_chain(pool, f"{BASE}:D2:K1")
-        assert ("99/2099/QH99:D1", f"{AMEND}:D1:K1") in {(e.src, e.dst) for e in chain}
-    finally:
-        await pool.execute("DELETE FROM legal_edges WHERE src = '99/2099/QH99:D1'")
-    assert await amendment_chain(pool, "45/2019/QH14:D35:K1") == []
-
-
-async def test_uncertain_edges_review(pool):
-    """Cạnh chưa chắc chắn: không dùng cho tới khi duyệt; duyệt -> vào edges và amendment_chain; bác -> bỏ."""
-    key = ("98/2098/QH98:D1", f"{BASE}:D4", "SUA_DOI_BO_SUNG")
-    await pool.execute("INSERT INTO legal_edges (src, dst, type, uncertain, confidence) VALUES ($1, $2, $3, true, 0.4) "
-                       "ON CONFLICT DO NOTHING", *key)
-    try:
-        c = await load_corpus_from_postgres(pool)
-        assert key[:2] in {(e.src, e.dst) for e in c.uncertain_edges}
-        assert key[:2] not in {(e.src, e.dst) for e in c.edges}
-        assert not await amendment_chain(pool, f"{BASE}:D4")
-        await pool.execute("INSERT INTO legal_edge_reviews (src, dst, type, verified) VALUES ($1, $2, $3, true)", *key)
-        await pool.execute("UPDATE legal_edges SET verified = true WHERE src = $1 AND dst = $2 AND type = $3", *key)
-        c = await load_corpus_from_postgres(pool)
-        assert key[:2] in {(e.src, e.dst) for e in c.edges}
-        assert key[:2] not in {(e.src, e.dst) for e in c.uncertain_edges}
-        assert [e.src for e in await amendment_chain(pool, f"{BASE}:D4")] == [key[0]]
-        await pool.execute("UPDATE legal_edges SET verified = false WHERE src = $1 AND dst = $2 AND type = $3", *key)
-        c = await load_corpus_from_postgres(pool)
-        assert key[:2] not in {(e.src, e.dst) for e in c.edges + c.uncertain_edges}
-    finally:
-        await pool.execute("DELETE FROM legal_edges WHERE src = $1", key[0])
-        await pool.execute("DELETE FROM legal_edge_reviews WHERE src = $1", key[0])
+async def test_edges_are_not_in_postgres(pool):
+    """Migration 014: cạnh ở Neo4j; Postgres chỉ giữ quyết định duyệt tay."""
+    assert await pool.fetchval("SELECT to_regclass('legal_edges')") is None
+    assert await pool.fetchval("SELECT to_regclass('legal_edge_reviews')") is not None
+    loaded = await load_corpus_from_postgres(pool)
+    assert loaded.edges == [] and loaded.uncertain_edges == []
 
 
 async def test_roundtrip_and_idempotent(pool, pg_ready, json_corpus):
@@ -201,13 +165,13 @@ async def test_roundtrip_and_idempotent(pool, pg_ready, json_corpus):
     assert len(loaded.docs) == len(json_corpus.docs)
     assert len(loaded.chunks) == len(json_corpus.chunks)
     assert len(loaded.articles) == len(json_corpus.articles)
-    assert {(e.src, e.dst, e.type) for e in loaded.edges} == {(e.src, e.dst, e.type) for e in json_corpus.edges}
     c = loaded.chunks[f"{BASE}:D2:K2"]
     assert c == json_corpus.chunks[f"{BASE}:D2:K2"]
     # Document.extra (official_fields, amends...) giữ nguyên: validity dựa vào nó khi CORPUS_SOURCE=postgres.
     assert {k: d.extra for k, d in loaded.docs.items()} == {k: d.extra for k, d in json_corpus.docs.items()}
     from core.ingest.update_job import diff_corpora
 
+    loaded.edges = json_corpus.edges  # cạnh không nằm trong Postgres
     assert diff_corpora(loaded, json_corpus).empty
 
     # Nạp lại: không embed lại chunk không đổi, xóa chunk không còn tồn tại.
@@ -234,12 +198,16 @@ async def test_alert_metrics_from_usage_events(pool, pg_ready):
     assert m.p95_ms > 2000 and abs(m.cost_today_usd - 0.02) < 1e-9
 
 
-async def test_load_corpus_script_prunes_and_guards(pool, pg_ready, json_corpus):
+async def test_load_corpus_script_prunes_and_guards(pool, pg_ready, json_corpus, neo4j_graph):
     """scripts/load_corpus.load: idempotent, xóa văn bản đã gỡ, chặn khi mất quá nhiều văn bản."""
     from scripts.load_corpus import UnsafeLoad, load
 
-    out = await load(json_corpus, pg_ready, migrate=False)
+    out = await load(json_corpus, pg_ready, neo4j_graph, migrate=False)  # Postgres đã có, graph còn trống
+    assert out["loaded"]["embedded"] == 0 and out["diff"]["edges_added"] == len(json_corpus.edges)
+    assert out["loaded"]["graph"]["changed_documents"] == len(json_corpus.docs)
+    out = await load(json_corpus, pg_ready, neo4j_graph, migrate=False)
     assert out["loaded"]["embedded"] == 0 and out["diff"]["empty"]
+    assert out["loaded"]["graph"]["changed_documents"] == 0
     assert out["totals"]["documents"] == len(json_corpus.docs) and out["totals"]["missing_embeddings"] == 0
 
     import copy
@@ -252,15 +220,31 @@ async def test_load_corpus_script_prunes_and_guards(pool, pg_ready, json_corpus)
     smaller.edges = [e for e in smaller.edges if e.src.split(":")[0] != victim]
     smaller.docs[BASE].extra = {"official_fields": ["status"], "amends": [AMEND], "notes": "Đã rà soát"}
     with pytest.raises(UnsafeLoad):
-        await load(smaller, pg_ready, migrate=False, max_removed_ratio=0.0)
-    out = await load(smaller, pg_ready, migrate=False, max_removed_ratio=1.0)
+        await load(smaller, pg_ready, neo4j_graph, migrate=False, max_removed_ratio=0.0)
+    out = await load(smaller, pg_ready, neo4j_graph, migrate=False, max_removed_ratio=1.0)
     assert out["loaded"]["removed_documents"] == 1 and out["diff"]["removed_docs"] == [victim]
     assert await pool.fetchval("SELECT count(*) FROM legal_documents WHERE doc_id = $1", victim) == 0
+    assert await neo4j_graph.document_ids() == set(smaller.docs)
     back = await load_corpus_from_postgres(pool)
     assert back.docs[BASE].extra == smaller.docs[BASE].extra and back.docs[BASE].is_official("status")
     # Khôi phục cho các test sau
-    await load(json_corpus, pg_ready, migrate=False)
+    await load(json_corpus, pg_ready, neo4j_graph, migrate=False)
     assert await pool.fetchval("SELECT count(*) FROM legal_documents WHERE org_id IS NULL") == len(json_corpus.docs)
+
+
+async def test_load_stops_before_writing_when_neo4j_is_down(pool, pg_ready, json_corpus):
+    """Không có Neo4j: dừng trước khi ghi Postgres, không để hai kho lệch nhau."""
+    from core.store.neo4j_graph import Neo4jGraph
+    from scripts.load_corpus import load
+
+    before = await pool.fetchval("SELECT max(updated_at) FROM legal_documents")
+    down = Neo4jGraph("bolt://127.0.0.1:1", "neo4j", "x", timeout=0.5)
+    try:
+        with pytest.raises(RuntimeError, match="Neo4j"):
+            await load(json_corpus, pg_ready, down, migrate=False)
+    finally:
+        await down.close()
+    assert await pool.fetchval("SELECT max(updated_at) FROM legal_documents") == before
 
 
 async def test_alert_ops_from_billing_tables(pool, pg_ready):

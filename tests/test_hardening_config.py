@@ -91,3 +91,29 @@ def test_llm_env_from_settings(monkeypatch):
     assert llm.small_model == "gpt-x" and llm.effort == "high"
 
     assert isinstance(build_llm_from_env(Settings(LLM_PROVIDER="offline", _env_file=None).llm_env()), OfflineLLM)
+
+
+def test_postgres_corpus_requires_neo4j():
+    """Postgres không lưu cạnh: kho Postgres mà không có Neo4j thì mất toàn bộ graph."""
+    from apps.api.main import create_app
+
+    bad = Settings(ENV="dev", CORPUS_SOURCE="postgres", GRAPH_STORE="memory", _env_file=None)
+    with pytest.raises(RuntimeError, match="GRAPH_STORE=neo4j"):
+        bad.check_runtime()
+    with pytest.raises(RuntimeError, match="GRAPH_STORE=neo4j"):
+        create_app(bad)
+    Settings(ENV="dev", CORPUS_SOURCE="postgres", GRAPH_STORE="neo4j", _env_file=None).check_runtime()
+    Settings(ENV="dev", CORPUS_SOURCE="file", GRAPH_STORE="memory", _env_file=None).check_runtime()
+
+
+@pytest.mark.parametrize("password", [None, "", "legalgraph", "neo4j"])
+def test_prod_rejects_default_neo4j_password(monkeypatch, password):
+    monkeypatch.delenv("NEO4J_PASSWORD", raising=False)
+    base = {"PROMPT_CANARY": "x" * 32, "RERANKER": "tei", "BILLING_PROVIDER": "stripe",
+            "EINVOICE_PROVIDER": "none", "CORPUS_SOURCE": "postgres", "GRAPH_STORE": "neo4j",
+            "_env_file": None}
+    chosen = {} if password is None else {"NEO4J_PASSWORD": password}
+    with pytest.raises(RuntimeError, match="NEO4J_PASSWORD"):
+        Settings(ENV="prod", **base, **chosen).check_runtime()
+    Settings(ENV="dev", **base, **chosen).check_runtime()  # dev dùng được mật khẩu mặc định của compose
+    Settings(ENV="prod", **base, NEO4J_PASSWORD="mat-khau-rieng-dai").check_runtime()

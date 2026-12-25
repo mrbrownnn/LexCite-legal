@@ -228,8 +228,9 @@ class RagService:
         if self.graph is None:
             return True
         corpus = corpus or (self.pipeline.corpus if self.pipeline else None)
-        missing = set(corpus.docs) - await self.graph.document_ids() if corpus else set()
-        self.graph_ready = bool(corpus) and not missing
+        docs = set(corpus.docs) if corpus else set()
+        missing = docs - await self.graph.document_ids()
+        self.graph_ready = bool(docs) and not missing   # kho rỗng: chưa có gì để trả lời, không báo sẵn sàng
         if missing:
             log.error("Neo4j thiếu graph của %d/%d văn bản: chạy scripts/load_corpus.py (make prod-load-corpus)",
                       len(missing), len(corpus.docs))

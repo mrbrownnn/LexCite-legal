@@ -45,13 +45,21 @@ def test_main_runs_load_and_notifies(tmp_path, monkeypatch, capsys):
     corpus_with("a", "b").save(path)
     seen = {}
 
-    async def fake_load(corpus, dsn, **kw):
-        seen.update(kw, dsn=dsn, docs=sorted(corpus.docs))
+    async def fake_load(corpus, dsn, graph, **kw):
+        seen.update(kw, dsn=dsn, docs=sorted(corpus.docs), graph=graph)
         diff = CorpusDiff(added_docs=["b"], changed_docs=["b"])
         return {"loaded": {"documents": 2}, "totals": {"documents": 2}, "diff": {"added_docs": ["b"]}, "_diff": diff}
 
     notified = []
+    closed = []
+
+    class FakeGraph:
+        async def close(self):
+            closed.append(True)
+
+    fake_graph = FakeGraph()
     monkeypatch.setattr(lc, "load", fake_load)
+    monkeypatch.setattr(lc.Neo4jGraph, "from_env", lambda settings: fake_graph)
     monkeypatch.setattr(lc, "notify", lambda diff, url: notified.append((diff.added_docs, url)) or 1)
     monkeypatch.setenv("DATABASE_URL", "postgresql://x@h/db")
     monkeypatch.setenv("REDIS_URL", "redis://r:6379/0")
@@ -60,6 +68,7 @@ def test_main_runs_load_and_notifies(tmp_path, monkeypatch, capsys):
     assert out["notified"] == 1 and out["diff"] == {"added_docs": 1}
     assert seen["dsn"] == "postgresql://x@h/db" and seen["docs"] == ["a", "b"]
     assert seen["reembed"] is True and seen["prune"] is False and seen["migrate"] is True
+    assert seen["graph"] is fake_graph and closed == [True]
     assert notified == [(["b"], "redis://r:6379/0")]
 
     notified.clear()
