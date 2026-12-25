@@ -16,6 +16,11 @@ describe("validityCode", () => {
     expect(validityCode({ validity: "Chưa xác định", validity_code: "bogus" })).toBeNull();
   });
 
+  it("never shows a conditional provision as simply in force", () => {
+    expect(validityCode({ validity: "", validity_code: "conditional" })).toBe("conditional");
+    expect(validityTone("conditional")).toBe("amended");
+  });
+
   it("maps codes to badge tones", () => {
     expect(validityTone("valid_until")).toBe("valid");
     expect(validityTone("amended")).toBe("amended");

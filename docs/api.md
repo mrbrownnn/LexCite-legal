@@ -51,7 +51,7 @@ type Source = {
   citation_en?: string;      // "Article 35.1, Labour Code No. 45/2019/QH14 (Khoản 1 Điều 35 ...)" — hiện khi giao diện là en
   doc_title: string;
   validity: string;          // nhãn theo ngôn ngữ câu trả lời, chỉ để hiển thị chi tiết
-  validity_code?: "valid" | "amended" | "valid_until" | "expired";  // dùng mã này cho badge, không phân tích nhãn
+  validity_code?: "valid" | "amended" | "valid_until" | "conditional" | "expired";  // conditional: có hiệu lực một phần / có điều kiện; dùng mã này cho badge, không phân tích nhãn
   url: string;               // link bản gốc (có thể rỗng)
   highlights: string[];      // đoạn khoản/điểm cần tô sáng bên trong article_text
   provision_ids: string[];

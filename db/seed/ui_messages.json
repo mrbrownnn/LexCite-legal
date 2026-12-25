@@ -4091,6 +4091,10 @@
     "en": "Amended",
     "vi": "Đã được sửa đổi"
   },
+  "validity.conditional": {
+    "en": "Partly or conditionally in force",
+    "vi": "Hiệu lực một phần / có điều kiện"
+  },
   "validity.expired": {
     "en": "Expired",
     "vi": "Hết hiệu lực"
