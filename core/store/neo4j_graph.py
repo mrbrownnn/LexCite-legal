@@ -264,26 +264,25 @@ class Neo4jGraph:
         await self._write(("MERGE (m:GraphMeta {id: 1}) SET m.schema = $v", {"v": SCHEMA_VERSION}))
 
     @staticmethod
-    def _clear_document(doc_id: str, keep: list[str]) -> list[tuple[str, dict]]:
-        """Gỡ phần graph cũ của văn bản. Nút còn được văn bản khác trỏ tới thì giữ lại, chỉ bỏ nhãn."""
+    def _clear_document(doc_id: str, *, root: bool) -> list[tuple[str, dict]]:
+        """Gỡ phần graph cũ của văn bản (root: gỡ cả nút văn bản). Nút còn được văn bản khác trỏ tới thì chỉ giữ id:
+        nhãn, trích dẫn, tên... cũ không được sót lại trên nút không còn nội dung."""
         return [
             ("MATCH (v:Version {doc_id: $doc}) DETACH DELETE v", {"doc": doc_id}),
             ("MATCH (:Node {doc_id: $doc})-[r]->() DELETE r", {"doc": doc_id}),
-            (("MATCH (n:Node {doc_id: $doc}) WHERE NOT n.id IN $keep "
-             "REMOVE n:Document:Article:Provision:SubProvision, n.doc_id, n.hash "
-             "WITH n WHERE NOT EXISTS { (n)--() } DELETE n"), {"doc": doc_id, "keep": keep}),
+            (("MATCH (n:Node {doc_id: $doc}) WHERE $root OR n.id <> $doc "
+             "REMOVE n:Document:Article:Provision:SubProvision SET n = {id: n.id} "
+             "WITH n WHERE NOT EXISTS { (n)--() } DELETE n"), {"doc": doc_id, "root": root}),
         ]
 
     async def _write_document(self, doc_id: str, p: dict, reviews: dict[EdgeKey, bool]) -> None:
-        keep = {doc_id, *(a["id"] for a in p["articles"]), *(x["id"] for x in p["provisions"]),
-                *(e["src"] for e in p["edges"])}
         stmts: list[tuple[str, dict]] = [
             # Ghi nút văn bản trước: giữ khóa để hai tiến trình không cùng nạp một văn bản.
             (("MERGE (d:Node {id: $doc}) SET d:Document, d.doc_id = $doc, d.hash = $hash, d += $props, "
              "d.issued_date = date($props.issued_date), d.effective_date = date($props.effective_date), "
              "d.expiry_date = date($props.expiry_date) REMOVE d:Unresolved:External"),
              {"doc": doc_id, "hash": p["hash"], "props": p["props"]}),
-            *self._clear_document(doc_id, sorted(keep)),
+            *self._clear_document(doc_id, root=False),
         ]
 
         def add(query: str, rows: list[dict]) -> None:
@@ -343,7 +342,7 @@ class Neo4jGraph:
             for i in changed:
                 await self._write_document(i, payloads[i], reviews)
             for i in removed:
-                await self._write(*self._clear_document(i, []))
+                await self._write(*self._clear_document(i, root=True))
             await self._relabel()
             await self._write(("MATCH (m:GraphMeta {id: 1}) SET m.dirty = false, m.synced_at = datetime()", {}))
         await self.apply_reviews(reviews)
