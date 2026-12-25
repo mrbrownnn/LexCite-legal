@@ -1,12 +1,12 @@
 <div align="center">
 
-# ⚖️ LexCite VN
+# ⚖️ LexCite
 
 ### Ask Vietnamese law. See the exact article.
 
 **An open-source legal RAG that cites the Article, Clause and Point it relies on,<br>checks every citation against the text in force, and refuses when it has no basis.**
 
-[![CI](https://github.com/mrbrownnn/legal/actions/workflows/ci.yml/badge.svg)](https://github.com/mrbrownnn/legal/actions/workflows/ci.yml)
+[![CI](https://github.com/mrbrownnn/LexCite-legal/actions/workflows/ci.yml/badge.svg)](https://github.com/mrbrownnn/LexCite-legal/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.12-3776AB?logo=python&logoColor=white)
 ![Next.js](https://img.shields.io/badge/Next.js-App_Router-000?logo=nextdotjs)
 ![Postgres](https://img.shields.io/badge/Postgres-pgvector-4169E1?logo=postgresql&logoColor=white)
@@ -27,7 +27,7 @@
 
 Most "chat with the law" demos fail in the same three ways:
 
-| Naive RAG | LexCite VN |
+| Naive RAG | LexCite |
 |---|---|
 | Cites a whole document, or nothing | Cites **Article 35, Clause 1, Point a**, and highlights that passage |
 | Mixes repealed and current text | Every chunk has a validity window; the model **never sees expired text** |
@@ -182,7 +182,7 @@ Contributions are welcome, especially legal review of the evaluation set and new
 
 ## Disclaimer
 
-LexCite VN provides legal **information for reference only**. It is not legal advice, the English wording is an unofficial rendering, and answers have not been reviewed by lawyers. Always check the original text on vbpl.vn.
+LexCite provides legal **information for reference only**. It is not legal advice, the English wording is an unofficial rendering, and answers have not been reviewed by lawyers. Always check the original text on vbpl.vn.
 
 <div align="center">
 

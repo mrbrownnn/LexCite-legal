@@ -1,5 +1,5 @@
 {
-  "_note": "Real answer from the LexCite VN pipeline (status ok, verification fail_ratio 0) and the cited provisions quoted verbatim from the corpus. tests/test_hero_demo.py checks the quotes against data/corpus.real.json.",
+  "_note": "Real answer from the LexCite pipeline (status ok, verification fail_ratio 0) and the cited provisions quoted verbatim from the corpus. tests/test_hero_demo.py checks the quotes against data/corpus.real.json.",
   "generated": {
     "en": "2026-12-22",
     "vi": "2026-12-22"

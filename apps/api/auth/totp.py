@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import pyotp
 
-ISSUER = "Hỏi Luật"
+ISSUER = "LexCite"
 
 
 def new_secret() -> str:

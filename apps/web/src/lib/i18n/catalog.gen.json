@@ -972,8 +972,8 @@
     "vi": "Thanh toán thành công! Gói mới đã được kích hoạt. Cảm ơn bạn đã ủng hộ."
   },
   "brand.name": {
-    "en": "LexCite VN",
-    "vi": "LexCite VN"
+    "en": "LexCite",
+    "vi": "LexCite"
   },
   "buyer.address": {
     "en": "Address",
@@ -1620,8 +1620,8 @@
     "vi": "Người mua"
   },
   "einvoice.itemName": {
-    "en": "Hỏi Luật service — {plan} plan, {months} month(s)",
-    "vi": "Dịch vụ Hỏi Luật — gói {plan}, {months} tháng"
+    "en": "LexCite service — {plan} plan, {months} month(s)",
+    "vi": "Dịch vụ LexCite — gói {plan}, {months} tháng"
   },
   "einvoice.lookupCode": {
     "en": "Lookup code",
@@ -1660,8 +1660,8 @@
     "vi": "Cảm ơn bạn đã thanh toán. Hóa đơn điện tử đã được phát hành:\n\nSố hóa đơn: {number}\nMã tra cứu: {lookup}\nTổng tiền: {amount} đ\n\nTải hóa đơn: {link}"
   },
   "email.invoice.subject": {
-    "en": "E-invoice {number} — Hỏi Luật",
-    "vi": "Hóa đơn điện tử {number} — Hỏi Luật"
+    "en": "E-invoice {number} — LexCite",
+    "vi": "Hóa đơn điện tử {number} — LexCite"
   },
   "email.lead.body": {
     "en": "New Business plan enquiry:\n\nName: {name}\nEmail: {email}\nCompany: {company}\nTeam size: {team_size}\nLanguage: {lang}\n\n{message}\n\nReview it and assign a plan at {link}",
@@ -2292,8 +2292,8 @@
     "vi": "Mình hết lượt hỏi trong ngày thì sao?"
   },
   "footer.copyright": {
-    "en": "© {year} LexCite VN. For reference only; not a substitute for legal advice.",
-    "vi": "© {year} LexCite VN. Thông tin tham khảo, không thay thế tư vấn pháp lý."
+    "en": "© {year} LexCite. For reference only; not a substitute for legal advice.",
+    "vi": "© {year} LexCite. Thông tin tham khảo, không thay thế tư vấn pháp lý."
   },
   "footer.navLabel": {
     "en": "Footer links",
@@ -2413,7 +2413,7 @@
   },
   "invite.subtitle": {
     "en": "You've been invited to join an organization to share its plan, private documents and work history.",
-    "vi": "Bạn được mời tham gia một tổ chức trên Hỏi Luật để dùng chung gói, tài liệu riêng và lịch sử làm việc."
+    "vi": "Bạn được mời tham gia một tổ chức trên LexCite để dùng chung gói, tài liệu riêng và lịch sử làm việc."
   },
   "invite.theOrg": {
     "en": "the organization",
@@ -2532,12 +2532,12 @@
     "vi": "Thử ngay với câu hỏi của bạn"
   },
   "landing.disclaimer": {
-    "en": "LexCite VN is a research tool. It provides legal information for reference only and is not legal advice. Content may be incomplete or out of date; check the original documents and consult a lawyer or the competent authority before acting on it.",
-    "vi": "LexCite VN là công cụ tra cứu, cung cấp thông tin pháp luật mang tính tham khảo và không phải là tư vấn pháp lý. Nội dung có thể chưa đầy đủ hoặc chưa cập nhật; hãy đối chiếu văn bản gốc và tham khảo luật sư hoặc cơ quan có thẩm quyền trước khi ra quyết định."
+    "en": "LexCite is a research tool. It provides legal information for reference only and is not legal advice. Content may be incomplete or out of date; check the original documents and consult a lawyer or the competent authority before acting on it.",
+    "vi": "LexCite là công cụ tra cứu, cung cấp thông tin pháp luật mang tính tham khảo và không phải là tư vấn pháp lý. Nội dung có thể chưa đầy đủ hoặc chưa cập nhật; hãy đối chiếu văn bản gốc và tham khảo luật sư hoặc cơ quan có thẩm quyền trước khi ra quyết định."
   },
   "landing.example.caption": {
-    "en": "Excerpt of a real LexCite VN answer from {date}.",
-    "vi": "Trích câu trả lời thật của LexCite VN ngày {date}."
+    "en": "Excerpt of a real LexCite answer from {date}.",
+    "vi": "Trích câu trả lời thật của LexCite ngày {date}."
   },
   "landing.faq.data.a": {
     "en": "Questions go to the model provider only to generate your answer, never to train a model. Emails, phone numbers and ID numbers are masked before anything is logged, history is deleted when your plan's retention ends, and guest trials are kept for 24 hours only. There are no ad trackers, and you can export or delete your data at any time. Details are in the <privacy>Privacy policy</privacy> and on the <security>Security</security> page.",
@@ -2652,8 +2652,8 @@
     "vi": "Văn bản gốc trên vbpl.vn"
   },
   "landing.hero.provenance": {
-    "en": "A real LexCite VN answer from {date}, shortened. Yellow marks the text each statement relies on.",
-    "vi": "Câu trả lời thật của LexCite VN ngày {date}, đã rút gọn. Phần tô vàng là đoạn luật làm căn cứ cho từng ý."
+    "en": "A real LexCite answer from {date}, shortened. Yellow marks the text each statement relies on.",
+    "vi": "Câu trả lời thật của LexCite ngày {date}, đã rút gọn. Phần tô vàng là đoạn luật làm căn cứ cho từng ý."
   },
   "landing.hero.question": {
     "en": "How many days' notice must an employee give to quit an indefinite-term labour contract?",
@@ -3064,12 +3064,12 @@
     "vi": "Hỏi đáp pháp luật Việt Nam bằng tiếng Việt, mỗi câu trả lời đều dẫn nguồn tới Điều, Khoản, Điểm và kiểm tra hiệu lực văn bản."
   },
   "meta.title": {
-    "en": "LexCite VN — Vietnamese legal Q&A with citations",
-    "vi": "LexCite VN — Hỏi đáp pháp luật có dẫn nguồn"
+    "en": "LexCite — Vietnamese legal Q&A with citations",
+    "vi": "LexCite — Hỏi đáp pháp luật có dẫn nguồn"
   },
   "meta.titleTemplate": {
-    "en": "%s · LexCite VN",
-    "vi": "%s · LexCite VN"
+    "en": "%s · LexCite",
+    "vi": "%s · LexCite"
   },
   "nav.account": {
     "en": "Account",
@@ -3628,8 +3628,8 @@
     "vi": "Dữ liệu của bạn"
   },
   "security.lead": {
-    "en": "How LexCite VN keeps answers grounded and your data separate. We are in beta and do not hold third-party security certifications yet.",
-    "vi": "Cách LexCite VN giữ câu trả lời bám nguồn và tách biệt dữ liệu của bạn. Sản phẩm đang beta và chưa có chứng nhận bảo mật của bên thứ ba."
+    "en": "How LexCite keeps answers grounded and your data separate. We are in beta and do not hold third-party security certifications yet.",
+    "vi": "Cách LexCite giữ câu trả lời bám nguồn và tách biệt dữ liệu của bạn. Sản phẩm đang beta và chưa có chứng nhận bảo mật của bên thứ ba."
   },
   "security.title": {
     "en": "Security",
@@ -3888,8 +3888,8 @@
     "vi": "Điều khoản sử dụng (bản nháp)"
   },
   "terms.s1.p": {
-    "en": "LexCite VN (the “Service”) is a tool for researching and asking questions about Vietnamese law, with citations to legal normative documents. The Service does <b>not</b> provide legal services and does not create a lawyer–client relationship.",
-    "vi": "LexCite VN (“Dịch vụ”) là công cụ tra cứu và hỏi đáp thông tin pháp luật Việt Nam, có trích dẫn tới văn bản quy phạm pháp luật. Dịch vụ <b>không</b> cung cấp dịch vụ pháp lý, không thiết lập quan hệ luật sư – khách hàng."
+    "en": "LexCite (the “Service”) is a tool for researching and asking questions about Vietnamese law, with citations to legal normative documents. The Service does <b>not</b> provide legal services and does not create a lawyer–client relationship.",
+    "vi": "LexCite (“Dịch vụ”) là công cụ tra cứu và hỏi đáp thông tin pháp luật Việt Nam, có trích dẫn tới văn bản quy phạm pháp luật. Dịch vụ <b>không</b> cung cấp dịch vụ pháp lý, không thiết lập quan hệ luật sư – khách hàng."
   },
   "terms.s1.title": {
     "en": "1. Scope of the service",

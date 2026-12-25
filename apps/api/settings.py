@@ -128,7 +128,7 @@ class Settings(BaseSettings):
 
     EMAIL_PROVIDER: Literal["console", "resend"] = "console"
     RESEND_API_KEY: str = ""
-    EMAIL_FROM: str = "Hỏi Luật <no-reply@example.com>"
+    EMAIL_FROM: str = "LexCite <no-reply@example.com>"
     # Hộp thư nhận yêu cầu tư vấn gói Business (để trống = chỉ lưu vào DB, không gửi email)
     SALES_EMAIL: str = ""
     SALES_LEADS_PER_HOUR: int = 5

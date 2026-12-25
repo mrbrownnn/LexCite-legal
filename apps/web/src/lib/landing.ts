@@ -225,7 +225,7 @@ export function stripTags(text: string): string {
 }
 
 // ---------------------------------------------------------------------- SEO
-export const SITE_NAME = "LexCite VN";
+export const SITE_NAME = "LexCite";
 
 /** Trang riêng tư / cần đăng nhập: không cho lập chỉ mục. */
 export const ROBOTS_DISALLOW = ["/chat", "/account", "/admin", "/api", "/share", "/billing", "/auth"];
