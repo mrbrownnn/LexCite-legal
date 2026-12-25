@@ -43,8 +43,9 @@ RE_PHAN = re.compile(r"^(?:Phần|PHẦN)\s+((?:thứ|THỨ|Thứ)\s+[^\s.:\-–
 RE_CHUONG = re.compile(r"^(?:Chương|CHƯƠNG)\s+([IVXLC]+|\d+)\b\s*(?:" + _SEP + r"\s*(.*)|(.*))$")
 RE_MUC = re.compile(r"^(?:Mục|MỤC)\s+(\d+|[IVXLC]+)\b\s*(?:" + _SEP + r"\s*(.*)|(.*))$")
 # "Điêu" (sai dấu) có trong bản gốc trên vbpl.vn, ví dụ "Điêu 38." Luật BHXH 41/2024/QH15.
-RE_DIEU = re.compile(r"^(?:Điều|ĐIỀU|Điêu)\s+(\d+[a-zA-Z]?)\b\s*(?:" + _SEP + r"\s*(.*)|$)")
-RE_KHOAN = re.compile(r"^(\d{1,3}[a-z]?)(?:\.(?!\d)|\)|\s*[-–](?!\d))\s*(\S.*)$")
+RE_DIEU = re.compile(r"^(?:Điều|ĐIỀU|Điêu)\s+(\d+[a-zA-ZđĐ]?)\b\s*(?:" + _SEP + r"\s*(.*)|$)")
+# "6 . Trụ sở của người nộp thuế ..." (Luật 108/2025/QH15): khoảng trắng thừa trước dấu chấm trong bản gốc.
+RE_KHOAN = re.compile(r"^(\d{1,3}[a-zđ]?)(?:\s?\.(?!\d)|\)|\s*[-–](?!\d))\s*(\S.*)$")
 RE_DIEM = re.compile(r"^([a-zđ])(\d{0,2})\)\s*(\S.*)$")
 RE_PHU_LUC = re.compile(
     r"^(?:PHỤ LỤC|Phụ lục)(?:\s+(?:SỐ|số)\s*)?(?:\s+([IVXLC]+|\d+[a-zA-Z]?))?\b\s*(?:" + _SEP + r"\s*(.*)|(.*))$"
@@ -111,20 +112,27 @@ def _next_depth(depth: int, line: str) -> int:
     return depth
 
 
+_DIEM_ORDER = "abcdđefghijklmnopqrstuvwxyz"  # "đ" đứng sau "d", không phải sau "z"
+
+
 def _split_num(num: str) -> tuple[int, str]:
-    m = re.match(r"(\d+)([a-z]?)", num)
+    m = re.match(r"(\d+)([a-zđ]?)", num)
     return (int(m.group(1)), m.group(2)) if m else (0, "")
 
 
 def _khoan_follows(number: str, current: Node | None) -> bool:
-    """Số khoản hợp lệ tiếp theo: 1 -> 2 -> 3 -> 3a -> 3b -> 4 ..."""
+    """Số khoản hợp lệ tiếp theo: 1 -> 2 -> 3 -> 3a -> 3b -> 4 ...
+
+    Chấp nhận nhảy đúng một số (3 -> 5, hoặc bắt đầu bằng 2): bản HTML nguồn đôi khi hỏng nhãn một khoản ("iú tư xây
+    dựng ..." thay cho "4. Dự án đầu tư ..." ở Điều 19 NĐ 96/2026). Không chấp nhận thì mọi khoản sau đó bị gộp vào
+    khoản trước và dẫn chiếu tới chúng trỏ vào chỗ không có."""
     base, suf = _split_num(number)
     if current is None:
-        return number == "1"
+        return number in ("1", "2")
     cb, cs = _split_num(current.number)
     if not suf:
-        return base == cb + 1
-    return base == cb and (not cs or suf > cs)
+        return base in (cb + 1, cb + 2)
+    return base == cb and (not cs or _DIEM_ORDER.find(suf) > _DIEM_ORDER.find(cs))
 
 
 def _header_parts(m: re.Match) -> tuple[str, str, bool]:
