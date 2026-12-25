@@ -132,3 +132,81 @@ def test_resolve_doc_respects_the_year_in_the_name():
     ("X:D1:K1", "X:D1:K1:a", True), ("X:D1:K1", "X:D1:K1:c", False)])
 def test_parts_in_lists_only_parts_present_in_the_text(pid, part, found):
     assert (part in parts_in("1. Gồm:\na) Một;\nb) Hai.", pid)) is found
+
+
+# ---------------------------------------------------------------------- lỗi tìm ra khi đối chiếu với nguyên văn luật
+def _amended(base: str, amend: str, pid: str, *, with_base: bool = True) -> str:
+    c, day = Corpus(), date(2099, 1, 1)
+    c.add_document(_doc(LAW, "Luật Thử nghiệm", date(2098, 1, 1)), base if with_base else "Điều 1. Phạm vi\n1. A.")
+    c.add_document(_doc("9/2099/QH99", "Luật sửa đổi", day), amend)
+    c.build_graph()
+    return _text(c, pid, day)
+
+
+def test_phrase_replacement_without_repeating_the_word_phrase():
+    """NĐ 141/2026: Sửa đổi cụm từ “500 triệu đồng” thành “01 tỷ đồng” (không lặp "cụm từ")."""
+    text = _amended("Điều 4. Thuế\n1. Doanh thu từ 500 triệu đồng trở xuống không phải nộp thuế.\n2. Hai.",
+                    f"Điều 1. Sửa đổi\n1. Sửa đổi cụm từ “500 triệu đồng” thành “01 tỷ đồng” tại Điều 4 Luật số {LAW}.\n2. Khác.",
+                    f"{LAW}:D4:K1")
+    assert "01 tỷ đồng trở xuống" in text and "500 triệu" not in text
+
+
+def test_title_and_clause_amended_together_keep_the_clause():
+    """Điều 219 BLLĐ sửa "tên điều, khoản 1; bổ sung các khoản 1a" của Điều 32 BLTTDS."""
+    amend = (f"Điều 1. Sửa đổi\n1. Sửa đổi, bổ sung Điều 32 của Luật Thử nghiệm số {LAW} như sau:\n"
+             "a) Sửa đổi, bổ sung tên điều, khoản 1; bổ sung khoản 1a vào sau khoản 1 như sau:\n"
+             "“Điều 32. Tên mới\n1. Nội dung mới.\n1a. Khoản thêm.”;\nb) Bãi bỏ khoản 2 Điều 32.\n2. Khác.")
+    base = "Điều 32. Tên cũ\n1. Nội dung cũ.\n2. Hai.\n3. Ba."
+    assert "Nội dung mới" in _amended(base, amend, f"{LAW}:D32:K1")
+    assert "Khoản thêm" in _amended(base, amend, f"{LAW}:D32:K1a")
+
+
+def test_partial_amendment_is_kept_when_base_text_is_missing():
+    amend = (f"Điều 1. Sửa đổi\n1. Sửa đổi, bổ sung đoạn mở đầu của khoản 2 Điều 8 của Luật Thử nghiệm số {LAW} như sau:\n"
+             "“2. Dự án mới được ưu đãi, bao gồm:”.\n2. Khác.")
+    text = _amended("", amend, f"{LAW}:D8:K2", with_base=False)
+    assert "Dự án mới được ưu đãi" in text and "đoạn mở đầu" in text
+
+
+def test_unparsed_phrase_operation_is_reported():
+    text = f"Điều 1. Sửa đổi\n1. Thay thế cụm từ “A” tại Điều 4 Luật số {LAW}.\n2. Khác."
+    doc = extract_metadata(text, doc_id="9/2099/QH99", title="Luật sửa đổi")
+    r = extract_edges(parse_text(text, "9/2099/QH99"), doc, lambda name, so: so if so in KNOWN else None)
+    assert any("Thay thế cụm từ" in e.evidence for e in r.uncertain)
+
+
+@pytest.mark.parametrize("text, dst", [
+    # NĐ 421/2026 Điều 1; NĐ 226/2025 Điều 1 khoản 2 điểm d; Luật 24/2026 Điều 1 khoản 2.
+    (f"Điều 1. Thay thế Phụ lục II ban hành kèm theo Nghị định số {BASE}\nNội dung.", {f"{BASE}:PLII"}),
+    ((f"Điều 1. Sửa đổi\n1. Thay thế Phụ lục I và Phụ lục III ban hành kèm theo Nghị định số {BASE} bằng Phụ lục II ban hành "
+     "kèm theo Nghị định này.\n2. Khác."), {f"{BASE}:PLI", f"{BASE}:PLIII"}),
+])
+def test_replaced_appendix_ends_the_old_one(text, dst):
+    edges = [e for e in _edges(text) if e.method == "replace_appendix"]
+    assert {e.dst for e in edges} == dst and all(e.type == EdgeType.BAI_BO for e in edges)
+
+
+def test_unclosed_quote_does_not_swallow_following_amendments():
+    """NĐ 226/2025 Điều 1, NĐ 50/2026 Điều 13: bản nguồn quên ngoặc đóng ở một điểm."""
+    text = ("Điều 1. Sửa đổi\n2. Sửa đổi, bổ sung một số khoản của Điều 4 như sau:\nd) Sửa đổi, bổ sung khoản 5 như sau:\n"
+            "“5. Nội dung quên đóng ngoặc:\na) Mục con của nội dung.\n"
+            "đ) Sửa đổi, bổ sung khoản 6 như sau:\n“6. Sáu.”.\n3. Sửa đổi, bổ sung khoản 1 Điều 5 như sau:\n“1. Một.”.")
+    nodes = {n.node_id: n for n in parse_text(text.replace("2. Sửa", "1. Một.\n2. Sửa", 1), "X").iter_nodes()}
+    assert {"X:D1:K2:d", "X:D1:K2:đ", "X:D1:K3"} <= set(nodes)
+    assert "Mục con" in nodes["X:D1:K2:d"].text and "Sáu" not in nodes["X:D1:K2:d"].text
+
+
+def test_amendment_quoted_inside_a_quote_stays_content():
+    text = ("Điều 1. Sửa đổi\n1. Sửa đổi khoản 2 Điều 4 như sau:\n“2. Hồ sơ gồm:\na) Đơn;\n"
+            "b) Sửa đổi điều lệ;\n3. Sửa đổi, bổ sung khoản 9 Điều 4.”.\n2. Khác.")
+    ids = {n.node_id for n in parse_text(text, "X").iter_nodes()}
+    assert ids == {"X:D1", "X:D1:K1", "X:D1:K2"}
+
+
+def test_clause_heading_amendment_keeps_other_points():
+    """NĐ 226/2025 sửa "tên của khoản 6 và điểm a khoản 6" Điều 4 NĐ 71/2024."""
+    amend = (f"Điều 1. Sửa đổi\n1. Sửa đổi, bổ sung tên của khoản 2 và điểm a khoản 2 Điều 4 của Luật Thử nghiệm số {LAW} "
+             "như sau:\n“2. Câu dẫn mới:\na) Điểm a mới;”.\n2. Khác.")
+    text = _amended("Điều 4. T\n1. Một.\n2. Câu dẫn cũ:\na) Điểm a cũ;\nb) Điểm b cũ.", amend, f"{LAW}:D4:K2")
+    assert "Câu dẫn mới" in text and "Điểm a mới" in text and "Điểm b cũ" in text
+    assert "Câu dẫn cũ" not in text and "Điểm a cũ" not in text and text.count("Điểm a mới") == 1

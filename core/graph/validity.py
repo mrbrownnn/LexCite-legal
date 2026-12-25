@@ -528,6 +528,8 @@ class _Applier:
         if e.method == "amend_title":
             return
         if e.method == "amend_lead":
+            lines = body.splitlines()   # câu dẫn dừng trước điểm đầu tiên; điểm được sửa cùng câu có cạnh riêng
+            body = "\n".join(lines[:next((i for i, ln in enumerate(lines) if i and RE_DIEM_LINE.match(ln)), len(lines))])
             if intro := [c for c in chunks if c.provision_id == e.dst + ":intro"]:
                 targets, chunks = intro, intro
             else:
@@ -546,6 +548,11 @@ class _Applier:
             if chunks:
                 self.new_version(f"{e.dst}:tail", body, when, by, chunks[-1])
                 return
+        if not chunks and not self.covering(e.dst, when)[1]:
+            # Kho không có văn bản gốc của điều khoản: vẫn giữ đoạn mới, kèm câu dẫn để người đọc biết đây chỉ là một phần.
+            self.new_version(e.dst, f"{e.evidence.strip()}\n{body}", when, by, None,
+                             dieu_id=":".join(e.dst.split(":")[:2]))
+            return
         note = f"[{by} sửa đổi, bổ sung{f' từ {when:%d/%m/%Y}' if when else ''}: {e.evidence.strip()} {body}]"
         _, cov = (e.dst, exact or chunks[-1:]) if chunks else self.covering(e.dst, when)
         for c in cov:
