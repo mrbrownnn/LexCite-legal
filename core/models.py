@@ -172,7 +172,9 @@ class Edge:
     evidence: str = ""                # câu gốc làm căn cứ trích cạnh
     confidence: float = 1.0
     # regex | llm | manifest | review; cạnh SUA_DOI_BO_SUNG chỉ sửa một phần điều khoản: replace_phrase (cụm từ) |
-    # amend_lead (đoạn mở đầu) | amend_append (thêm vào cuối) | amend_title (tên Điều) | amend_fragment (một đoạn khác)
+    # amend_lead (đoạn mở đầu) | amend_append (thêm vào cuối) | amend_title (tên Điều) | amend_fragment (một đoạn khác) |
+    # amend_appendix (một phần phụ lục) | repeal_lines (bãi bỏ vài gạch đầu dòng) | repeal_content (bãi bỏ một phần nội dung);
+    # cạnh BAI_BO: replace_appendix (cả phụ lục được thay bằng phụ lục của văn bản nguồn)
     method: str = "regex"
 
 
