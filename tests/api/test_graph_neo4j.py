@@ -217,3 +217,37 @@ async def test_empty_postgres_and_graph_become_ready_after_load(settings, databa
         await app.state.rag.reload()  # loader phát corpus:reload
         code, data = await _readyz(app)
         assert code == 200 and data["corpus"] is True and data["graph"] is True
+
+
+async def test_reload_after_review_reports_no_change(settings, database_url, demo, neo4j_graph,
+                                                     public_corpus_cleanup):
+    """Đã bác một cạnh: nạp lại đúng corpus đó không được báo thay đổi (tránh xóa cache và nạp lại vô ích)."""
+    import asyncpg
+
+    from scripts.load_corpus import load
+
+    await load(demo, database_url, neo4j_graph, migrate=False)
+    e = next(e for e in demo.edges if e.src.startswith(DECREE))
+    con = await asyncpg.connect(database_url)
+    try:
+        await con.execute("INSERT INTO legal_edge_reviews (src, dst, type, verified) VALUES ($1, $2, $3, false)",
+                          e.src, e.dst, str(e.type))
+        await load(demo, database_url, neo4j_graph, migrate=False)     # ghi quyết định lên graph
+        out = await load(demo, database_url, neo4j_graph, migrate=False)
+        assert out["_diff"].empty
+        assert (e.src, e.dst) not in {(x.src, x.dst) for x in (await neo4j_graph.all_edges())[0]}
+    finally:
+        await con.execute("DELETE FROM legal_edge_reviews")
+        await con.close()
+
+
+async def test_readyz_detects_wiped_graph(settings, database_url, demo, neo4j_graph, public_corpus_cleanup):
+    from scripts.load_corpus import load
+
+    await load(demo, database_url, neo4j_graph, migrate=False)
+    app = _start(settings)
+    async with app.router.lifespan_context(app):
+        assert (await _readyz(app))[0] == 200
+        await neo4j_graph._auto("MATCH (n) DETACH DELETE n")
+        code, data = await _readyz(app)
+        assert code == 503 and data["graph"] is False

@@ -26,6 +26,7 @@ import json
 import logging
 import os
 import sys
+from copy import copy
 from dataclasses import asdict
 from pathlib import Path
 
@@ -60,7 +61,7 @@ async def load(corpus: Corpus, dsn: str, graph: Neo4jGraph, *, settings=None, pr
                migrate: bool = True, min_docs: int = 1, max_removed_ratio: float = 0.2, force: bool = False,
                embedder=None) -> dict:
     """Nạp `corpus` vào Postgres `dsn` và Neo4j `graph`. Trả về thống kê + diff so với kho trước đó."""
-    from core.graph.review import load_edge_reviews
+    from core.graph.review import apply_edge_reviews, load_edge_reviews
     from core.ingest.update_job import diff_corpora
     from core.store.postgres import (
         create_pool,
@@ -83,7 +84,12 @@ async def load(corpus: Corpus, dsn: str, graph: Neo4jGraph, *, settings=None, pr
         old.edges, old.uncertain_edges = await graph.all_edges()
         if not force:
             safety_check(old, corpus, min_docs=min_docs, max_removed_ratio=max_removed_ratio, prune=prune)
-        diff = diff_corpora(old, corpus)
+        async with pool.acquire() as con:
+            reviews = await load_edge_reviews(con)
+        # Graph đang có đã mang quyết định duyệt; áp lên bản sao của corpus mới để diff không báo thay đổi giả.
+        reviewed = copy(corpus)
+        apply_edge_reviews(reviewed, reviews)
+        diff = diff_corpora(old, reviewed)
         if not prune:
             diff.removed_docs = []
         stats = await load_corpus_to_postgres(corpus, settings if settings is not None else dsn, pool=pool,
@@ -91,7 +97,6 @@ async def load(corpus: Corpus, dsn: str, graph: Neo4jGraph, *, settings=None, pr
         stats["removed_documents"] = await delete_documents(dsn, diff.removed_docs, pool=pool) if prune else 0
         async with pool.acquire() as con, con.transaction():
             await con.execute("SELECT set_config('app.bypass_rls', 'on', true)")
-            reviews = await load_edge_reviews(con)
             counts = await con.fetchrow(
                 "SELECT (SELECT count(*) FROM legal_documents WHERE org_id IS NULL) AS documents, "
                 "(SELECT count(*) FROM legal_chunks WHERE org_id IS NULL) AS chunks, "
