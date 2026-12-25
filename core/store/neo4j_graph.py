@@ -148,7 +148,7 @@ class Neo4jGraph:
             await s.execute_write(work)
 
     async def _auto(self, query: str, **params) -> None:
-        """Ngoài transaction quản lý: DDL và CALL ... IN TRANSACTIONS."""
+        """Ngoài transaction quản lý: CALL ... IN TRANSACTIONS."""
         async with self.driver.session(database=self.database) as s:
             await (await s.run(query, **params)).consume()
 
@@ -259,8 +259,8 @@ class Neo4jGraph:
                     "CREATE CONSTRAINT meta_id IF NOT EXISTS FOR (m:GraphMeta) REQUIRE m.id IS UNIQUE",
                     "CREATE INDEX node_doc IF NOT EXISTS FOR (n:Node) ON (n.doc_id)",
                     "CREATE INDEX version_doc IF NOT EXISTS FOR (v:Version) ON (v.doc_id)"):
-            await self._auto(ddl)
-        await self._auto("CALL db.awaitIndexes(60)")
+            await self._write((ddl, {}))    # transaction quản lý: tự thử lại khi deadlock với replica khác
+        await self._write(("CALL db.awaitIndexes(60)", {}))
         await self._write(("MERGE (m:GraphMeta {id: 1}) SET m.schema = $v", {"v": SCHEMA_VERSION}))
 
     @staticmethod

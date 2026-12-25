@@ -1,6 +1,7 @@
 """Test core/store/neo4j_graph.py trên Neo4j thật (cách chạy, cảnh báo xóa graph: tests/graph_env.py)."""
 from __future__ import annotations
 
+import asyncio
 import copy
 import json
 from datetime import date
@@ -272,6 +273,21 @@ async def test_interrupted_sync_is_completed(neo4j_graph, demo, monkeypatch, fai
     stats = await neo4j_graph.sync(demo)
     assert stats["changed_documents"] == (0 if fail_at == "relabel" else 2)
     assert await dirty() is False and await snapshot(neo4j_graph) == expected
+
+
+async def test_concurrent_syncs_do_not_duplicate_edges(neo4j_graph, demo):
+    """Nhiều replica khởi động cùng lúc trên Neo4j hoàn toàn mới (chưa có cả constraint)."""
+    expected = await fresh_snapshot(neo4j_graph, demo)
+    other = graph_env.make_graph()
+    try:
+        for _ in range(5):
+            await wipe(neo4j_graph)
+            for r in await neo4j_graph._read("SHOW CONSTRAINTS YIELD name"):
+                await neo4j_graph._auto(f"DROP CONSTRAINT {r['name']} IF EXISTS")
+            await asyncio.gather(neo4j_graph.sync(demo), other.sync(demo))
+            assert await snapshot(neo4j_graph) == expected
+    finally:
+        await other.close()
 
 
 # ---------------------------------------------------------------------- duyệt cạnh
