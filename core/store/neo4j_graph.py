@@ -7,6 +7,10 @@ Mô hình:
     (:Document)<-[:THUOC_VAN_BAN]-(:Article)<-[:THUOC_DIEU]-(:Provision)<-[:PHIEN_BAN_CUA]-(:Version)
     Cạnh pháp lý (EdgeType) nối các nút chung nhãn :Node {id}. Đích chưa có trong corpus vẫn là nút (:Unresolved,
     :External); khi văn bản đó được nạp sau này, nút được bổ sung nhãn và mọi cạnh cũ tự nối vào.
+    Điểm/khoản không có chunk riêng (khoản ngắn được chunk nguyên khoản) là :SubProvision nếu có thật trong văn bản
+    (Article.parts); không có thật thì là :Unresolved, để dẫn chiếu hỏng không bị che.
+    Chương/Mục không là nút: bãi bỏ cả Mục được trải thành cạnh tới từng Điều (Corpus.build_graph). Term dùng chung giữa
+    các văn bản chỉ là mặt chữ; nghĩa nằm ở điều khoản nguồn của cạnh DINH_NGHIA, truy vấn luôn lọc theo văn bản.
 
 Nạp tăng dần: mỗi (:Document) giữ `hash` của phần graph thuộc về nó (nút + cạnh đi ra). sync() chỉ ghi lại văn bản có
 hash đổi, mỗi văn bản một transaction, nên thêm văn bản mới không phải nạp lại cả graph và API vẫn đọc được trong lúc nạp.
@@ -17,11 +21,13 @@ import hashlib
 import json
 import logging
 import os
+import re
 from collections import defaultdict
 from collections.abc import Iterable, Sequence
 from typing import TYPE_CHECKING, Any
 
 from core.graph.amendments import AMEND_TYPES, ChainEdge
+from core.graph.extract_edges import strip_quotes
 from core.graph.review import EdgeKey, edge_key, reviewable
 from core.graph.view import EdgeView, dieu_of
 from core.models import Edge, EdgeType
@@ -31,7 +37,7 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
-SCHEMA_VERSION = 1      # tăng khi đổi mô hình nút/cạnh: sync() xóa graph cũ rồi dựng lại
+SCHEMA_VERSION = 2      # tăng khi đổi mô hình nút/cạnh: sync() xóa graph cũ rồi dựng lại
 _BATCH = 5000
 _LEGAL = "|".join(EdgeType)
 # Cạnh được dùng khi trả lời: không bị bác, và nếu chưa chắc chắn thì phải đã được duyệt.
@@ -56,6 +62,24 @@ def _sorted_edges(rows: Iterable) -> list[Edge]:
     return [_edge(r) for r in sorted(uniq.values(), key=lambda r: (r["src"].split(":")[0], r["ord"], r["dst"]))]
 
 
+RE_PART = re.compile(r"^(?:(?P<khoan>\d{1,3}[a-zđ]?)\s?(?:\.(?!\d)|\))|(?P<diem>[a-zđ]\d*)\))\s", re.MULTILINE)
+
+
+def parts_in(text: str, pid: str) -> set[str]:
+    """Id các khoản/điểm có trong một đoạn văn bản của pid. Bỏ phần trong ngoặc kép: đó là câu chữ của văn bản bị sửa."""
+    out: set[str] = set()
+    parts = pid.split(":")
+    base, khoan = ":".join(parts[:2]), parts[2] if len(parts) > 2 and parts[2].startswith("K") else ""
+    for m in RE_PART.finditer(strip_quotes(text)):
+        if m.group("khoan"):
+            khoan = f"K{m.group('khoan')}"
+            out.add(f"{base}:{khoan}")
+            continue
+        d = m.group("diem")
+        out.add(":".join(x for x in (base, khoan, d[0] if len(d) > 1 else "", d) if x))
+    return out
+
+
 def document_payloads(corpus: Corpus) -> dict[str, dict]:
     """doc_id -> phần graph thuộc văn bản đó (nút và cạnh đi ra) kèm hash nội dung."""
     out: dict[str, dict] = {}
@@ -65,9 +89,16 @@ def document_payloads(corpus: Corpus) -> dict[str, dict]:
                       "issued_date": _iso(d.issued_date), "effective_date": _iso(d.effective_date),
                       "expiry_date": _iso(d.expiry_date), "legal_field": d.legal_field, "source_url": d.source_url},
             "articles": [], "provisions": {}, "versions": [], "edges": []}
+    parts: dict[str, set[str]] = defaultdict(set)
     for aid, text in corpus.articles.items():
-        if (p := out.get(aid.split(":")[0])) is not None:
-            p["articles"].append({"id": aid, "number": aid.rsplit(":D", 1)[-1], "heading": text.split("\n", 1)[0]})
+        parts[aid.split("@")[0]] |= parts_in(text, aid.split("@")[0])
+    for c in corpus.chunks.values():
+        parts[c.dieu_id] |= parts_in(c.text, c.provision_id)
+    for aid, text in corpus.articles.items():
+        # "<Điều>@<văn bản sửa>" là toàn văn một phiên bản (đã có ở Version), không phải một Điều khác.
+        if "@" not in aid and (p := out.get(aid.split(":")[0])) is not None:
+            p["articles"].append({"id": aid, "number": aid.split(":")[1].removeprefix("D"),
+                                  "heading": text.split("\n", 1)[0]})
     for c in corpus.chunks.values():
         if (p := out.get(c.doc_id)) is None:
             continue
@@ -75,7 +106,7 @@ def document_payloads(corpus: Corpus) -> dict[str, dict]:
             p["provisions"][c.provision_id] = {"id": c.provision_id, "article_id": c.dieu_id, "citation": c.citation}
         p["versions"].append({"id": c.chunk_id, "provision_id": c.provision_id, "kind": c.kind,
                               "source_doc_id": c.source_doc_id or c.doc_id, "valid_from": _iso(c.valid_from),
-                              "valid_to": _iso(c.valid_to)})
+                              "valid_to": _iso(c.valid_to), "head": c.text[:80]})
     seen: set[EdgeKey] = set()
     skipped = 0
     for uncertain, edges in ((False, corpus.edges), (True, corpus.uncertain_edges)):
@@ -89,6 +120,10 @@ def document_payloads(corpus: Corpus) -> dict[str, dict]:
             p["edges"].append({"src": e.src, "dst": e.dst, "type": str(e.type), "evidence": e.evidence,
                                "confidence": float(e.confidence), "method": e.method, "uncertain": uncertain,
                                "ord": len(p["edges"])})
+    # Chỉ giữ các phần không có chunk riêng: đủ để phân biệt :SubProvision với dẫn chiếu tới chỗ không có thật.
+    for p in out.values():
+        for a in p["articles"]:
+            a["parts"] = sorted(parts[a["id"]] - p["provisions"].keys())
     if skipped:
         log.warning("bỏ %d cạnh có văn bản nguồn không nằm trong corpus", skipped)
     for p in out.values():
@@ -290,14 +325,14 @@ class Neo4jGraph:
             stmts.extend((query, {"doc": doc_id, "rows": rows[i:i + _BATCH]}) for i in range(0, len(rows), _BATCH))
 
         add("MATCH (d:Node {id: $doc}) UNWIND $rows AS x MERGE (a:Node {id: x.id}) "
-            "SET a:Article, a.doc_id = $doc, a.number = x.number, a.heading = x.heading "
+            "SET a:Article, a.doc_id = $doc, a.number = x.number, a.heading = x.heading, a.parts = x.parts "
             "REMOVE a:Unresolved:SubProvision MERGE (a)-[:THUOC_VAN_BAN]->(d)", p["articles"])
         add("UNWIND $rows AS x MERGE (p:Node {id: x.id}) SET p:Provision, p.doc_id = $doc, p.citation = x.citation "
             "REMOVE p:Unresolved:SubProvision "
             "WITH p, x MATCH (a:Node {id: x.article_id}) WHERE a <> p MERGE (p)-[:THUOC_DIEU]->(a)", p["provisions"])
         add("UNWIND $rows AS x MATCH (p:Node {id: x.provision_id}) "
             "CREATE (:Version {id: x.id, doc_id: $doc, provision_id: x.provision_id, source_doc_id: x.source_doc_id, "
-            "kind: x.kind, valid_from: date(x.valid_from), valid_to: date(x.valid_to)})-[:PHIEN_BAN_CUA]->(p)",
+            "kind: x.kind, head: x.head, valid_from: date(x.valid_from), valid_to: date(x.valid_to)})-[:PHIEN_BAN_CUA]->(p)",
             p["versions"])
         by_type: dict[str, list[dict]] = defaultdict(list)
         for e in p["edges"]:
@@ -318,7 +353,9 @@ class Neo4jGraph:
             (f"MATCH (n:Node) WHERE {loose} AND n.id STARTS WITH 'term:' SET n:Term, n.name = substring(n.id, 5)", {}),
             (f"MATCH (n:Node) WHERE {loose} AND n.id STARTS WITH 'ext/' SET n:External", {}),
             ((f"MATCH (n:Node) WHERE {loose} AND NOT n:Term AND NOT n:External AND n.id CONTAINS ':D' "
-             "WITH n, split(n.id, ':') AS parts "
+             "WITH n, split(n.id, ':') AS parts MATCH (a:Article {id: parts[0] + ':' + parts[1]}) "
+             # khoản dài được tách theo điểm: khoản không có chunk của chính nó nhưng các điểm của nó thì có
+             "WHERE n.id IN a.parts OR EXISTS { MATCH (k:Provision {doc_id: a.doc_id}) WHERE k.id STARTS WITH n.id + ':' } "
              "WITH n, [i IN range(size(parts) - 1, 2, -1) | reduce(s = parts[0], x IN parts[1..i] | s + ':' + x)] AS up "
              "CALL (n, up) { UNWIND up AS aid MATCH (p:Node {id: aid}) WHERE p:Provision OR p:Article "
              "RETURN p LIMIT 1 } SET n:SubProvision MERGE (n)-[:THUOC_DIEU]->(p)"), {}),
