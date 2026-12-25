@@ -18,6 +18,7 @@ from core.ingest.parse_structure import parse_text
 from core.models import Chunk, DocType, Document, Edge, EdgeType, ValidityStatus
 from core.text.normalize import fold_for_match
 
+_RE_NAME_YEAR = re.compile(r"\s*năm\s+(\d{4})\b")
 _RE_SHORT_REF = re.compile(
     r"^(bộ luật|luật|nghị định|thông tư liên tịch|thông tư|nghị quyết|quyết định|pháp lệnh)\s+(?:số\s+)?"
     r"(\d{1,4})(?:/(\d{4}))?(?![\d/])"
@@ -67,7 +68,7 @@ class Corpus:
     def build_graph(self) -> None:
         """Trích cạnh cho mọi văn bản rồi áp dụng hiệu lực. Gọi sau khi đã add hết văn bản."""
         from core.graph.extract_edges import extract_edges
-        from core.graph.validity import apply_validity
+        from core.graph.validity import apply_validity, expand_sections
 
         self.edges, self.uncertain_edges = [], []
         from core.graph.manifest_edges import confirmed_by_manifest, manifest_edges, reconcile
@@ -79,7 +80,7 @@ class Corpus:
 
         for doc_id, parsed in self._parsed.items():
             r = extract_edges(parsed, self.docs[doc_id], self.resolve_doc, has_article)
-            self.edges += r.edges
+            self.edges += expand_sections(r.edges, self._parsed)
             self.uncertain_edges += r.uncertain
         # Metadata chính thức (manifest) thắng regex: cạnh thay thế cả văn bản trái với nó -> uncertain;
         # quan hệ khai báo trong manifest (replaced_by / replaces / guides) mà regex chưa tìm thấy -> cạnh mới.
@@ -119,6 +120,12 @@ class Corpus:
                 a = fold_for_match(alias)
                 if key == a or (key.startswith(a) and len(a) >= 8):
                     hits[d.doc_id] = max(hits.get(d.doc_id, 0), len(a))
+        if hits:
+            # "Luật Đầu tư năm 2020" không phải Luật Đầu tư 143/2025/QH15: năm ghi sau tên phải là năm ban hành.
+            hits = {i: n for i, n in hits.items() if not (ym := _RE_NAME_YEAR.match(key[n:]))
+                    or (d := self.docs[i].issued_date) is None or d.year == int(ym.group(1))}
+            if not hits:
+                return None
         if hits:
             top = max(hits.values())
             ties = [i for i, n in hits.items() if n == top]
