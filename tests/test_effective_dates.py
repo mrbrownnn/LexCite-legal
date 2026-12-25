@@ -178,3 +178,12 @@ def test_dated_note_stops_warning_once_the_day_has_come():
     [chunk] = c.chunks_for_provision(f"{DOC}:D2:K1")
     assert validity_code(chunk, date(2027, 6, 1)) == "conditional"
     assert validity_code(chunk, date(2028, 1, 1)) == "valid"
+
+
+def test_chapter_ends_with_the_decrees_it_names():
+    line = ("Chương V của Nghị định này hết hiệu lực theo quy định của Nghị định số 140/2025/NĐ-CP, "
+            "Nghị định số 144/2025/NĐ-CP.")
+    pe = part_effects("54/2026/NĐ-CP", line, "41", event_date=lambda ev: date(2027, 3, 1))
+    assert [(p.node_id, p.when, p.kind, p.sure) for p in pe] == [("54/2026/NĐ-CP:CV", date(2027, 3, 1), "end", False)]
+    days = {"140/2025/NĐ-CP": date(2027, 3, 1), "144/2025/NĐ-CP": date(2028, 1, 1)}
+    assert not part_effects("54/2026/NĐ-CP", line, "41", event_date=lambda ev: next(d for k, d in days.items() if k in ev))

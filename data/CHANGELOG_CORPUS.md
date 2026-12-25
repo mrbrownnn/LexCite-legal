@@ -1,5 +1,17 @@
 # Nhật ký thay đổi corpus
 
+## 2026-12-25
+
+Vẫn 111 văn bản; 32.791 -> 32.868 chunk, 18.271 -> 18.590 cạnh. Không thêm văn bản, chỉ sửa hiệu lực và quan hệ; 1.910 điều khoản đổi khoảng hiệu lực.
+
+- Luật Đất đai 31/2024/QH15: hiệu lực từ 01/8/2024 (khoản 2 Điều 1 Luật 43/2024/QH15 sửa khoản 1 Điều 252), trước đây ghi 01/01/2025.
+- TT 111/2013/TT-BTC Điều 7, 8, 9: còn hiệu lực đến 01/7/2026. Trước đây bị đóng từ 30/7/2015 vì hiểu nhầm khoản 6 Điều 25 TT 92/2015 (chỉ bãi bỏ phần về cá nhân kinh doanh).
+- Phần văn bản có ngày riêng: 61/2020 Điều 7, 143/2025 Điều 7 và Phụ lục IV (01/7/2026), 108/2025 Điều 13 và 26, 34/2026, 441/2026, 89/2026, 93/2025, 95/2025, 71/2025, 49/2026 Chương IV và các văn bản khác.
+- Bãi bỏ còn thiếu: 49/2026 -> 226/2025 (18 điều khoản, Phụ lục IV), 87/2026 -> 92/2015, 144/2026 -> Phụ lục I, II của 181/2025, 34/2026 -> phụ lục ngành nghề có điều kiện.
+- Ngày phụ thuộc điều kiện: không đoán, gắn nguyên văn câu luật vào điều khoản và hiện mã `conditional`.
+
+Chưa áp dụng: 49/2026 Điều 16 khoản 3 (đ2, đ3, e1, e2, đối với NĐ 151/2025 chưa nạp); khoản 3 Điều 57 và khoản 11 Điều 112 NĐ 102/2024 vẫn mang câu chữ của NĐ 226/2025 dù câu sửa đổi đã bị bãi bỏ; sửa một phần các phụ lục chưa có trong corpus (96, 100, 102/2024, 61/2020).
+
 ## 2026-12-24 (b)
 
 Corpus 100 -> 111 văn bản (manifest 101 -> 112 dòng), 29.426 -> 32.376 chunk. Nguồn: vbpl.vn; chữ thiếu/lỗi lấy từ Công báo (congbao.chinhphu.vn) qua trường `text_fixes` của manifest (thay đúng một dòng, bỏ qua và cảnh báo nếu không khớp duy nhất).

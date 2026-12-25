@@ -329,7 +329,7 @@ class _Applier:
             return d.issued_date
         if re.match(r"(?:" + DOC_KIND + r") này có hiệu lực", event):
             return d.effective_date
-        m = re.match(r"(?:" + DOC_KIND + r")\s+(?:[^,;]*?\s)?số\s+(" + SO_HIEU + r")\s+(có|hết) hiệu lực", event)
+        m = re.match(r"(?:văn bản|" + DOC_KIND + r")\s+(?:[^,;]*?\s)?số\s+(" + SO_HIEU + r")\s+(có|hết) hiệu lực", event)
         if m and (other := self.docs.get(m.group(1))):
             return other.effective_date if m.group(2) == "có" else other.expiry_date
         return None

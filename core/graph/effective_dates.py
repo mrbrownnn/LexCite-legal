@@ -41,6 +41,11 @@ RE_REPEAL_ONLY = re.compile(r"^\s*Nội dung bãi bỏ\s+(?P<only>[^.;:]*?)\s+(?
 RE_EXPIRY_EXCEPTION = re.compile(
     r"(?P<doc>" + SO_HIEU + r")[^\n]*?\bhết hiệu lực[^\n]*?[,;]\s*(?:trừ|riêng)\s+(?P<what>[^\n;]*?)\s+hết hiệu lực"
     r"(?:\s+thi hành)?\s+(?:kể\s+)?từ\s+ngày\s+(?P<d>" + _DATE + r")")
+# "Chương V của Nghị định này hết hiệu lực theo quy định của Nghị định số A, Nghị định số B" (khoản 1 Điều 41 NĐ 54/2026):
+# ngày hết hiệu lực của các văn bản được dẫn, nếu trùng nhau.
+RE_ENDS_WITH_DOCS = re.compile(
+    r"(?:^|(?<=[.;]\s))(?P<what>[^.;:\n]*?)\s+của\s+(?:" + DOC_KIND + r")\s+này\s+hết hiệu lực(?:\s+thi hành)?\s+theo\s+"
+    r"(?:quy định\s+(?:của|tại)\s+)?(?P<docs>[^.;\n]*)")
 RE_OWN_CLAUSE = re.compile(
     r"^\s*(?:\d+[a-zđ]?\.\s*)?(?:" + DOC_KIND + r")\s+này\s+có hiệu lực(?:\s+thi hành)?\s+(?:kể\s+)?từ\s+ngày\s+(" + _DATE + ")")
 
@@ -151,6 +156,13 @@ def part_effects(doc_id: str, text: str, enclosing: str | None = None, *, event_
                 low = subject.lower()
                 parts = [(n, False) for n, title in sections.items() if _same_topic(title, low)]
             out += [PartEffect(n, when, only, kind, sure and ok and when is not None, sentence) for n, ok in parts]
+        for m in RE_ENDS_WITH_DOCS.finditer(line):
+            ends = {event_date(f"văn bản số {so} hết hiệu lực") if event_date else None
+                    for so in re.findall(SO_HIEU, m.group("docs"))}
+            when = ends.pop() if len(ends) == 1 else None
+            if when:  # văn bản được dẫn có thể nêu ngoại lệ, nên chỉ gắn lưu ý
+                out += [PartEffect(n, when, None, "end", False, m.group(0).strip())
+                        for n, _ in subject_parts(doc_id, m.group("what"), enclosing)]
     return list(dict.fromkeys(out))
 
 
