@@ -91,6 +91,8 @@ MESSAGES: dict[str, dict[str, str]] = {
     "validity_amended": {"vi": "Còn hiệu lực (đã sửa đổi bởi {doc})", "en": "In force (amended by {doc})"},
     "validity_until": {"vi": "Còn hiệu lực đến hết ngày {date}", "en": "In force until {date}"},
     "validity_from": {"vi": "áp dụng từ {date}", "en": "applies from {date}"},
+    "validity_conditional": {"vi": "Có hiệu lực một phần hoặc có điều kiện, xem lưu ý trong nội dung",
+                             "en": "Partly or conditionally in force, see the note in the text"},
     "validity_expired": {"vi": "Hết hiệu lực tại ngày áp dụng", "en": "Not in force on the applicable date"},
     "adjusted_note": {
         "vi": "(Lưu ý: mức tiền tại đây đã được điều chỉnh bởi {citation}, áp dụng từ {date}; dùng mức đã điều chỉnh)",

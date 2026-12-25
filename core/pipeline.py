@@ -154,7 +154,7 @@ class Source:
     score: float
     ocr: bool = False
     citation_en: str = ""        # "Article 35.1, Labour Code No. 45/2019/QH14 (Khoản 1 Điều 35 Bộ luật Lao động)"
-    validity_code: str = ""      # valid | amended | valid_until | expired (không phụ thuộc ngôn ngữ)
+    validity_code: str = ""      # valid | conditional | amended | valid_until | expired (không phụ thuộc ngôn ngữ)
     injection_score: float = 0.0  # điểm nghi chèn lệnh của nội dung nguồn (>= 0.4: được đánh dấu khi đưa vào model)
     valid_from: str = ""         # YYYY-MM-DD: ngày bắt đầu áp dụng nội dung này (bản sửa đổi: ngày văn bản sửa có hiệu lực)
 
