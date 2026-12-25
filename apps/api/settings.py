@@ -33,6 +33,12 @@ class Settings(BaseSettings):
     CORPUS_PATH: str = "data/corpus.json"
     CORPUS_SOURCE: Literal["file", "postgres"] = "file"
     RETRIEVER: Literal["memory", "postgres"] = "memory"
+    # neo4j: cạnh pháp lý đọc từ Neo4j (compose, production) | memory: cạnh trong corpus JSON (test, eval, chạy lẻ)
+    GRAPH_STORE: Literal["memory", "neo4j"] = "memory"
+    NEO4J_URI: str = "bolt://localhost:7687"
+    NEO4J_USER: str = "neo4j"
+    NEO4J_PASSWORD: str = "legalgraph"
+    NEO4J_DATABASE: str = "neo4j"
     EMBEDDER: Literal["hashing", "tei", "st"] = "hashing"
     TEI_EMBED_URL: str = "http://localhost:8080"
     RERANKER: Literal["lexical", "tei", "st"] = "lexical"
@@ -250,6 +256,11 @@ class Settings(BaseSettings):
         if self.is_prod and self.RERANKER == "lexical":
             # Reranker lexical không so được câu trả lời tiếng Anh với luật tiếng Việt: verify sẽ bỏ qua điểm hỗ trợ.
             raise RuntimeError("RERANKER=lexical không được phép khi ENV=prod; đặt RERANKER=tei hoặc st")
+        if self.CORPUS_SOURCE == "postgres" and self.GRAPH_STORE != "neo4j":
+            # Postgres không lưu cạnh: thiếu Neo4j thì mất dẫn chiếu, hướng dẫn và ghi chú điều chỉnh mức tiền.
+            raise RuntimeError("CORPUS_SOURCE=postgres cần GRAPH_STORE=neo4j")
+        if self.is_prod and self.GRAPH_STORE == "neo4j" and self.NEO4J_PASSWORD in ("", "legalgraph", "neo4j"):
+            raise RuntimeError("NEO4J_PASSWORD phải được đặt riêng khi ENV=prod")
 
     @property
     def log_format(self) -> str:

@@ -369,7 +369,8 @@ async def graph_edges(request: Request, status: Literal["pending", "approved", "
             _edge_view(corpus, r["src"], r["dst"], r["type"], verified=r["verified"], note=r["note"],
                        reviewed_at=r["reviewed_at"], reviewed_by=r["reviewed_by"]) for r in rows[:limit]]}
     done = {(r["src"], r["dst"], r["type"]) for r in decided}
-    pending = [e for e in dict.fromkeys(corpus.uncertain_edges if corpus else [])
+    unsure = await st.rag.graph.pending_edges() if st.rag.graph else (corpus.uncertain_edges if corpus else [])
+    pending = [e for e in dict.fromkeys(unsure)
                if reviewable(e) and edge_key(e) not in done
                and (not needle or needle in f"{e.src} {e.dst} {e.evidence}".lower())]
     pending.sort(key=lambda e: (e.confidence, e.src, e.dst))
@@ -394,8 +395,13 @@ async def review_graph_edge(body: EdgeReviewIn, request: Request):
     st = request.app.state
     corpus = st.rag.pipeline.corpus if st.rag.pipeline else None
     key = (body.src, body.dst, body.type)
-    known = [e for e in (corpus.uncertain_edges + corpus.edges if corpus else []) if edge_key(e) == key]
-    if not known or not reviewable(known[0]):
+    graph = st.rag.graph
+    if graph is not None:
+        known = await graph.has_edge(key)
+    else:
+        known = any(edge_key(e) == key and reviewable(e)
+                    for e in (corpus.uncertain_edges + corpus.edges if corpus else []))
+    if not known:
         raise not_found("err.edgeNotFound")
     async with st.db.system_tx() as conn:
         await conn.execute(
@@ -403,11 +409,12 @@ async def review_graph_edge(body: EdgeReviewIn, request: Request):
             "VALUES ($1, $2, $3, $4, $5, $6, now()) ON CONFLICT (src, dst, type) DO UPDATE SET "
             "verified = EXCLUDED.verified, note = EXCLUDED.note, reviewed_by = EXCLUDED.reviewed_by, "
             "reviewed_at = now()", *key, body.verified, body.note, auth.user_id)
-        await conn.execute("UPDATE legal_edges SET verified = $4 WHERE src = $1 AND dst = $2 AND type = $3",
-                           *key, body.verified)
         await audit(conn, "graph_edge_review", user_id=auth.user_id, ip=client_ip(request), src=body.src,
                     dst=body.dst, type=body.type, verified=body.verified)
-    res = apply_edge_reviews(corpus, {key: body.verified})
+        if graph is not None:   # trong transaction: Neo4j lỗi thì quyết định cũng không được ghi
+            await graph.apply_reviews({key: body.verified})
+    res = ({"approved": int(body.verified), "rejected": int(not body.verified)} if graph is not None
+           else apply_edge_reviews(corpus, {key: body.verified}))
     await st.cache.invalidate("corpus")
     try:
         await st.redis.publish(RELOAD_CHANNEL, json.dumps({"edge_reviews": True}))

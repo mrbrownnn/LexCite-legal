@@ -32,6 +32,7 @@ from core.models import Chunk, Edge, EdgeType, ValidityStatus
 
 if TYPE_CHECKING:
     from core.corpus import Corpus
+    from core.graph.view import EdgeView
 
 RE_AFTER_NHU_SAU = re.compile(r"như sau\s*:\s*(.*)", re.DOTALL)
 RE_QUOTED_PHRASE = re.compile(r"[“\"]([^”\"]+)[”\"]")
@@ -497,17 +498,18 @@ class Adjustment:
 
 
 def amount_adjustments(corpus: Corpus, provision_ids: list[str], as_of: date,
-                       since: date | None = None) -> list[Adjustment]:
+                       since: date | None = None, graph: EdgeView | None = None) -> list[Adjustment]:
     """Văn bản còn hiệu lực tại as_of điều chỉnh mức tiền của các điều khoản này (hoặc điều khoản mà chúng sửa đổi),
-    có hiệu lực sau `since` (ngày bắt đầu áp dụng nội dung đang xét)."""
+    có hiệu lực sau `since` (ngày bắt đầu áp dụng nội dung đang xét). graph: cạnh đọc từ Neo4j; None = trong corpus."""
+    g = graph if graph is not None else corpus
     targets: set[str] = set()
     for pid in provision_ids:
         targets.add(pid)
-        targets.update(e.dst for e in corpus.out_edges(pid, {EdgeType.SUA_DOI_BO_SUNG}))
+        targets.update(e.dst for e in g.out_edges(pid, {EdgeType.SUA_DOI_BO_SUNG}))
     own_docs = {pid.split(":")[0] for pid in provision_ids}
     out: dict[str, Adjustment] = {}
     for t in targets:
-        for e in corpus.in_edges(t, {EdgeType.DAN_CHIEU}):
+        for e in g.in_edges(t, {EdgeType.DAN_CHIEU}):
             src_doc = e.src.split(":")[0]
             if src_doc in own_docs or src_doc in out:
                 continue

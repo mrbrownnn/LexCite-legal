@@ -22,6 +22,11 @@ async def readyz(request: Request):
         checks["redis"] = bool(await st.redis.ping())
     except Exception:  # noqa: BLE001
         checks["redis"] = False
+    if st.rag.graph is not None:
+        try:
+            checks["graph"] = await st.rag.graph.ping() if st.rag.graph_ready else await st.rag.check_graph()
+        except Exception:  # noqa: BLE001
+            checks["graph"] = False
     ok = all(checks.values())
     return JSONResponse({"status": "ok" if ok else "not_ready", **checks, "counters": dict(LOCAL_COUNTERS)},
                         status_code=200 if ok else 503)

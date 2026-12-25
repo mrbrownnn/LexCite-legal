@@ -6,7 +6,7 @@ import re
 from fastapi import APIRouter, Query, Request
 
 from apps.api.errors import not_found
-from core.graph.amendments import ChainEdge, amendment_chain_memory, describe_chain
+from core.graph.amendments import amendment_chain_memory, describe_chain
 
 router = APIRouter(tags=["corpus"])
 
@@ -62,7 +62,7 @@ async def corpus_meta(request: Request):
 async def amendment_history(request: Request, provision_id: str = Query(min_length=3, max_length=200)):
     """Lịch sử sửa đổi / thay thế / bãi bỏ của một điều khoản (bắc cầu), cho mục "Lịch sử sửa đổi" ở thẻ nguồn.
 
-    Kho trong Postgres: recursive CTE `amendment_chain` trên legal_edges; kho từ file: cùng thuật toán trong bộ nhớ.
+    GRAPH_STORE=neo4j: Cypher (Neo4jGraph.amendment_chain); memory: cùng thuật toán trên cạnh trong corpus.
     """
     st = request.app.state
     corpus = st.rag.pipeline.corpus if st.rag.pipeline else None
@@ -70,11 +70,8 @@ async def amendment_history(request: Request, provision_id: str = Query(min_leng
         raise not_found("err.provisionNotFound")
 
     async def load() -> dict:
-        if st.rag.settings.CORPUS_SOURCE == "postgres":
-            from core.store.postgres import amendment_chain
-
-            rows = await amendment_chain(await st.rag._pg_pool(), provision_id, with_depth=True)
-            chain = [ChainEdge(e, d) for e, d in rows]
+        if st.rag.graph is not None:
+            chain = await st.rag.graph.amendment_chain(provision_id)
         else:
             chain = amendment_chain_memory(corpus.edges, provision_id)
         return {"provision_id": provision_id, "items": describe_chain(corpus, chain)}

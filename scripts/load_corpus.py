@@ -1,4 +1,4 @@
-"""Nạp một corpus JSON (dựng bởi core.ingest.cli / update_job) vào Postgres — nguồn dữ liệu của production.
+"""Nạp một corpus JSON (dựng bởi core.ingest.cli / update_job) vào Postgres (nội dung) và Neo4j (graph) — nguồn dữ liệu của production.
 
     python -m scripts.load_corpus --corpus data/corpus.real.json
     make load-corpus CORPUS=data/corpus.real.json           # cùng lệnh, DATABASE_URL mặc định compose dev
@@ -6,7 +6,8 @@
 Idempotent, chạy lại bao nhiêu lần cũng được:
   1. áp dụng migration (bỏ qua bằng --no-migrate);
   2. so corpus mới với kho công khai đang có trong Postgres (diff theo văn bản / điều khoản / cạnh);
-  3. upsert văn bản, chunk, toàn văn Điều, cạnh graph; chỉ embed chunk mới hoặc đổi nội dung (--reembed: tất cả);
+  3. upsert văn bản, chunk, toàn văn Điều vào Postgres; chỉ embed chunk mới hoặc đổi nội dung (--reembed: tất cả);
+     rồi đồng bộ graph sang Neo4j (NEO4J_URI / NEO4J_USER / NEO4J_PASSWORD), chỉ ghi văn bản có graph thay đổi;
   4. xóa văn bản công khai không còn trong corpus (tắt bằng --no-prune);
   5. có REDIS_URL và có thay đổi: phát `corpus:reload` để API đang chạy nạp lại và xóa cache (tắt bằng --no-notify).
 
@@ -29,6 +30,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 from core.corpus import Corpus
+from core.store.neo4j_graph import Neo4jGraph
 
 log = logging.getLogger("load_corpus")
 
@@ -47,10 +49,18 @@ def safety_check(old: Corpus, new: Corpus, *, min_docs: int, max_removed_ratio: 
                              "kiểm tra corpus hoặc dùng --force")
 
 
-async def load(corpus: Corpus, dsn: str, *, settings=None, prune: bool = True, reembed: bool = False,
+async def _load_and_close(corpus: Corpus, dsn: str, graph: Neo4jGraph, **kw) -> dict:
+    try:
+        return await load(corpus, dsn, graph, **kw)
+    finally:
+        await graph.close()
+
+
+async def load(corpus: Corpus, dsn: str, graph: Neo4jGraph, *, settings=None, prune: bool = True, reembed: bool = False,
                migrate: bool = True, min_docs: int = 1, max_removed_ratio: float = 0.2, force: bool = False,
                embedder=None) -> dict:
-    """Nạp `corpus` vào Postgres `dsn`. Trả về thống kê + diff so với kho trước đó."""
+    """Nạp `corpus` vào Postgres `dsn` và Neo4j `graph`. Trả về thống kê + diff so với kho trước đó."""
+    from core.graph.review import load_edge_reviews
     from core.ingest.update_job import diff_corpora
     from core.store.postgres import (
         create_pool,
@@ -68,6 +78,9 @@ async def load(corpus: Corpus, dsn: str, *, settings=None, prune: bool = True, r
     pool = await create_pool(dsn, max_size=2)
     try:
         old = await load_corpus_from_postgres(pool)
+        if not await graph.ping():      # kiểm tra trước khi ghi Postgres, tránh nạp nửa chừng
+            raise RuntimeError("không kết nối được Neo4j (NEO4J_URI)")
+        old.edges, old.uncertain_edges = await graph.all_edges()
         if not force:
             safety_check(old, corpus, min_docs=min_docs, max_removed_ratio=max_removed_ratio, prune=prune)
         diff = diff_corpora(old, corpus)
@@ -78,11 +91,12 @@ async def load(corpus: Corpus, dsn: str, *, settings=None, prune: bool = True, r
         stats["removed_documents"] = await delete_documents(dsn, diff.removed_docs, pool=pool) if prune else 0
         async with pool.acquire() as con, con.transaction():
             await con.execute("SELECT set_config('app.bypass_rls', 'on', true)")
+            reviews = await load_edge_reviews(con)
             counts = await con.fetchrow(
                 "SELECT (SELECT count(*) FROM legal_documents WHERE org_id IS NULL) AS documents, "
                 "(SELECT count(*) FROM legal_chunks WHERE org_id IS NULL) AS chunks, "
-                "(SELECT count(*) FROM legal_chunks WHERE org_id IS NULL AND embedding IS NULL) AS missing_embeddings, "
-                "(SELECT count(*) FROM legal_edges) AS edges")
+                "(SELECT count(*) FROM legal_chunks WHERE org_id IS NULL AND embedding IS NULL) AS missing_embeddings")
+        stats["graph"] = await graph.sync(corpus, reviews=reviews, prune=prune)
     finally:
         await pool.close()
     return {"loaded": stats, "totals": dict(counts), "diff": {**asdict(diff), "empty": diff.empty},
@@ -141,7 +155,7 @@ def main(argv: list[str] | None = None) -> int:
     log.info("corpus %s: %d văn bản, %d chunk, %d cạnh", args.corpus, len(corpus.docs), len(corpus.chunks),
              len(corpus.edges))
     try:
-        out = asyncio.run(load(corpus, dsn, settings=settings, prune=args.prune, reembed=args.reembed,
+        out = asyncio.run(_load_and_close(corpus, dsn, Neo4jGraph.from_env(settings), settings=settings, prune=args.prune, reembed=args.reembed,
                                migrate=args.migrate, min_docs=args.min_docs,
                                max_removed_ratio=args.max_removed_ratio, force=args.force))
     except UnsafeLoad as exc:

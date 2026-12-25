@@ -131,6 +131,7 @@ def main() -> None:
     corpus.save(args.out)
     log.info("đã lưu %s: %d văn bản, %d chunk", args.out, len(corpus.docs), len(corpus.chunks))
     if args.postgres:
+        from core.store.neo4j_graph import load_graph
         from core.store.postgres import load_corpus_to_postgres
 
         try:
@@ -140,6 +141,7 @@ def main() -> None:
         except ImportError:  # chạy độc lập không có apps/: đọc DATABASE_URL, TEI_EMBED_URL từ môi trường
             settings = os.environ["DATABASE_URL"]
         log.info("postgres: %s", asyncio.run(load_corpus_to_postgres(corpus, settings)))
+        log.info("neo4j: %s", asyncio.run(load_graph(corpus, settings)))
 
 
 if __name__ == "__main__":
