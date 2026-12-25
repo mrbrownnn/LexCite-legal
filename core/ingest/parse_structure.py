@@ -63,6 +63,11 @@ RE_MD_HEADING = re.compile(r"^#{1,6}\s+")
 
 OPEN_QUOTES = "“\""
 CLOSE_QUOTES = "”\""
+# Câu dẫn sửa đổi ("đ) Sửa đổi, bổ sung tên của khoản 6 ...", "3. Sửa đổi, bổ sung một số điểm, khoản của Điều 5 như sau:").
+RE_AMEND_LINE = re.compile(
+    r"^(?P<num>\d+|[a-zđ])[.)]\s+(?:Sửa đổi|Bổ sung|Bãi bỏ|Thay thế|Bỏ)\b[^“\"]*?"
+    r"\b(?:điểm|khoản|Điều|cụm từ|Phụ lục|tiêu đề)\b")
+DIEM_ORDER = "abcdđeghiklmnopqrstuvxy"
 
 
 @dataclass
@@ -241,6 +246,17 @@ def parse_text(text: str, doc_id: str) -> ParseResult:
         if quote_depth > 0 and appendix is None and dieu is not None and (m := RE_DIEU.match(line)) \
                 and _split_num(m.group(1)) == (_split_num(dieu.number)[0] + 1, ""):
             quote_depth = 0
+        # Tương tự với khoản / điểm: câu dẫn sửa đổi mang đúng số kế tiếp (NĐ 226/2025 Điều 1 khoản 2 điểm d, NĐ 50/2026
+        # Điều 13 khoản 3 điểm b quên ngoặc đóng, mọi câu sửa đổi phía sau bị nuốt vào đoạn trích).
+        if quote_depth > 0 and appendix is None and khoan is not None and (m := RE_AMEND_LINE.match(line)):
+            num = m.group("num")
+            if num.isdigit():
+                follows = _split_num(num) == (_split_num(khoan.number)[0] + 1, "")
+            else:
+                follows = (diem is not None and diem.number in DIEM_ORDER and num in DIEM_ORDER
+                           and DIEM_ORDER.index(num) == DIEM_ORDER.index(diem.number) + 1)
+            if follows:
+                quote_depth = 0
         if quote_depth > 0:
             if not add_content(line):
                 preamble.append(line)
