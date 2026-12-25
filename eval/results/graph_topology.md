@@ -90,7 +90,7 @@ bản gốc; chưa đối chiếu từng điều khoản một. Nhóm cần ngư
 
 ## 5. Lỗi và giới hạn còn lại
 
-- 49/2026 → 226/2025 và 87/2026 → 92/2015 (bãi bỏ) chưa có cạnh.
+- 49/2026 → 226/2025 và 87/2026 → 92/2015 (bãi bỏ) chưa có cạnh (đã thêm, xem mục 7).
 - `amendment_applied` 5: NĐ 226/2025 thay cụm từ ở 101/2024 Đ26 K1c, K2c và 102/2024 Đ96 K2b, Đ100 K3c, Đ112 K8, nhưng câu đích không có cụm từ đó.
 - `dangling_reference` 38: phần lớn do luật gốc dẫn sai (58/2024 Đ12 K1 không có điểm a) hoặc nhãn khoản hỏng trong HTML nguồn (96/2026 Đ18 K2).
 - Câu hiệu lực có điều kiện hoặc giới hạn theo nội dung bị bỏ qua (108/2025 Đ13, Đ26; 48/2024 Đ17; 283/2026 Đ66): không đoán ngày.
@@ -113,20 +113,35 @@ Corpus sau lần rà này: 18.138 cạnh trong Neo4j và 25 cạnh chờ duyệt
 hiệu lực. Recall@10 trên corpus thật (offline) 0.853 → 0.850, MRR 0.653 → 0.654, recall câu nhiều bước 0.733 → 0.753.
 Các nhóm lớn đã được đối chiếu với câu luật gốc; chưa có người có chuyên môn luật rà từng điều khoản.
 
-## 7. Kết quả nguyên văn của scripts/graph_quality.py (bản cuối)
+## 7. Lần ba: bãi bỏ, phụ lục và ngày hiệu lực riêng
+
+18.138 → 18.455 cạnh trong Neo4j, 25 → 21 cạnh chờ duyệt; 1.910 điều khoản đổi khoảng hiệu lực. Các sửa đổi chính:
+
+- Luật Đất đai 31/2024 có hiệu lực từ 01/8/2024 (Luật 43/2024 Điều 1 khoản 2), không phải 01/01/2025.
+- TT 111/2013 Điều 7–9 còn áp dụng đến 01/7/2026: TT 92/2015 chỉ bãi bỏ nội dung về cá nhân kinh doanh.
+- Bãi bỏ theo danh sách, theo dòng, theo một phần nội dung; thay thế và sửa một phần phụ lục.
+- Ngày hiệu lực riêng của từng phần. Khi luật chỉ nêu điều kiện, không đoán ngày: điều khoản mang lưu ý kèm nguyên văn câu luật.
+
+Chưa áp dụng được: phần của NĐ 49/2026 sửa NĐ 151/2025 (chưa có trong kho); NĐ 102/2024 Điều 57 khoản 3 và Điều 112 khoản 11 (câu
+sửa đổi đã bị bãi bỏ nhưng luật không nêu nội dung thay thế); sửa một phần các phụ lục chưa có trong kho.
+
+Hai phép kiểm tra (`domain_range`, `version_has_edge`) được mở rộng để nhận phụ lục là đích hợp lệ của cạnh sửa đổi; trước khi mở rộng
+chúng báo 40 và 2 trường hợp, đều là phụ lục.
+
+## 8. Kết quả nguyên văn của scripts/graph_quality.py (bản cuối)
 
 ## Chất lượng topology knowledge graph (ngày kiểm tra 2026-12-25)
 
-Graph: 111 văn bản, 93486 quan hệ. Quan hệ chuẩn trong manifest: 171.
+Graph: 111 văn bản, 93871 quan hệ. Quan hệ chuẩn trong manifest: 171.
 
 ### A. Quan hệ cấp văn bản so với manifest (dữ liệu chuẩn)
 
 | Loại | Chuẩn | Trích xuất (bỏ cạnh từ manifest) | Precision | Recall | Toàn graph | Recall toàn graph |
 |---|---|---|---|---|---|---|
-| amends | 67 | 70 (65 đúng) | 0.93 | 0.97 | 70 (65 đúng) | 0.97 |
+| amends | 67 | 72 (65 đúng) | 0.90 | 0.97 | 72 (65 đúng) | 0.97 |
 | replaces | 10 | 9 (9 đúng) | 1.00 | 0.90 | 10 (10 đúng) | 1.00 |
 | guides | 42 | 7 (6 đúng) | 0.86 | 0.14 | 43 (42 đúng) | 1.00 |
-| repeals | 7 | 28 (5 đúng) | 0.18 | 0.71 | 28 (5 đúng) | 0.71 |
+| repeals | 7 | 32 (7 đúng) | 0.22 | 1.00 | 32 (7 đúng) | 1.00 |
 
 Precision là cận dưới: manifest chỉ khai các quan hệ chính, có thể thiếu.
 
@@ -134,16 +149,16 @@ Quan hệ chuẩn mà graph bỏ sót:
 
 - `421/2026/NĐ-CP|181/2025/NĐ-CP|amends`
 - `424/2026/NĐ-CP|158/2025/NĐ-CP|amends`
-- `49/2026/NĐ-CP|226/2025/NĐ-CP|repeals`
-- `87/2026/TT-BTC|92/2015/TT-BTC|repeals`
 
 Quan hệ trích xuất được nhưng manifest không khai (sai, hoặc manifest thiếu — cần người xem):
 
 - `113/2025/QH15|27/2023/QH15|amends`
+- `141/2026/NĐ-CP|320/2025/NĐ-CP|amends`
 - `31/2024/QH15|61/2020/QH14|amends`
 - `71/2025/QH15|47/2024/QH15|amends`
 - `27/2023/QH15|61/2020/QH14|amends`
 - `143/2025/QH15|95/2025/QH15|amends`
+- `49/2026/NĐ-CP|226/2025/NĐ-CP|amends`
 - `92/2015/TT-BTC|111/2013/TT-BTC|guides`
 - `52/2026/QH16|45/2019/QH14|repeals`
 - `53/2026/QH16|41/2024/QH15|repeals`
@@ -151,56 +166,58 @@ Quan hệ trích xuất được nhưng manifest không khai (sai, hoặc manife
 - `424/2026/NĐ-CP|158/2025/NĐ-CP|repeals`
 - `76/2025/QH15|59/2020/QH14|repeals`
 - `296/2026/NĐ-CP|168/2025/NĐ-CP|repeals`
+- `89/2026/TT-BTC|92/2015/TT-BTC|repeals`
 - `149/2025/QH15|48/2024/QH15|repeals`
+- `359/2025/NĐ-CP|181/2025/NĐ-CP|repeals`
+- `144/2026/NĐ-CP|181/2025/NĐ-CP|repeals`
+- `421/2026/NĐ-CP|181/2025/NĐ-CP|repeals`
+- `84/2025/QH15|27/2023/QH15|repeals`
 - `226/2025/NĐ-CP|71/2024/NĐ-CP|repeals`
 - `226/2025/NĐ-CP|102/2024/NĐ-CP|repeals`
-- `359/2025/NĐ-CP|181/2025/NĐ-CP|repeals`
-- `84/2025/QH15|27/2023/QH15|repeals`
 - `281/2026/NĐ-CP|123/2024/NĐ-CP|repeals`
 - `27/2026/QH16|36/2005/QH11|repeals`
 - `27/2026/QH16|19/2023/QH15|repeals`
 - `238/2026/NĐ-CP|168/2024/NĐ-CP|repeals`
+- `24/2026/QH16|143/2025/QH15|repeals`
+- `24/2026/QH16|35/2024/QH15|repeals`
 - `75/2025/QH15|36/2005/QH11|repeals`
 - `03/2022/QH15|61/2020/QH14|repeals`
 - `54/2026/NĐ-CP|96/2024/NĐ-CP|repeals`
 - `54/2026/NĐ-CP|95/2024/NĐ-CP|repeals`
 - `54/2026/NĐ-CP|144/2025/NĐ-CP|repeals`
-- `421/2026/NĐ-CP|181/2025/NĐ-CP|repeals`
-- `24/2026/QH16|143/2025/QH15|repeals`
-- `24/2026/QH16|35/2024/QH15|repeals`
 
 ### B. Ràng buộc cấu trúc
 
 | Kiểm tra | Vi phạm | Tổng | Tỉ lệ đúng | Ví dụ |
 |---|---|---|---|---|
 | Mỗi Điều thuộc đúng 1 văn bản (`article_one_document`) | 0 | 6380 | 1.000 |  |
-| Khoản/Điểm nằm trong Điều của chính văn bản đó (`provision_same_document`) | 0 | 30937 | 1.000 |  |
-| Khoản/Điểm nào cũng gắn được vào Điều (`provision_has_parent`) | 0 | 30937 | 1.000 |  |
+| Khoản/Điểm nằm trong Điều của chính văn bản đó (`provision_same_document`) | 0 | 30938 | 1.000 |  |
+| Khoản/Điểm nào cũng gắn được vào Điều (`provision_has_parent`) | 0 | 30938 | 1.000 |  |
 | Đánh số Điều liên tục 1..max trong mỗi văn bản (thiếu = có thể parse sót) (`article_numbering_gaps`) | 0 | 6314 | 1.000 |  |
-| Không có 2 phiên bản của cùng điều khoản cùng hiệu lực một ngày (`version_overlap`) | 0 | 32600 | 1.000 |  |
+| Không có 2 phiên bản của cùng điều khoản cùng hiệu lực một ngày (`version_overlap`) | 0 | 32674 | 1.000 |  |
 | Văn bản 'Còn hiệu lực' có nội dung hiệu lực tại ngày kiểm tra (`in_force_doc_has_valid_text`) | 0 | 54 | 1.000 |  |
 | Văn bản 'Hết hiệu lực' không còn nội dung hiệu lực tại ngày kiểm tra (`expired_doc_no_valid_text`) | 0 | 8 | 1.000 |  |
 | Văn bản bị thay thế toàn bộ (bởi văn bản đã có hiệu lực) không còn ghi 'Còn hiệu lực' (`replaced_doc_status`) | 0 | 7 | 1.000 |  |
-| Không có vòng thay thế/sửa đổi giữa hai văn bản (`replace_cycles`) | 0 | 49 | 1.000 |  |
-| Cạnh sửa đổi tới một điều khoản (kể cả điểm nằm trong chunk của khoản) có sinh phiên bản mới từ văn bản sửa đổi; bỏ qua sửa tên Điều (không đổi nội dung khoản nào) (`amendment_applied`) | 5 | 875 | 0.994 | 226/2025/NĐ-CP -> 101/2024/NĐ-CP:D26:K1:c ; 226/2025/NĐ-CP -> 101/2024/NĐ-CP:D26:K2:c ; 226/2025/NĐ-CP -> 102/2024/NĐ-CP:D100:K3:c ; 226/2025/NĐ-CP -> 102/2024/NĐ-CP:D96:K2:b ; 226/2025/NĐ-CP -> 102/2024/NĐ-CP:D112:K8 |
+| Không có vòng thay thế/sửa đổi giữa hai văn bản (`replace_cycles`) | 0 | 65 | 1.000 |  |
+| Cạnh sửa đổi tới một điều khoản (kể cả điểm nằm trong chunk của khoản) có sinh phiên bản mới từ văn bản sửa đổi; bỏ qua sửa tên Điều (không đổi nội dung khoản nào) (`amendment_applied`) | 5 | 878 | 0.994 | 226/2025/NĐ-CP -> 101/2024/NĐ-CP:D26:K1:c ; 226/2025/NĐ-CP -> 101/2024/NĐ-CP:D26:K2:c ; 226/2025/NĐ-CP -> 102/2024/NĐ-CP:D100:K3:c ; 226/2025/NĐ-CP -> 102/2024/NĐ-CP:D96:K2:b ; 226/2025/NĐ-CP -> 102/2024/NĐ-CP:D112:K8 |
 | HUONG_DAN đi từ văn bản cấp dưới tới cấp trên (NĐ/TT hướng dẫn Luật/NĐ) (`guide_direction`) | 0 | 51 | 1.000 |  |
-| Dẫn chiếu tới Điều/Khoản KHÔNG tồn tại trong văn bản đã nạp (lỗi trích hoặc parse sót) (`dangling_reference`) | 37 | 17389 | 0.998 | 145/2020/NĐ-CP:D115:K1 ; 145/2020/NĐ-CP:D36:K1:a ; 145/2020/NĐ-CP:D36:K3 ; 111/2013/TT-BTC:D25:K1:e ; 168/2025/NĐ-CP:D100:K1:đ ; 296/2026/NĐ-CP:D95:K5 ; 252/2026/NĐ-CP:D4:K17 ; 89/2026/TT-BTC:D4:K17 |
+| Dẫn chiếu tới Điều/Khoản KHÔNG tồn tại trong văn bản đã nạp (lỗi trích hoặc parse sót) (`dangling_reference`) | 36 | 17665 | 0.998 | 145/2020/NĐ-CP:D115:K1 ; 145/2020/NĐ-CP:D36:K1:a ; 145/2020/NĐ-CP:D36:K3 ; 111/2013/TT-BTC:D25:K1:e ; 168/2025/NĐ-CP:D100:K1:đ ; 296/2026/NĐ-CP:D95:K5 ; 252/2026/NĐ-CP:D4:K17 ; 89/2026/TT-BTC:D4:K17 |
 | Dẫn chiếu không ghi tên văn bản trong NĐ/TT hướng dẫn trỏ tới Điều có thật của chính nó (`implicit_parent_ref`) | 17 | 3583 | 0.995 | 145/2020/NĐ-CP:D8:K3:a -> 145/2020/NĐ-CP:D115:K1 ; 145/2020/NĐ-CP:D41:K1 -> 145/2020/NĐ-CP:D36:K1:a ; 145/2020/NĐ-CP:D89:K1 -> 145/2020/NĐ-CP:D36:K3 ; 111/2013/TT-BTC:D26:K4:b -> 111/2013/TT-BTC:D25:K1:e ; 168/2025/NĐ-CP:D100:K7 -> 168/2025/NĐ-CP:D100:K1:đ ; 168/2025/NĐ-CP:D100:K2 -> 168/2025/NĐ-CP: |
-| Không có cạnh pháp lý tự trỏ vào chính nó (`self_loops`) | 0 | 17598 | 1.000 |  |
+| Không có cạnh pháp lý tự trỏ vào chính nó (`self_loops`) | 0 | 17890 | 1.000 |  |
 | Mỗi thuật ngữ chỉ được định nghĩa một lần trong cùng văn bản (`term_defined_once`) | 6 | 556 | 0.989 | đang hoạt động @ 168/2025/NĐ-CP ; tạm ngừng kinh doanh @ 168/2025/NĐ-CP ; không hoạt động tại địa chỉ đã đăng ký @ 168/2025/NĐ-CP ; bị thu hồi do cưỡng chế về quản lý thuế @ 168/2025/NĐ-CP ; đang làm thủ tục chấm dứt hoạt động @ 168/2025/NĐ-CP |
-| Mỗi loại cạnh nối đúng loại nút (thay thế: văn bản → văn bản; hướng dẫn: từ văn bản; định nghĩa: điều khoản → thuật ngữ; sửa đổi: tới điều khoản) (`domain_range`) | 0 | 18163 | 1.000 |  |
-| Không có hai cạnh cùng loại giữa cùng một cặp nút (`edge_unique`) | 0 | 18163 | 1.000 |  |
-| Không vừa sửa đổi vừa bãi bỏ một điều khoản từ cùng một câu; không vừa thay thế vừa hướng dẫn cùng văn bản (`edge_contradiction`) | 0 | 2100 | 1.000 |  |
-| Văn bản sửa đổi / bãi bỏ / thay thế / hướng dẫn không ban hành trước văn bản bị tác động (`action_time_order`) | 0 | 151 | 1.000 |  |
-| Văn bản cấp dưới không sửa đổi / bãi bỏ / thay thế văn bản cấp trên (`action_rank`) | 0 | 108 | 1.000 |  |
-| Phiên bản có khoảng hiệu lực hợp lệ (0 ngày chỉ khi một văn bản khác sửa đúng ngày phiên bản đó bắt đầu, tức nội dung chưa từng được áp dụng) (`version_interval`) | 0 | 32600 | 1.000 |  |
-| Chuỗi phiên bản của một điều khoản liền nhau, trừ khi bị bãi bỏ ở giữa (`version_gap`) | 0 | 867 | 1.000 |  |
-| Phiên bản sinh từ văn bản khác có cạnh sửa đổi / bãi bỏ tương ứng tới điều khoản (hoặc cha, con của nó) (`version_has_edge`) | 0 | 1077 | 1.000 |  |
-| Phiên bản sửa đổi chứa câu chữ mới, không phải câu lệnh sửa đổi ("Sửa đổi cụm từ ... thành ...") (`amended_text_is_content`) | 2 | 1077 | 0.998 | 31/2024/QH15:D251:K2@43/2024/QH15 ; 102/2024/NĐ-CP:D110:K2@226/2025/NĐ-CP |
-| Điều khoản bị bãi bỏ bởi văn bản đã có hiệu lực không còn phiên bản hiệu lực tại ngày kiểm tra (`repealed_not_live`) | 0 | 50 | 1.000 |  |
-| Không có nút rời (ngoài GraphMeta) (`no_orphans`) | 0 | 77101 | 1.000 |  |
-| Sửa đổi/bãi bỏ trỏ đúng văn bản nêu trong tiêu đề Điều sửa đổi (`amend_scope`) | 0 | 971 | 1.000 |  |
-| Dẫn chiếu trỏ đúng văn bản có số hiệu / năm nêu trong câu (`evidence_target`) | 0 | 844 | 1.000 |  |
+| Mỗi loại cạnh nối đúng loại nút (thay thế: văn bản → văn bản; hướng dẫn: từ văn bản; định nghĩa: điều khoản → thuật ngữ; sửa đổi: tới điều khoản, hoặc phụ lục khi chỉ sửa một phần phụ lục) (`domain_range`) | 1 | 18455 | 1.000 | SUA_DOI_BO_SUNG 20/2026/TT-BTC:D10:K7:c -> 151/2014/TT-BTC:CI |
+| Không có hai cạnh cùng loại giữa cùng một cặp nút (`edge_unique`) | 0 | 18455 | 1.000 |  |
+| Không vừa sửa đổi vừa bãi bỏ một điều khoản từ cùng một câu; không vừa thay thế vừa hướng dẫn cùng văn bản (`edge_contradiction`) | 0 | 2398 | 1.000 |  |
+| Văn bản sửa đổi / bãi bỏ / thay thế / hướng dẫn không ban hành trước văn bản bị tác động (`action_time_order`) | 0 | 157 | 1.000 |  |
+| Văn bản cấp dưới không sửa đổi / bãi bỏ / thay thế văn bản cấp trên (`action_rank`) | 0 | 114 | 1.000 |  |
+| Phiên bản có khoảng hiệu lực hợp lệ (0 ngày chỉ khi một văn bản khác sửa đúng ngày phiên bản đó bắt đầu, tức nội dung chưa từng được áp dụng) (`version_interval`) | 0 | 32674 | 1.000 |  |
+| Chuỗi phiên bản của một điều khoản liền nhau, trừ khi bị bãi bỏ ở giữa (`version_gap`) | 0 | 940 | 1.000 |  |
+| Phiên bản sinh từ văn bản khác có cạnh sửa đổi / bãi bỏ tương ứng tới điều khoản (hoặc cha, con của nó) (`version_has_edge`) | 0 | 1128 | 1.000 |  |
+| Phiên bản sửa đổi chứa câu chữ mới, không phải câu lệnh sửa đổi ("Sửa đổi cụm từ ... thành ...") (`amended_text_is_content`) | 2 | 1128 | 0.998 | 31/2024/QH15:D251:K2@43/2024/QH15 ; 102/2024/NĐ-CP:D110:K2@226/2025/NĐ-CP |
+| Điều khoản bị bãi bỏ bởi văn bản đã có hiệu lực không còn phiên bản hiệu lực tại ngày kiểm tra (`repealed_not_live`) | 0 | 71 | 1.000 |  |
+| Không có nút rời (ngoài GraphMeta) (`no_orphans`) | 0 | 77434 | 1.000 |  |
+| Sửa đổi/bãi bỏ trỏ đúng văn bản nêu trong tiêu đề Điều sửa đổi (`amend_scope`) | 0 | 1102 | 1.000 |  |
+| Dẫn chiếu trỏ đúng văn bản có số hiệu / năm nêu trong câu (`evidence_target`) | 0 | 842 | 1.000 |  |
 
 Điểm cấu trúc trung bình: **0.999** (28 kiểm tra).
 
@@ -208,28 +225,27 @@ Quan hệ trích xuất được nhưng manifest không khai (sai, hoặc manife
 
 | Nhãn | Số nút |
 |---|---|
-| Version | 32600 |
-| Provision | 31733 |
+| Version | 32674 |
+| Provision | 31734 |
 | Article | 6380 |
-| SubProvision | 5406 |
-| Unresolved | 987 |
+| SubProvision | 5424 |
+| Unresolved | 1229 |
 | Term | 491 |
-| External | 189 |
+| External | 187 |
 | Document | 111 |
 | GraphMeta | 1 |
 
 | Cạnh | Số cạnh | Chưa chắc chắn |
 |---|---|---|
-| THUOC_DIEU | 36343 | 0 |
-| PHIEN_BAN_CUA | 32600 | 0 |
-| DAN_CHIEU | 15473 | 0 |
+| THUOC_DIEU | 36362 | 0 |
+| PHIEN_BAN_CUA | 32674 | 0 |
+| DAN_CHIEU | 15471 | 0 |
 | THUOC_VAN_BAN | 6380 | 0 |
-| SUA_DOI_BO_SUNG | 1402 | 14 |
+| SUA_DOI_BO_SUNG | 1466 | 10 |
+| BAI_BO | 728 | 0 |
 | DINH_NGHIA | 565 | 0 |
-| BAI_BO | 514 | 0 |
 | HUONG_DAN | 160 | 11 |
-| THAY_THE | 49 | 0 |
+| THAY_THE | 65 | 0 |
 
 Nút có nhiều cạnh đi vào nhất: `31/2024/QH15:D137` (29), `27/2023/QH15:D76:K7` (28), `31/2024/QH15:D79` (25), `41/2024/QH15:D2:K1:a` (24), `41/2024/QH15:D2:K1:n` (24), `283/2026/NĐ-CP:D3:K3` (22), `41/2024/QH15:D2:K1:i` (22), `41/2024/QH15:D2:K1:m` (20).
 Thuật ngữ được định nghĩa ở nhiều văn bản: 62/491 (nghĩa nằm ở điều khoản nguồn của cạnh; truy vấn luôn lọc theo văn bản).
-

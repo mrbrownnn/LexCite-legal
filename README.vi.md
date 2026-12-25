@@ -46,8 +46,8 @@ Mỗi câu hỏi
 
 - **Cấu trúc trước, ngữ nghĩa sau.** Văn bản luật đã có sẵn cấu trúc nên chunk theo Khoản bằng regex; semantic chunking chỉ dùng cho tài liệu không cấu trúc (công văn, tài liệu người dùng tải lên).
 - **Hiệu lực là dữ liệu, không phải prompt.** Mỗi chunk có khoảng hiệu lực. Khi Khoản bị sửa, phiên bản cũ đóng lại và phiên bản mới mở ra; toàn văn Điều đưa vào model được **ghép lại từ các khoản còn hiệu lực tại ngày hỏi**, nên model không bao giờ thấy nội dung đã hết hiệu lực. Hỏi về mốc quá khứ ("năm 2020") cũng ra đúng phiên bản lúc đó.
-- **Graph pháp lý nằm ở Neo4j, không dùng GraphRAG tóm tắt cộng đồng.** Corpus 111 văn bản có 18.138 cạnh pháp lý và 25 cạnh chờ duyệt. Mỗi câu hỏi chạy một truy vấn Cypher mở rộng 1 bước từ các khoản tìm được (đo trên laptop: p50 1,6 ms, p95 4,5 ms). Postgres giữ nội dung, embedding và quyết định duyệt cạnh của quản trị viên.
-- **Thêm văn bản không phải nạp lại cả graph.** Chỉ văn bản có phần graph thay đổi mới được ghi lại (nạp lần đầu khoảng 14 giây, nạp lại khi không đổi 0,5 giây). Dẫn chiếu tới văn bản chưa có được giữ thành nút chờ và tự nối khi văn bản đó được thêm. Graph dựng lại được hoàn toàn từ corpus nên không cần sao lưu.
+- **Graph pháp lý nằm ở Neo4j, không dùng GraphRAG tóm tắt cộng đồng.** Corpus 111 văn bản có 18.455 cạnh pháp lý và 21 cạnh chờ duyệt. Mỗi câu hỏi chạy một truy vấn Cypher mở rộng 1 bước từ các khoản tìm được (đo trên laptop: p50 1,6 ms, p95 4,5 ms). Postgres giữ nội dung, embedding và quyết định duyệt cạnh của quản trị viên.
+- **Thêm văn bản không phải nạp lại cả graph.** Chỉ văn bản có phần graph thay đổi mới được ghi lại (nạp lần đầu khoảng 18 giây, nạp lại khi không đổi 0,4 giây). Dẫn chiếu tới văn bản chưa có được giữ thành nút chờ và tự nối khi văn bản đó được thêm. Graph dựng lại được hoàn toàn từ corpus nên không cần sao lưu.
 - **Rẻ ở đâu làm ở đó.** Regex cho phần làm được bằng quy tắc; LLM nhỏ cho hiểu câu hỏi và viết câu trả lời; model lớn hơn chỉ khi kiểm chứng trích dẫn thất bại nhiều. Reranker được dùng lại cho bước kiểm chứng, không tốn thêm lệnh gọi LLM.
 - **Lõi RAG không biết gì về gói hay thanh toán**: toàn bộ xác thực, hạn mức, thanh toán là middleware trong `apps/api`.
 - **Tự làm xác thực** (PyJWT EdDSA + JWKS, refresh token xoay vòng, argon2id, TOTP) để thể hiện hiểu cơ chế. Sản phẩm thật nên cân nhắc dịch vụ có sẵn (Keycloak, Auth0, Clerk, Supabase Auth).
@@ -71,7 +71,7 @@ make corpus-real                # tải 111 văn bản từ vbpl.vn và dựng c
 make up-real                    # chạy stack với corpus thật -> http://localhost:3000
 ```
 
-Chi phí đo trên máy: khoảng $0,007 mỗi câu hỏi (gpt-5.4-mini, kể cả lần gọi lại bằng gpt-5.5). Chế độ không key (`LLM_PROVIDER=offline`) không gọi AI: chỉ trích nguyên văn khoản tìm được.
+Chi phí đo trên máy: khoảng $0,007 đến $0,014 mỗi câu hỏi qua hai lần đo (gpt-5.4-mini, kể cả lần gọi lại bằng gpt-5.5). Chế độ không key (`LLM_PROVIDER=offline`) không gọi AI: chỉ trích nguyên văn khoản tìm được.
 
 Kiểm thử E2E (Playwright, trình duyệt thật trên stack compose: đăng ký, hỏi đáp + nguồn, giới hạn tốc độ, nâng cấp mock,
 xuất PDF, 2FA, quên mật khẩu, chia sẻ, quản trị, mời thành viên, tài liệu riêng, ngày áp dụng):
@@ -121,19 +121,27 @@ Corpus demo trong `tests/fixtures/` gồm **đoạn trích rút gọn** Bộ lu�
 | Vận hành | Độ trễ p50/p95, chi phí mỗi câu hỏi |
 
 <!-- EVAL_TABLE_START -->
-**Corpus thật hiện tại** (87 văn bản thuộc 16 lĩnh vực, 25.933 chunk, 11.387 cạnh pháp lý và 57 cạnh chờ xác nhận), 111 câu hỏi **nháp** (`eval/datasets/golden_real.draft.jsonl`) + 9 câu ngoài phạm vi, đo **offline** bằng embedder `hashing` và reranker `lexical` giả lập — không phải model thật. Chi tiết: `eval/results/real_offline.md` (bản tiếng Anh, 26 câu: `eval/results/real_offline_en.md`).
+**Corpus thật hiện tại** (111 văn bản, 32.868 chunk, 18.455 cạnh pháp lý và 21 cạnh chờ duyệt), câu hỏi **nháp** do AI soạn, ngày 25/12/2026. Chi tiết: `eval/results/real_models.md`.
 
-| Cấu hình | Recall@10 | MRR | Recall nhiều bước | Chunk hết hiệu lực |
+| Bộ câu | Model | Recall@10 | MRR | Chunk hết hiệu lực |
 |---|---|---|---|---|
-| chỉ BM25 | 0.827 | 0.561 | 0.773 | 0 |
-| chỉ vector (giả lập) | 0.571 | 0.413 | 0.453 | 0 |
-| BM25 + vector (RRF) | 0.782 | 0.536 | 0.673 | 0 |
-| + rerank (lexical) | 0.805 | 0.609 | 0.733 | 0 |
-| + graph, + tra đích danh | **0.832** | **0.626** | 0.733 | 0 |
+| 134 câu tiếng Việt | bge-m3 + bge-reranker-v2-m3 | **0.966** | **0.859** | 0 |
+| 39 câu tiếng Anh | bge-m3 + bge-reranker-v2-m3 | 0.949 | 0.816 | 0 |
+| 134 câu tiếng Việt | giả lập offline | 0.853 | 0.647 | 0 |
+| 39 câu tiếng Anh | giả lập offline | 0.846 | 0.681 | 0 |
 
-- Trên corpus này graph có tác dụng: recall@10 0.805 → 0.832, MRR 0.609 → 0.626.
-- Từ chối đúng 0.000 ở bảng trên là do thang điểm lexical khác ngưỡng; không dùng số này để chỉnh ngưỡng production.
-- Chưa đo lại corpus 87 văn bản bằng model thật (bge-m3 + bge-reranker-v2-m3).
+- Từ chối khi thiếu căn cứ (tiếng Việt, model thật): từ chối đúng 0.739, từ chối nhầm 0.022.
+- Trên bộ câu này mở rộng theo graph làm Recall@10 giảm nhẹ so với chỉ rerank (0.974 → 0.966).
+
+**So với model không tìm kiếm, API thật** (44 câu có đáp án). Chi tiết và giới hạn: `eval/results/api_benchmark.md`.
+
+| | LexCite | gpt-5.4-mini | gpt-5.5 |
+|---|---|---|---|
+| Đúng hoàn toàn | **0.818** | 0.455 | 0.568 |
+| Mâu thuẫn với điều luật | **0.045** | 0.477 | 0.386 |
+| Trích điều không tồn tại hoặc hết hiệu lực | **0** | 0.159 | 0.159 |
+
+Giám khảo là LLM (gpt-5.5), nhãn lấy từ kho của LexCite, hai model kia không có tìm kiếm web. Số đo trước lần sửa graph và bộ lọc lĩnh vực gần nhất. Ở 8 câu tiếng Anh LexCite không hơn.
 
 **Model thật trên corpus cũ** (24 văn bản lao động + thuế TNCN, 4.672 chunk; BAAI/bge-m3 + BAAI/bge-reranker-v2-m3 chạy trên máy; 46 câu nháp + 9 câu ngoài phạm vi; ngày 16/12/2026). Chi tiết: `eval/results/real_models.md`.
 
@@ -149,12 +157,12 @@ Corpus demo trong `tests/fixtures/` gồm **đoạn trích rút gọn** Bộ lu�
 - Độ trễ trên Apple Silicon (MPS): embed câu hỏi 20 ms, tìm kiếm 4 ms, rerank 30 ứng viên 328 ms p50 / 355 ms p95.
 - Thí nghiệm giữ lại: mở rộng từ đời thường → thuật ngữ cho BM25 (BM25 0.801 → 0.866), bỏ cụm thời gian khỏi truy vấn rerank, giảm ứng viên rerank 50 → 30 (cùng chất lượng, nhanh hơn ~40%). Thí nghiệm bị loại: tăng trọng số tiêu đề Điều, giảm trọng số BM25 trong RRF, rút ngắn văn bản rerank.
 
-**Giới hạn của các con số:** bộ câu hỏi còn nhỏ và là bản nháp do AI soạn, chưa được người có chuyên môn rà soát; chưa đo phần sinh câu trả lời (độ chính xác trích dẫn, độ bám nguồn, chi phí mỗi câu) vì cần API key — chạy `python -m eval.run --corpus data/corpus.real.json --golden eval/datasets/golden_real.draft.jsonl --embedder st --reranker st --generate --judge`.
+**Giới hạn của các con số:** bộ câu hỏi còn nhỏ, do AI soạn và chưa được người có chuyên môn rà soát.
 
 Corpus demo (`data/corpus.json`, dùng cho CI và `make eval-gate`) nhỏ nên chỉ số gần như tuyệt đối; nó chỉ để chặn hồi quy.
 <!-- EVAL_TABLE_END -->
 
-**Việc cần làm tiếp:** rà soát và mở rộng bộ câu lên ~200 (150 có đáp án, 20 nhiều bước, 20 không có căn cứ, 10 hội thoại), chạy thêm `--generate --judge` với API key, kiểm tay 50 cạnh graph ngẫu nhiên và ghi độ chính xác vào đây.
+**Việc cần làm tiếp:** rà soát và mở rộng bộ câu lên ~200 (150 có đáp án, 20 nhiều bước, 20 không có căn cứ, 10 hội thoại), đo lại phần câu trả lời bằng `eval.compare_api` trên bản mới, kiểm tay 50 cạnh graph ngẫu nhiên và ghi độ chính xác vào đây.
 
 ## Chi phí
 

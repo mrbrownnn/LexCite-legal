@@ -125,7 +125,7 @@ async def load_corpus_to_postgres(corpus: Corpus, settings_or_dsn: Any, *, org_i
     """Upsert văn bản, chunk, và toàn văn Điều. Chạy lại an toàn (idempotent).
 
     - Chunk/Điều của văn bản được nạp lại mà không còn trong corpus mới sẽ bị xóa.
-    - Chỉ embed chunk mới hoặc có nội dung thay đổi (so md5 của embed_text), trừ khi reembed=True.
+    - Chỉ embed chunk mới hoặc có nội dung thay đổi (so md5 của breadcrumb + text), trừ khi reembed=True.
     Cạnh graph nạp riêng: core.store.neo4j_graph.Neo4jGraph.sync.
     Trả về số dòng đã ghi theo từng bảng.
     """
@@ -175,7 +175,7 @@ async def load_corpus_to_postgres(corpus: Corpus, settings_or_dsn: Any, *, org_i
                     org, ids,
                 )
                 existing = {r["chunk_id"]: r["h"] for r in rows}
-            need = [c for c in chunks if existing.get(c.chunk_id) != _md5(c.embed_text)]
+            need = [c for c in chunks if existing.get(c.chunk_id) != _md5(f"{c.breadcrumb}\n{c.text}")]
             vectors: dict[str, np.ndarray] = {}
             for i in range(0, len(need), batch_size):
                 part = need[i:i + batch_size]

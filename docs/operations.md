@@ -184,7 +184,7 @@ laptop mất hơn một giờ; embedder lúc nạp và lúc chạy API phải gi
 ### 5.2 Knowledge graph trên Neo4j
 
 Neo4j giữ cấu trúc văn bản và cạnh pháp lý (sửa đổi, thay thế, bãi bỏ, hướng dẫn, dẫn chiếu, định nghĩa); Postgres giữ
-nội dung, embedding và quyết định duyệt cạnh (`legal_edge_reviews`). Trên corpus 111 văn bản: 18.138 cạnh pháp lý và 25 cạnh
+nội dung, embedding và quyết định duyệt cạnh (`legal_edge_reviews`). Trên corpus 111 văn bản: 18.455 cạnh pháp lý và 21 cạnh
 chờ duyệt.
 
 | Biến | Ý nghĩa |
@@ -195,7 +195,7 @@ chờ duyệt.
 
 - **Nạp.** `CORPUS_SOURCE=file`: api đồng bộ graph lúc khởi động. `CORPUS_SOURCE=postgres`: `make prod-load-corpus` nạp cả
   Postgres và Neo4j; `/readyz` báo `graph=false` cho tới khi Neo4j có đủ mọi văn bản trong kho. Chỉ văn bản có phần graph
-  thay đổi mới được ghi lại. Đo trên laptop với corpus 111 văn bản: nạp lần đầu khoảng 14 giây, nạp lại khi không đổi 0,5 giây,
+  thay đổi mới được ghi lại. Đo trên laptop với corpus 111 văn bản: nạp lần đầu khoảng 18 giây, nạp lại khi không đổi 0,4 giây,
   truy vấn mở rộng p50 1,6 ms và p95 4,5 ms.
 - **Bộ nhớ.** Heap 512 MB và page cache 256 MB (`docker-compose.yml`); đo sau khi nạp corpus 111 văn bản, container dùng
   khoảng 0,9 GB. Production giới hạn 1,5 GB; corpus lớn hơn nhiều thì tăng cả heap, page cache và giới hạn này.

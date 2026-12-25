@@ -1,4 +1,92 @@
-# Kết quả đánh giá (2026-12-21)
+# Kết quả đánh giá (2026-12-25)
+
+Corpus: 111 văn bản, 32868 chunk. Bộ câu hỏi: 134 có đáp án, 23 không có căn cứ, 0 hội thoại. Embedder: st, reranker: st.
+
+## Tìm kiếm
+
+| Cấu hình | Recall@10 | MRR | Recall nhiều bước | Chunk hết hiệu lực |
+|---|---|---|---|---|
+| chỉ vector | 0.940 | 0.810 | 0.920 | 0 |
+| chỉ BM25 | 0.853 | 0.571 | 0.753 | 0 |
+| + BM25 (hybrid RRF) | 0.954 | 0.780 | 0.893 | 0 |
+| + rerank | 0.974 | 0.861 | 0.980 | 0 |
+| + graph | 0.966 | 0.859 | 0.980 | 0 |
+| + tra đích danh | 0.966 | 0.859 | 0.980 | 0 |
+| + định nghĩa (DINH_NGHIA) | 0.966 | 0.859 | 0.980 | 0 |
+
+Câu trượt ở cấu hình đầy đủ: r39 (một phần), r51, r66, r103, r106
+
+### Recall@10 theo lĩnh vực (cấu hình đầy đủ)
+
+| Lĩnh vực | Số câu | Recall@10 |
+|---|---|---|
+| bhxh | 8 | 0.875 |
+| dan_su | 5 | 1.000 |
+| dat_dai | 10 | 1.000 |
+| dau_tu | 5 | 1.000 |
+| dlcn | 5 | 1.000 |
+| doanh_nghiep | 5 | 1.000 |
+| giao_thong | 6 | 0.667 |
+| hon_nhan_gia_dinh | 5 | 1.000 |
+| kd_bds | 3 | 1.000 |
+| lao_dong | 26 | 1.000 |
+| nha_o | 8 | 1.000 |
+| ntd | 3 | 1.000 |
+| quan_ly_thue | 5 | 1.000 |
+| thue_gtgt | 4 | 0.750 |
+| thue_tncn | 19 | 0.974 |
+| thue_tndn | 3 | 1.000 |
+| thuong_mai | 7 | 1.000 |
+| viec_lam | 7 | 1.000 |
+
+## Từ chối khi thiếu căn cứ
+
+- Từ chối đúng (nhóm không có căn cứ): 0.739
+- Từ chối nhầm (nhóm có căn cứ): 0.022
+- Ngưỡng hiện tại: 0.5; ngưỡng gợi ý theo dữ liệu: 0.9024 (cân bằng); 0.1489 (không từ chối nhầm, từ chối đúng 0.609)
+
+## Độ trễ (máy hiện tại, không cache)
+
+| Bước | ms |
+|---|---|
+| bm25_plus_vector_search_p50_ms | 45 |
+| embed_query_p50_ms | 21 |
+| embed_query_p95_ms | 25 |
+| rerank_30_p50_ms | 346 |
+| rerank_30_p95_ms | 387 |
+
+_Thời gian chạy: 65.6s_
+
+## Tiếng Anh (39 câu có đáp án, 5 không có căn cứ)
+
+| Cấu hình | Recall@10 | MRR | Recall nhiều bước | Chunk hết hiệu lực |
+|---|---|---|---|---|
+| chỉ vector | 0.974 | 0.824 | – | 0 |
+| chỉ BM25 | 0.821 | 0.632 | – | 0 |
+| + BM25 (hybrid RRF) | 0.923 | 0.791 | – | 0 |
+| + rerank | 0.949 | 0.799 | – | 0 |
+| + graph | 0.949 | 0.799 | – | 0 |
+| + tra đích danh | 0.949 | 0.816 | – | 0 |
+| + định nghĩa (DINH_NGHIA) | 0.949 | 0.816 | – | 0 |
+
+Câu trượt ở cấu hình đầy đủ: re18, re24
+
+## So với trước
+
+| Bản đo | Recall@10 | MRR |
+|---|---|---|
+| 87 văn bản, 113 câu (21/12/2026) | 0.956 | 0.839 |
+| 111 văn bản, cùng 113 câu đó | 0.965 | 0.848 |
+| 111 văn bản, 134 câu, trước khi sửa graph | 0.970 | 0.861 |
+| 111 văn bản, 134 câu, bản hiện tại | 0.966 | 0.859 |
+
+- Mức giảm 0.970 → 0.966 là do r39: Điều 9 TT 111/2013 trước bị ghi nhầm là hết hiệu lực từ 2015, nay cạnh tranh với NQ 954/2020
+  cho câu hỏi về năm 2024.
+- Mở rộng theo graph làm Recall@10 giảm nhẹ so với chỉ rerank (0.974 → 0.966) trên bộ câu này.
+
+---
+
+# Lần đo trước (2026-12-21)
 
 Corpus: 87 văn bản, 25816 chunk. Bộ câu hỏi: 113 có đáp án, 23 không có căn cứ, 0 hội thoại. Embedder: st, reranker: st.
 
