@@ -149,3 +149,24 @@ def test_effective_plan_prepaid_grace():
     assert effective_plan(sub, now) == "pro"          # trong ân hạn
     assert effective_plan(sub | {"grace_until": now - timedelta(seconds=1)}, now) == "free"
     assert effective_plan(sub | {"provider": "vnpay", "status": "past_due", "grace_until": now - timedelta(1)}, now) == "free"
+
+
+def _mock_invoice(buyer: dict) -> dict:
+    return {"locale": "vi", "months": 1, "plan_name": "Pro", "invoice_number": "INV-1", "lookup_code": "LK1",
+            "reference_code": "REF1", "total_vnd": 100000, "buyer": buyer}
+
+
+def test_render_mock_invoice_escapes_buyer_fields():
+    """Trường người mua do người dùng nhập được thoát trước khi vào reportlab Paragraph: ký tự markup không làm
+    vỡ parser (ValueError -> 500) và không chèn được định dạng vào PDF."""
+    from apps.api.routes.billing_vn import render_mock_invoice
+
+    clean = render_mock_invoice(_mock_invoice({"company_name": "Acme Co", "name": "A", "tax_code": "0101"}))
+    assert clean.startswith(b"%PDF-")
+
+    # "<B>", "<font ...>" và "<" lẻ: trước khi sửa, reportlab ném ValueError khi build.
+    for buyer in ({"company_name": "Acme <B>Corp", "tax_code": "0101"},
+                  {"name": "a<b", "tax_code": "0101"},
+                  {"company_name": "<font color=\"red\">x</font>", "tax_code": "0101"}):
+        out = render_mock_invoice(_mock_invoice(buyer))
+        assert out.startswith(b"%PDF-")
