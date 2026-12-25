@@ -1,4 +1,4 @@
-# LexCite VN — Hỏi đáp pháp luật Việt Nam có dẫn nguồn
+# LexCite — Hỏi đáp pháp luật Việt Nam có dẫn nguồn
 
 [English](README.md) · **Tiếng Việt**
 

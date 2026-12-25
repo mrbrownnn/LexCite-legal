@@ -156,7 +156,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             telemetry.shutdown()
 
     docs = None if settings.is_prod else "/api/docs"
-    app = FastAPI(title="Hỏi Luật API", version="1.0", lifespan=lifespan, docs_url=docs, redoc_url=None,
+    app = FastAPI(title="LexCite API", version="1.0", lifespan=lifespan, docs_url=docs, redoc_url=None,
                   openapi_url=None if settings.is_prod else "/api/openapi.json")
     st = app.state
     st.settings = settings
