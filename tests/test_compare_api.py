@@ -69,7 +69,9 @@ def test_bootstrap_and_report_compare_only_complete_pairs():
     sc = {"provision_recall": 1, "article_recall": 1, "citation_precision": 1, "bad_citation": False, "keyword_hit": 1}
     rows = [{**base, "id": i, "system": s, "score": sc, "judge": {"correctness": c, "contradiction": False}}
             for i, s, c in (("a", "lexcite", 2), ("a", "plain_small", 0), ("b", "lexcite", 2))]
-    text = report({"rows": rows, "models": {"plain_small": "m", "plain_large": "l", "judge": "j"}, "today": "2026-12-25",
+    data = {"rows": rows, "models": {"plain_small": "m", "plain_large": "l", "judge": "j"}, "today": "2026-12-25",
                    "corpus": {"docs": 1, "chunks": 1}, "spent_usd": 0, "spent_by": {}, "skipped": ["b/plain_small"],
-                   "failed": []})
+                   "failed": []}
+    text = report(data)
     assert "Tất cả: 1 câu có đáp án" in text and "| 1.000 | 0.000 | +1.000" in text
+    assert "+1.000" not in report(data, exclude=("a",))

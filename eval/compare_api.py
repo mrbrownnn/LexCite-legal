@@ -261,6 +261,7 @@ async def run(args) -> int:
     today, all_items = date.fromisoformat(args.today), items()
     ids = json.loads(args.selection.read_text(encoding="utf-8"))["ids"]
     ids = args.ids.split(",") if args.ids else ids
+    ids = sorted(ids, key=lambda i: _digest("order", i))  # hết ngân sách giữa chừng thì phần thiếu là ngẫu nhiên
     judge_model = args.judge_model or llm.fallback_model
     models = {"plain_small": llm.small_model, "plain_large": llm.fallback_model}
     old = {}
@@ -309,17 +310,19 @@ async def run(args) -> int:
                 failed.append(f"{qid}/{system}: {type(exc).__name__}")
 
     systems = args.systems.split(",")
+    def snapshot() -> dict:
+        return {"today": args.today, "corpus": {"docs": len(corpus.docs), "chunks": len(corpus.chunks)},
+                "models": {**models, "judge": judge_model}, "retrieval": [args.embedder, args.reranker],
+                "spent_usd": round(budget.spent, 4), "spent_by": {k: round(v, 4) for k, v in budget.by.items()},
+                "skipped": skipped, "failed": failed, "rows": sorted(rows, key=lambda r: (r["id"], r["system"]))}
+
+    args.out.parent.mkdir(parents=True, exist_ok=True)
     # Mỗi câu chạy đủ các hệ rồi mới sang câu sau: hết ngân sách giữa chừng vẫn so được theo cặp.
     for start in range(0, len(ids), args.concurrency):
         await asyncio.gather(*(one(q, s) for q in ids[start:start + args.concurrency] for s in systems))
+        args.out.write_text(json.dumps(snapshot(), ensure_ascii=False, indent=1), encoding="utf-8")
         print(f"{min(start + args.concurrency, len(ids))}/{len(ids)} ${budget.spent:.3f}", file=sys.stderr, flush=True)
-    rows.sort(key=lambda r: (r["id"], r["system"]))
-    out = {"today": args.today, "corpus": {"docs": len(corpus.docs), "chunks": len(corpus.chunks)},
-           "models": {**models, "judge": judge_model}, "retrieval": [args.embedder, args.reranker],
-           "spent_usd": round(budget.spent, 4), "spent_by": {k: round(v, 4) for k, v in budget.by.items()},
-           "skipped": skipped, "failed": failed, "rows": rows}
-    args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
+    out = snapshot()
     print(report(out))
     return 0
 
@@ -356,8 +359,9 @@ def bootstrap_diff(a: list[float], b: list[float], n: int = 4000, seed: int = 7)
     return means[int(0.025 * n)], means[int(0.975 * n) - 1]
 
 
-def report(data: dict) -> str:
-    by = {(r["id"], r["system"]): r for r in data["rows"]}
+def report(data: dict, exclude: tuple[str, ...] = ()) -> str:
+    """exclude: bỏ các câu có nhãn đã lỗi thời (báo cáo cả hai bản, có và không loại)."""
+    by = {(r["id"], r["system"]): r for r in data["rows"] if r["id"] not in exclude}
     systems = [s for s in SYSTEMS if any(k[1] == s for k in by)]
     complete = [i for i in dict.fromkeys(k[0] for k in by) if all((i, s) in by for s in systems)]
     names = {"lexcite": "LexCite", **{s: f"{data['models'][s]} không tìm kiếm" for s in SYSTEMS[1:]}}
@@ -424,9 +428,10 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--out", type=Path, default=ROOT / "results" / "api_benchmark.json")
     p = sub.add_parser("report")
     p.add_argument("file", type=Path)
+    p.add_argument("--exclude", default="", help="các câu bỏ khỏi báo cáo (nhãn lỗi thời), phân cách bằng dấu phẩy")
     args = ap.parse_args(argv)
     if args.cmd == "report":
-        print(report(json.loads(args.file.read_text(encoding="utf-8"))))
+        print(report(json.loads(args.file.read_text(encoding="utf-8")), tuple(filter(None, args.exclude.split(",")))))
         return 0
     if args.cmd == "run":
         return asyncio.run(run(args))
