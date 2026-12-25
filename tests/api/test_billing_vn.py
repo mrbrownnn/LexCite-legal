@@ -292,6 +292,9 @@ async def test_prepaid_expiry_grace_downgrade_and_reminders(app, client):
     assert (await client.get("/api/v1/me", headers=u["h"])).json()["org"]["plan"] == "pro"
 
     db, email = app.state.db, app.state.email
+    # Hóa đơn (kèm email) phát hành ở tác vụ nền sau khi trả tiền: chờ xong rồi mới đếm email nhắc gia hạn.
+    if app.state.background:
+        await asyncio.wait(app.state.background, timeout=30)
     before = len(email.outbox)
     async with db.system_tx() as conn:
         await conn.execute("UPDATE subscriptions SET current_period_end = now() + interval '6 days 12 hours', "
