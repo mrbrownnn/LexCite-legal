@@ -133,7 +133,7 @@ async def test_review_is_rolled_back_when_neo4j_fails(app, client, neo4j_graph, 
         m.setattr(app.state.rag.graph, "apply_reviews", broken)
         async with httpx.AsyncClient(transport=transport, base_url="http://test") as c:
             r = await c.post(REVIEW, headers=h, json=body(UNSURE, True))
-    assert r.status_code == 500 and r.json()["error"] == "internal_error"
+    assert r.status_code == 503 and r.json()["error"] == "service_unavailable"
     assert await reviews(app) == 0
     async with app.state.db.system_tx() as conn:
         assert await conn.fetchval("SELECT count(*) FROM audit_log WHERE action = 'graph_edge_review' "
