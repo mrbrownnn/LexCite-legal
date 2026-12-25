@@ -75,7 +75,7 @@ def short_text(c: Chunk) -> str:
     """Tên văn bản + tiêu đề Điều + nội dung (bỏ Chương/Mục trong breadcrumb)."""
     parts = c.breadcrumb.split(" › ")
     keep = [parts[0]] + [p for p in parts[1:] if p.startswith(("Điều ", "Khoản ", "Điểm "))] if parts else []
-    return f"{' › '.join(keep)}\n{c.text}"
+    return f"{' › '.join(keep)}\n{c.search_text}"
 
 
 def rerank(reranker: Reranker, query: str, candidates: list[ScoredChunk], top_k: int = 8, *,

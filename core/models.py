@@ -1,6 +1,7 @@
 """Kiểu dữ liệu dùng chung cho lõi RAG."""
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from datetime import date
 from enum import StrEnum
@@ -124,6 +125,9 @@ class Node:
             yield from c.walk()
 
 
+RE_VALIDITY_NOTE = re.compile(r"\n?^\[Lưu ý hiệu lực: .*\]$", re.MULTILINE)
+
+
 @dataclass
 class Chunk:
     """Đơn vị tìm kiếm (Khoản/Điểm) — trỏ về Điều cha để đưa vào model."""
@@ -146,8 +150,14 @@ class Chunk:
 
     @property
     def embed_text(self) -> str:
-        """Chuỗi để embed / index: đường dẫn ngữ cảnh + nội dung."""
-        return f"{self.breadcrumb}\n{self.text}"
+        """Chuỗi để embed / index / rerank: đường dẫn ngữ cảnh + nội dung."""
+        return f"{self.breadcrumb}\n{self.search_text}"
+
+    @property
+    def search_text(self) -> str:
+        """Nội dung không kèm lưu ý hiệu lực do hệ thống thêm: lưu ý trích câu của điều khoản khác, để nguyên thì nhiều
+        khoản mang cùng câu đó sẽ lấn át chính điều khoản gốc khi tìm."""
+        return RE_VALIDITY_NOTE.sub("", self.text)
 
     def is_valid_at(self, as_of: date) -> bool:
         if self.valid_from and as_of < self.valid_from:

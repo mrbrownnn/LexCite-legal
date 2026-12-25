@@ -4,9 +4,10 @@ from datetime import date
 import pytest
 
 from core.corpus import Corpus
-from core.graph.effective_dates import expiry_exceptions, part_effects
+from core.graph.effective_dates import NOTE, expiry_exceptions, part_effects
 from core.graph.validity import validity_code
-from core.models import DocType, Document
+from core.models import Chunk, DocType, Document
+from core.retrieval.rerank import short_text
 
 DOC = "41/2098/QH99"
 
@@ -187,3 +188,14 @@ def test_chapter_ends_with_the_decrees_it_names():
     assert [(p.node_id, p.when, p.kind, p.sure) for p in pe] == [("54/2026/NĐ-CP:CV", date(2027, 3, 1), "end", False)]
     days = {"140/2025/NĐ-CP": date(2027, 3, 1), "144/2025/NĐ-CP": date(2028, 1, 1)}
     assert not part_effects("54/2026/NĐ-CP", line, "41", event_date=lambda ev: next(d for k, d in days.items() if k in ev))
+
+
+def test_notes_stay_out_of_search_text():
+    """Lưu ý hiệu lực hiện cho người đọc và model, nhưng không tham gia tìm kiếm và xếp hạng."""
+    text = "2. Việc giao đất theo quy định hiện hành."
+    note = f"{NOTE} toàn bộ nội dung trên chỉ được thực hiện đến hết ngày 01/05/2031. “Khoản 3 [cũ]”.]"
+    c = Chunk("a:D1:K2", "a:D1:K2", "a", "a:D1", f"{text}\n{note}", "Luật A", "Khoản 2 Điều 1")
+    assert note in c.text
+    assert c.search_text == text and c.embed_text == f"Luật A\n{text}" and "Lưu ý" not in short_text(c)
+    c.text = "Nội dung thường [Lưu ý hiệu lực: giữa dòng] còn nguyên."
+    assert c.search_text == c.text
