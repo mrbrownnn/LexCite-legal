@@ -117,3 +117,16 @@ def test_prod_rejects_default_neo4j_password(monkeypatch, password):
         Settings(ENV="prod", **base, **chosen).check_runtime()
     Settings(ENV="dev", **base, **chosen).check_runtime()  # dev dùng được mật khẩu mặc định của compose
     Settings(ENV="prod", **base, NEO4J_PASSWORD="mat-khau-rieng-dai").check_runtime()
+
+
+def test_migrate_refuses_invalid_config_before_touching_schema(monkeypatch):
+    """Thiếu Neo4j thì dừng trước migration: 014 xóa bảng cạnh mà bản cũ còn đọc."""
+    from apps.api import migrate as m
+
+    called = []
+    monkeypatch.setattr(m, "get_settings", lambda: Settings(_env_file=None, CORPUS_SOURCE="postgres",
+                                                            GRAPH_STORE="memory"))
+    monkeypatch.setattr(m, "migrate", lambda dsn: called.append(dsn))
+    with pytest.raises(RuntimeError, match="GRAPH_STORE"):
+        m.main()
+    assert not called
