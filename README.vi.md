@@ -146,6 +146,10 @@ Corpus demo (`data/corpus.json`, dùng cho CI và `make eval-gate`) nhỏ nên c
 
 Mỗi câu hỏi ghi token vào/ra, model và chi phí vào `usage_events` (xem trang quản trị). Với model nhỏ, một câu hỏi điển hình gồm 1 lệnh gọi hiểu câu hỏi + 1 lệnh gọi trả lời (~6 Điều ngữ cảnh). Con số thật: _chưa đo — điền sau khi chạy `make eval` với `--generate`_.
 
+## Giấy phép
+
+[AGPL-3.0](LICENSE): được dùng, đọc và sửa mã tự do; nếu chạy bản đã sửa thành dịch vụ qua mạng thì phải công khai mã nguồn của bản sửa theo cùng giấy phép.
+
 ## Lưu ý pháp lý
 
 Câu trả lời là **thông tin tham khảo, không thay thế tư vấn pháp lý**. Điều khoản sử dụng, chính sách quyền riêng tư và quy trình bảo vệ dữ liệu cá nhân (Nghị định 13/2023/NĐ-CP) trong repo là bản nháp, cần người có chuyên môn rà soát trước khi thu tiền thật.

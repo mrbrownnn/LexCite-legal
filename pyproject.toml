@@ -2,6 +2,7 @@
 name = "legal-rag"
 version = "0.1.0"
 description = "Hỏi đáp pháp luật Việt Nam có dẫn nguồn (RAG + knowledge graph + SaaS)"
+license = "AGPL-3.0-only"
 requires-python = ">=3.12"
 dependencies = [
     "anthropic>=1.0",

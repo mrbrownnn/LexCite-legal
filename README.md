@@ -10,6 +10,7 @@
 ![Python](https://img.shields.io/badge/python-3.12-3776AB?logo=python&logoColor=white)
 ![Next.js](https://img.shields.io/badge/Next.js-App_Router-000?logo=nextdotjs)
 ![Postgres](https://img.shields.io/badge/Postgres-pgvector-4169E1?logo=postgresql&logoColor=white)
+[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)
 ![Runs offline](https://img.shields.io/badge/demo-runs_without_an_API_key-16795c)
 
 [English](README.md) · [Tiếng Việt](README.vi.md)
@@ -153,6 +154,10 @@ make e2e       # Playwright against the compose stack
 - [ ] Split effective dates within one document
 
 Contributions are welcome, especially legal review of the evaluation set and new domains. Open an issue first for larger changes.
+
+## License
+
+[AGPL-3.0](LICENSE). You can use, study and modify the code freely. If you run a modified version as a network service, you must publish your changes under the same license. For a commercial license without these obligations, open an issue.
 
 ## Disclaimer
 
