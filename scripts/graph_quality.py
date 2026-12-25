@@ -205,8 +205,8 @@ CHECKS: list[tuple[str, str, str]] = [
     ("version_interval", ("Phiên bản có khoảng hiệu lực hợp lệ (0 ngày chỉ khi một văn bản khác sửa đúng ngày phiên bản đó "
                           "bắt đầu, tức nội dung chưa từng được áp dụng)"),
      ("MATCH (v:Version) WITH v, v.valid_from > v.valid_to OR (v.valid_from = v.valid_to AND NOT EXISTS { "
-      "MATCH (s:Node)-[:SUA_DOI_BO_SUNG|BAI_BO|THAY_THE]->(t:Node {doc_id: v.doc_id}) WHERE s.doc_id <> v.source_doc_id "
-      "AND (v.provision_id = t.id OR v.provision_id STARTS WITH t.id + ':' OR t.id STARTS WITH v.provision_id + ':') }) AS x "
+      "MATCH (s:Node)-[:SUA_DOI_BO_SUNG|BAI_BO|THAY_THE]->(t:Node) WHERE s.doc_id <> v.source_doc_id "
+      "AND split(t.id, ':')[0] = v.doc_id AND (v.provision_id = t.id OR v.provision_id STARTS WITH t.id + ':' OR t.id STARTS WITH v.provision_id + ':') }) AS x "
       "RETURN sum(CASE WHEN x THEN 1 ELSE 0 END) AS bad, count(*) AS total, collect(CASE WHEN x THEN v.id END)[..5] AS sample")),
     ("version_gap", "Chuỗi phiên bản của một điều khoản liền nhau, trừ khi bị bãi bỏ ở giữa",
      (f"MATCH (p:Provision)<-[:PHIEN_BAN_CUA]-(v:Version) WITH p, v ORDER BY {_FROM.format(v='v')}, {_TO.format(v='v')} "
