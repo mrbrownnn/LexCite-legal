@@ -13,6 +13,7 @@ from dataclasses import asdict, dataclass, field
 from datetime import date, timedelta
 from pathlib import Path
 
+from core.graph.effective_dates import NOTE
 from core.ingest.chunk import build_chunks
 from core.ingest.parse_structure import parse_text
 from core.models import Chunk, DocType, Document, Edge, EdgeType, ValidityStatus
@@ -192,7 +193,9 @@ class Corpus:
         """
         ids = self._by_dieu.get(chunk.dieu_id, [])
         members = [self.chunks[i] for i in ids]
-        changed = any(m.amended_by or m.source_doc_id != m.doc_id for m in members)
+        # Khoản có ngày hiệu lực riêng hoặc kèm lưu ý hiệu lực cũng phải ghép lại, dù Điều chưa từng bị sửa.
+        changed = (any(m.amended_by or m.source_doc_id != m.doc_id or NOTE in m.text for m in members)
+                   or len({(m.valid_from, m.valid_to) for m in members}) > 1)
         if not changed or as_of is None:
             return self.articles.get(chunk.dieu_id) or chunk.text
         valid = sorted((m for m in members if m.is_valid_at(as_of)), key=lambda m: _natural_key(m.provision_id))
@@ -203,10 +206,13 @@ class Corpus:
                 header = v.split("\n", 1)[0]
                 break
         lines = [header] if header else []
+        # Lưu ý chung cho cả Điều (Chương có thời hạn): chỉ ghi một lần ở cuối.
+        shared = [ln for ln in (valid[0].text.splitlines() if len(valid) > 1 else [])
+                  if ln.startswith(NOTE) and all(ln in m.text for m in valid)]
         for m in valid:
             note = f" (được sửa đổi, bổ sung bởi văn bản số {m.source_doc_id})" if m.source_doc_id != m.doc_id else ""
-            lines.append(m.text + note)
-        return "\n".join(lines) or chunk.text
+            lines.append("\n".join(ln for ln in m.text.splitlines() if ln not in shared) + note if shared else m.text + note)
+        return "\n".join([*lines, *shared]) or chunk.text
 
     def valid_chunks(self, as_of: date) -> list[Chunk]:
         return [c for c in self.chunks.values() if c.is_valid_at(as_of)]
