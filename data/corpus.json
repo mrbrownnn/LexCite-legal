@@ -16,8 +16,7 @@
     "BLLĐ",
     "BLLĐ 2019",
     "Bộ luật Lao động 2019"
-   ],
-   "extra": {}
+   ]
   },
   {
    "doc_id": "01/2090/QH99",
@@ -31,8 +30,7 @@
    "legal_field": "mau",
    "source_url": "",
    "ocr": false,
-   "aliases": [],
-   "extra": {}
+   "aliases": []
   },
   {
    "doc_id": "02/2094/QH99",
@@ -46,8 +44,7 @@
    "legal_field": "mau",
    "source_url": "",
    "ocr": false,
-   "aliases": [],
-   "extra": {}
+   "aliases": []
   },
   {
    "doc_id": "03/2091/NĐ-CP",
@@ -61,8 +58,7 @@
    "legal_field": "mau",
    "source_url": "",
    "ocr": false,
-   "aliases": [],
-   "extra": {}
+   "aliases": []
   }
  ],
  "chunks": [
@@ -81,8 +77,7 @@
    "kind": "provision",
    "legal_field": "lao_dong",
    "rank": 1,
-   "ocr": false,
-   "injection_score": 0.0
+   "ocr": false
   },
   {
    "chunk_id": "45/2019/QH14:D3:K1",
@@ -99,8 +94,7 @@
    "kind": "provision",
    "legal_field": "lao_dong",
    "rank": 1,
-   "ocr": false,
-   "injection_score": 0.0
+   "ocr": false
   },
   {
    "chunk_id": "45/2019/QH14:D3:K2",
@@ -117,8 +111,7 @@
    "kind": "provision",
    "legal_field": "lao_dong",
    "rank": 1,
-   "ocr": false,
-   "injection_score": 0.0
+   "ocr": false
   },
   {
    "chunk_id": "45/2019/QH14:D35:K1",
@@ -135,8 +128,7 @@
    "kind": "provision",
    "legal_field": "lao_dong",
    "rank": 1,
-   "ocr": false,
-   "injection_score": 0.0
+   "ocr": false
   },
   {
    "chunk_id": "45/2019/QH14:D35:K2",
@@ -153,8 +145,7 @@
    "kind": "provision",
    "legal_field": "lao_dong",
    "rank": 1,
-   "ocr": false,
-   "injection_score": 0.0
+   "ocr": false
   },
   {
    "chunk_id": "45/2019/QH14:D105:K1",
@@ -171,8 +162,7 @@
    "kind": "provision",
    "legal_field": "lao_dong",
    "rank": 1,
-   "ocr": false,
-   "injection_score": 0.0
+   "ocr": false
   },
   {
    "chunk_id": "45/2019/QH14:D105:K2",
@@ -189,8 +179,7 @@
    "kind": "provision",
    "legal_field": "lao_dong",
    "rank": 1,
-   "ocr": false,
-   "injection_score": 0.0
+   "ocr": false
   },
   {
    "chunk_id": "45/2019/QH14:D105:K3",
@@ -207,8 +196,7 @@
    "kind": "provision",
    "legal_field": "lao_dong",
    "rank": 1,
-   "ocr": false,
-   "injection_score": 0.0
+   "ocr": false
   },
   {
    "chunk_id": "45/2019/QH14:D220:K1",
@@ -225,8 +213,7 @@
    "kind": "provision",
    "legal_field": "lao_dong",
    "rank": 1,
-   "ocr": false,
-   "injection_score": 0.0
+   "ocr": false
   },
   {
    "chunk_id": "01/2090/QH99:D1",
@@ -243,8 +230,7 @@
    "kind": "provision",
    "legal_field": "mau",
    "rank": 1,
-   "ocr": false,
-   "injection_score": 0.0
+   "ocr": false
   },
   {
    "chunk_id": "01/2090/QH99:D2:K1",
@@ -263,8 +249,7 @@
    "kind": "provision",
    "legal_field": "mau",
    "rank": 1,
-   "ocr": false,
-   "injection_score": 0.0
+   "ocr": false
   },
   {
    "chunk_id": "01/2090/QH99:D2:K2",
@@ -281,8 +266,7 @@
    "kind": "provision",
    "legal_field": "mau",
    "rank": 1,
-   "ocr": false,
-   "injection_score": 0.0
+   "ocr": false
   },
   {
    "chunk_id": "01/2090/QH99:D2:K3",
@@ -299,8 +283,7 @@
    "kind": "provision",
    "legal_field": "mau",
    "rank": 1,
-   "ocr": false,
-   "injection_score": 0.0
+   "ocr": false
   },
   {
    "chunk_id": "01/2090/QH99:D3",
@@ -319,8 +302,7 @@
    "kind": "provision",
    "legal_field": "mau",
    "rank": 1,
-   "ocr": false,
-   "injection_score": 0.0
+   "ocr": false
   },
   {
    "chunk_id": "01/2090/QH99:D4",
@@ -337,8 +319,7 @@
    "kind": "provision",
    "legal_field": "mau",
    "rank": 1,
-   "ocr": false,
-   "injection_score": 0.0
+   "ocr": false
   },
   {
    "chunk_id": "02/2094/QH99:D1:K1",
@@ -355,8 +336,7 @@
    "kind": "provision",
    "legal_field": "mau",
    "rank": 1,
-   "ocr": false,
-   "injection_score": 0.0
+   "ocr": false
   },
   {
    "chunk_id": "02/2094/QH99:D1:K2",
@@ -373,8 +353,7 @@
    "kind": "provision",
    "legal_field": "mau",
    "rank": 1,
-   "ocr": false,
-   "injection_score": 0.0
+   "ocr": false
   },
   {
    "chunk_id": "02/2094/QH99:D2",
@@ -391,8 +370,7 @@
    "kind": "provision",
    "legal_field": "mau",
    "rank": 1,
-   "ocr": false,
-   "injection_score": 0.0
+   "ocr": false
   },
   {
    "chunk_id": "03/2091/NĐ-CP:D1",
@@ -409,8 +387,7 @@
    "kind": "provision",
    "legal_field": "mau",
    "rank": 3,
-   "ocr": false,
-   "injection_score": 0.0
+   "ocr": false
   },
   {
    "chunk_id": "03/2091/NĐ-CP:D2",
@@ -427,8 +404,7 @@
    "kind": "provision",
    "legal_field": "mau",
    "rank": 3,
-   "ocr": false,
-   "injection_score": 0.0
+   "ocr": false
   },
   {
    "chunk_id": "03/2091/NĐ-CP:D3:K1",
@@ -445,8 +421,7 @@
    "kind": "provision",
    "legal_field": "mau",
    "rank": 3,
-   "ocr": false,
-   "injection_score": 0.0
+   "ocr": false
   },
   {
    "chunk_id": "03/2091/NĐ-CP:D3:K2",
@@ -463,8 +438,7 @@
    "kind": "provision",
    "legal_field": "mau",
    "rank": 3,
-   "ocr": false,
-   "injection_score": 0.0
+   "ocr": false
   },
   {
    "chunk_id": "01/2090/QH99:D2:K1@02/2094/QH99",
@@ -481,8 +455,7 @@
    "kind": "provision",
    "legal_field": "mau",
    "rank": 1,
-   "ocr": false,
-   "injection_score": 0.0
+   "ocr": false
   }
  ],
  "articles": {

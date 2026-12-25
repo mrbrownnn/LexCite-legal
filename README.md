@@ -6,7 +6,7 @@
 
 **An open-source legal RAG that cites the Article, Clause and Point it relies on,<br>checks every citation against the text in force, and refuses when it has no basis.**
 
-[![CI](https://github.com/mrbrownnn/legal/actions/workflows/ci.yml/badge.svg)](https://github.com/mrbrownnn/legal/actions/workflows/ci.yml)
+[![CI](https://github.com/mrbrownnn/LexCite-legal/actions/workflows/ci.yml/badge.svg)](https://github.com/mrbrownnn/LexCite-legal/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.12-3776AB?logo=python&logoColor=white)
 ![Next.js](https://img.shields.io/badge/Next.js-App_Router-000?logo=nextdotjs)
 ![Postgres](https://img.shields.io/badge/Postgres-pgvector-4169E1?logo=postgresql&logoColor=white)
