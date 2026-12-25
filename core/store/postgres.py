@@ -1,7 +1,7 @@
-"""Kho văn bản trên Postgres: nạp Corpus, tìm kiếm lai (full-text + pgvector), graph bằng recursive CTE.
+"""Kho văn bản trên Postgres: nạp Corpus, tìm kiếm lai (full-text + pgvector). Cạnh graph ở Neo4j (neo4j_graph.py).
 
 Bảng (db/migrations/001_init.sql): legal_documents, legal_chunks (tokens + tsv sinh tự động,
-embedding vector(1024)), legal_articles, legal_edges. Kho công khai có org_id NULL; tài liệu riêng
+embedding vector(1024)), legal_articles. Kho công khai có org_id NULL; tài liệu riêng
 của tổ chức có org_id.
 
 Embedding:
@@ -28,7 +28,7 @@ from typing import Any
 import numpy as np
 
 from core.corpus import Corpus
-from core.models import Chunk, DocType, Document, Edge, EdgeType, ScoredChunk, ValidityStatus
+from core.models import Chunk, DocType, Document, ScoredChunk, ValidityStatus
 from core.retrieval.dense import Embedder, HashingEmbedder, TEIEmbedder
 from core.retrieval.fusion import rrf
 from core.retrieval.search import SearchFilters
@@ -37,7 +37,6 @@ from core.text.normalize import word_tokenize
 EMBED_DIM = 1024
 _NULL_ORG = "00000000-0000-0000-0000-000000000000"
 _ORG_KEY = f"COALESCE(org_id, '{_NULL_ORG}'::uuid)"
-AMEND_TYPES = (EdgeType.SUA_DOI_BO_SUNG, EdgeType.THAY_THE, EdgeType.BAI_BO)
 
 
 # ---------------------------------------------------------------- cấu hình / kết nối
@@ -123,11 +122,11 @@ def tokens_for(text: str) -> str:
 async def load_corpus_to_postgres(corpus: Corpus, settings_or_dsn: Any, *, org_id: str | uuid.UUID | None = None,
                                   embedder: Embedder | None = None, pool=None, reembed: bool = False,
                                   batch_size: int = 64) -> dict[str, int]:
-    """Upsert văn bản, chunk, toàn văn Điều và cạnh graph. Chạy lại an toàn (idempotent).
+    """Upsert văn bản, chunk, và toàn văn Điều. Chạy lại an toàn (idempotent).
 
     - Chunk/Điều của văn bản được nạp lại mà không còn trong corpus mới sẽ bị xóa.
     - Chỉ embed chunk mới hoặc có nội dung thay đổi (so md5 của embed_text), trừ khi reembed=True.
-    - Cạnh graph chỉ nạp cho kho công khai (org_id None); cạnh có đích chưa xác định ("?...") bị bỏ qua.
+    Cạnh graph nạp riêng: core.store.neo4j_graph.Neo4jGraph.sync.
     Trả về số dòng đã ghi theo từng bảng.
     """
     org = _uuid(org_id)
@@ -135,7 +134,7 @@ async def load_corpus_to_postgres(corpus: Corpus, settings_or_dsn: Any, *, org_i
     own_pool = pool is None
     if own_pool:
         pool = await create_pool(settings_or_dsn, max_size=2)
-    stats = {"documents": 0, "chunks": 0, "embedded": 0, "articles": 0, "edges": 0, "deleted_chunks": 0}
+    stats = {"documents": 0, "chunks": 0, "embedded": 0, "articles": 0, "deleted_chunks": 0}
     try:
         async with pool.acquire() as con, con.transaction():
             await con.execute("SELECT set_config('app.bypass_rls', 'on', true)")
@@ -216,36 +215,6 @@ async def load_corpus_to_postgres(corpus: Corpus, settings_or_dsn: Any, *, org_i
                 [(k, org, v) for k, v in corpus.articles.items()],
             )
             stats["articles"] = len(art_ids)
-
-            # 4. Cạnh graph (bảng chung, chỉ kho công khai)
-            if org is None:
-                edges = [e for e in dict.fromkeys(corpus.edges) if not e.dst.startswith("?")]
-                sure = {(e.src, e.dst, e.type) for e in edges}
-                # Cạnh chưa chắc chắn (uncertain = true) cũng lưu để duyệt tay ở trang quản trị (legal_edge_reviews).
-                unsure = [e for e in dict.fromkeys(corpus.uncertain_edges)
-                          if not e.dst.startswith("?") and (e.src, e.dst, e.type) not in sure]
-                unsure = list({(e.src, e.dst, e.type): e for e in unsure}.values())
-                keys = [f"{e.src}\x1f{e.dst}\x1f{e.type}" for e in edges + unsure]
-                await con.execute(
-                    "DELETE FROM legal_edges WHERE split_part(src, ':', 1) = ANY($1::text[]) "
-                    "AND (src || chr(31) || dst || chr(31) || type) <> ALL($2::text[])",
-                    doc_ids, keys,
-                )
-                await con.executemany(
-                    """INSERT INTO legal_edges (src, dst, type, evidence, confidence, method, uncertain)
-                       VALUES ($1,$2,$3,$4,$5,$6,$7)
-                       ON CONFLICT (src, dst, type) DO UPDATE SET evidence=EXCLUDED.evidence,
-                           confidence=EXCLUDED.confidence, method=EXCLUDED.method, uncertain=EXCLUDED.uncertain""",
-                    [(e.src, e.dst, str(e.type), e.evidence, float(e.confidence), e.method, flag)
-                     for flag, group in ((False, edges), (True, unsure)) for e in group],
-                )
-                if await con.fetchval("SELECT to_regclass('legal_edge_reviews') IS NOT NULL"):
-                    await con.execute(
-                        "UPDATE legal_edges e SET verified = r.verified FROM legal_edge_reviews r "
-                        "WHERE e.src = r.src AND e.dst = r.dst AND e.type = r.type "
-                        "AND e.verified IS DISTINCT FROM r.verified")
-                stats["edges"] = len(edges)
-                stats["uncertain_edges"] = len(unsure)
     finally:
         if own_pool:
             await pool.close()
@@ -254,7 +223,7 @@ async def load_corpus_to_postgres(corpus: Corpus, settings_or_dsn: Any, *, org_i
 
 async def delete_documents(settings_or_dsn: Any, doc_ids: Sequence[str], *, org_id: str | uuid.UUID | None = None,
                            pool=None) -> int:
-    """Xóa hẳn văn bản (và chunk, Điều, cạnh xuất phát từ nó) khỏi kho — dùng khi văn bản bị gỡ khỏi manifest."""
+    """Xóa hẳn văn bản (và chunk, Điều) khỏi kho — dùng khi văn bản bị gỡ khỏi manifest."""
     if not doc_ids:
         return 0
     org = _uuid(org_id)
@@ -269,8 +238,6 @@ async def delete_documents(settings_or_dsn: Any, doc_ids: Sequence[str], *, org_
                               org, ids)
             await con.execute("DELETE FROM legal_articles WHERE org_id IS NOT DISTINCT FROM $1 "
                               "AND split_part(dieu_id, ':', 1) = ANY($2::text[])", org, ids)
-            if org is None:
-                await con.execute("DELETE FROM legal_edges WHERE split_part(src, ':', 1) = ANY($1::text[])", ids)
             res = await con.execute("DELETE FROM legal_documents WHERE org_id IS NOT DISTINCT FROM $1 "
                                     "AND doc_id = ANY($2::text[])", org, ids)
             return int(res.split()[-1])
@@ -300,13 +267,8 @@ def _row_to_chunk(r) -> Chunk:
     )
 
 
-def _row_to_edge(r) -> Edge:
-    return Edge(r["src"], r["dst"], EdgeType(r["type"]), evidence=r["evidence"], confidence=float(r["confidence"]),
-                method=r["method"])
-
-
 async def load_corpus_from_postgres(pool, *, org_id: str | uuid.UUID | None = None) -> Corpus:
-    """Dựng lại Corpus trong bộ nhớ (kho công khai, hoặc chỉ tài liệu của một tổ chức nếu có org_id)."""
+    """Dựng lại Corpus trong bộ nhớ (kho công khai, hoặc chỉ tài liệu của một tổ chức nếu có org_id). Không có cạnh."""
     org = _uuid(org_id)
     c = Corpus()
     async with pool.acquire() as con, con.transaction():
@@ -325,13 +287,6 @@ async def load_corpus_from_postgres(pool, *, org_id: str | uuid.UUID | None = No
             c._put_chunk(_row_to_chunk(r))
         c.articles = {r["dieu_id"]: r["text"] for r in await con.fetch(
             "SELECT dieu_id, text FROM legal_articles WHERE org_id IS NOT DISTINCT FROM $1", org)}
-        if org is None:
-            rows = await con.fetch("SELECT * FROM legal_edges ORDER BY src, dst, type")
-            # verified (duyệt tay): true -> dùng kể cả cạnh chưa chắc chắn; false -> bỏ.
-            c.edges = [_row_to_edge(r) for r in rows
-                       if r["verified"] is not False and (not r.get("uncertain") or r["verified"] is True)]
-            c.uncertain_edges = [_row_to_edge(r) for r in rows if r.get("uncertain") and r["verified"] is None]
-    c._index_edges()
     return c
 
 
@@ -547,46 +502,11 @@ class PgOrgRetriever:
         return rrf(lists, limit=limit)
 
 
-# ---------------------------------------------------------------- graph
-async def amendment_chain(pool, provision_id: str, *, types: Sequence[EdgeType] = AMEND_TYPES,
-                          max_depth: int = 10, with_depth: bool = False) -> list[Edge] | list[tuple[Edge, int]]:
-    """Mọi cạnh sửa đổi/thay thế/bãi bỏ tác động tới một điều khoản, theo bắc cầu (dùng cho "theo dõi văn bản").
-
-    Một cạnh tác động tới nút X nếu đích của nó là X, là điều khoản con của X (sửa khoản 1 khi theo dõi
-    cả Điều), hoặc là tổ tiên của X (thay thế cả văn bản). Từ mỗi điều khoản sửa đổi tìm tiếp các cạnh
-    sửa đổi chính nó (văn bản sửa đổi bị sửa đổi tiếp), tối đa max_depth bước. Kết quả theo thứ tự độ sâu.
-    Bản trong bộ nhớ (cùng ngữ nghĩa, cho kho từ file): core.graph.amendments.amendment_chain_memory.
-    API: GET /corpus/amendments?provision_id=...
-    """
-    rows = await pool.fetch(
-        """WITH RECURSIVE chain(src, dst, type, evidence, confidence, method, depth) AS (
-               SELECT e.src, e.dst, e.type, e.evidence, e.confidence, e.method, 1
-               FROM legal_edges e
-               WHERE e.type = ANY($2::text[]) AND e.verified IS NOT FALSE AND (NOT e.uncertain OR e.verified)
-                 AND (e.dst = $1 OR starts_with(e.dst, $1 || ':') OR starts_with($1, e.dst || ':'))
-               UNION
-               SELECT e.src, e.dst, e.type, e.evidence, e.confidence, e.method, c.depth + 1
-               FROM legal_edges e JOIN chain c
-                 ON e.dst = c.src OR starts_with(e.dst, c.src || ':') OR starts_with(c.src, e.dst || ':')
-               WHERE e.type = ANY($2::text[]) AND e.verified IS NOT FALSE AND (NOT e.uncertain OR e.verified)
-                 AND c.depth < $3
-           )
-           SELECT src, dst, type, min(evidence) AS evidence, max(confidence) AS confidence,
-                  min(method) AS method, min(depth) AS depth
-           FROM chain GROUP BY src, dst, type ORDER BY min(depth), src, dst""",
-        provision_id, [str(t) for t in types], max_depth,
-    )
-    if with_depth:
-        return [(_row_to_edge(r), int(r["depth"])) for r in rows]
-    return [_row_to_edge(r) for r in rows]
-
-
 __all__ = [
     "EMBED_DIM",
     "PaddedEmbedder",
     "PgOrgRetriever",
     "PgRetriever",
-    "amendment_chain",
     "create_pool",
     "delete_documents",
     "delete_org_chunks",

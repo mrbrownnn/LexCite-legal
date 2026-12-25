@@ -10,6 +10,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from neo4j.exceptions import ServiceUnavailable as Neo4jUnavailable
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from apps.api.auth.jwks import build_jwks
@@ -189,6 +190,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             else str(exc.detail)
         return JSONResponse({"error": code, "message": msg}, status_code=exc.status_code,
                             headers=getattr(exc, "headers", None))
+
+    @app.exception_handler(Neo4jUnavailable)
+    async def graph_unavailable(request: Request, exc: Exception):
+        log.error("Neo4j không truy cập được: %s %s: %s", request.method, request.url.path, exc)
+        await count_error(getattr(request.app.state, "redis", None))
+        return JSONResponse({"error": "service_unavailable", "message": tr("err.internal", request_locale(request))},
+                            status_code=503, headers={"Retry-After": "10"})
 
     @app.exception_handler(Exception)
     async def unhandled(request: Request, exc: Exception):

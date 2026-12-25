@@ -5,16 +5,12 @@ import re
 from datetime import date
 from typing import TYPE_CHECKING
 
+from core.graph.view import EdgeView, dieu_of
 from core.models import EdgeType, ScoredChunk
 from core.text.normalize import fold_for_match
 
 if TYPE_CHECKING:
     from core.corpus import Corpus
-
-
-def _dieu_of(pid: str) -> str:
-    parts = pid.split("@")[0].split(":")
-    return ":".join(parts[:2])
 
 
 def expand_one_hop(
@@ -23,11 +19,14 @@ def expand_one_hop(
     as_of: date,
     *,
     max_extra: int = 5,
+    graph: EdgeView | None = None,
 ) -> list[ScoredChunk]:
     """Thêm điều khoản được dẫn chiếu và văn bản hướng dẫn trực tiếp của các hit.
 
     Điểm của chunk thêm vào = điểm hit gốc * hệ số, để reranker quyết định giữ hay bỏ.
+    graph: cạnh đọc từ Neo4j; None = cạnh trong corpus (kho từ file, test).
     """
+    g = graph if graph is not None else corpus
     seen = {h.chunk.chunk_id for h in hits}
     extra: list[ScoredChunk] = []
 
@@ -40,13 +39,13 @@ def expand_one_hop(
     for h in hits:
         pid = h.chunk.provision_id
         # Dẫn chiếu đi ra từ khoản này (hoặc từ Điều chứa nó).
-        for e in corpus.out_edges(pid, {EdgeType.DAN_CHIEU}) + corpus.out_edges(_dieu_of(pid), {EdgeType.DAN_CHIEU}):
+        for e in g.out_edges(pid, {EdgeType.DAN_CHIEU}) + g.out_edges(dieu_of(pid), {EdgeType.DAN_CHIEU}):
             add(e.dst, h.score * 0.8)
         # Văn bản hướng dẫn chi tiết khoản / Điều này.
-        for target in (pid, _dieu_of(pid)):
-            for e in corpus.in_edges(target, {EdgeType.HUONG_DAN}):
+        for target in (pid, dieu_of(pid)):
+            for e in g.in_edges(target, {EdgeType.HUONG_DAN}):
                 # src là cả văn bản hướng dẫn: lấy các chunk của nó có nhắc tới Điều đích.
-                dieu_num = _dieu_of(pid).split(":D")[-1]
+                dieu_num = dieu_of(pid).split(":D")[-1]
                 for c in corpus.chunks_for_provision(e.src.split(":")[0], as_of):
                     if f"Điều {dieu_num}" in c.text and c.chunk_id not in seen and len(extra) < max_extra:
                         seen.add(c.chunk_id)
@@ -59,7 +58,7 @@ def expand_one_hop(
 MIN_TERM_CHARS = 4  # bỏ thuật ngữ quá ngắn ("thuế", "giá"...): khớp gần như mọi câu hỏi
 
 
-def _term_index(corpus: Corpus) -> dict[str, list[tuple[str, str]]]:
+def _term_index(corpus: Corpus | EdgeView) -> dict[str, list[tuple[str, str]]]:
     """doc_id -> [(thuật ngữ đã fold, điều khoản định nghĩa)], thuật ngữ dài trước. Cache trên corpus."""
     cached = getattr(corpus, "_definitions_cache", None)
     if cached is not None and cached[0] is corpus.edges and cached[2] == len(corpus.edges):
@@ -85,6 +84,7 @@ def expand_definitions(
     *,
     max_extra: int = 2,
     score_factor: float = 0.6,
+    graph: EdgeView | None = None,
 ) -> list[ScoredChunk]:
     """Cạnh DINH_NGHIA lúc tìm kiếm: câu hỏi nhắc tới thuật ngữ được định nghĩa trong văn bản của một hit
     -> thêm khoản định nghĩa thuật ngữ đó (tối đa max_extra chunk, không trùng hit đã có).
@@ -96,7 +96,7 @@ def expand_definitions(
     if max_extra <= 0 or not hits:
         return []
     q = fold_for_match(question)
-    idx = _term_index(corpus)
+    idx = _term_index(graph if graph is not None else corpus)
     seen = {h.chunk.chunk_id for h in hits}
     extra: list[ScoredChunk] = []
     doc_best: dict[str, float] = {}

@@ -13,14 +13,15 @@ Hệ thống RAG trả lời câu hỏi pháp luật Việt Nam, **dẫn nguồn
 ## Kiến trúc
 
 ```
-Nạp dữ liệu (theo lô)                                                       Postgres
- vbpl.vn HTML / PDF ─► html_to_text / OCR ─► parser Chương›Mục›Điều›Khoản›Điểm ─► chunk small-to-big ─┐
-                                           └► trích cạnh graph (regex + LLM nhỏ theo batch) ─► hiệu lực ┴► pgvector + FTS + nodes/edges
+Nạp dữ liệu (theo lô)
+ vbpl.vn HTML / PDF ─► html_to_text / OCR ─► parser Chương›Mục›Điều›Khoản›Điểm
+      ├► chunk small-to-big + hiệu lực ─────────────────────► Postgres: nội dung, pgvector, FTS
+      └► trích cạnh graph (regex + LLM nhỏ theo batch) ─────► Neo4j: Văn bản, Điều, Khoản, phiên bản và cạnh pháp lý
 
 Mỗi câu hỏi
  Next.js ─► FastAPI: JWT ─► gói/quyền ─► rate limit + hạn mức (Redis) ─► lõi RAG ─► ghi usage_events
                                                                           │
-   1 hiểu câu hỏi (LLM nhỏ, JSON) ─► 2 tra đích danh ─► 3 BM25 + vector ─► RRF ─► 4 mở rộng 1 bước bằng graph
+   1 hiểu câu hỏi (LLM nhỏ, JSON) ─► 2 tra đích danh ─► 3 BM25 + vector ─► RRF ─► 4 mở rộng 1 bước bằng graph (Neo4j)
    ─► 5 rerank cross-encoder ─► 6 đủ căn cứ? ─► 7 sinh câu trả lời (stream SSE) ─► 8 kiểm chứng trích dẫn
 ```
 
@@ -31,6 +32,7 @@ Mỗi câu hỏi
 | Chuẩn hóa tiếng Việt (NFC, "hoà"→"hòa", giữ số hiệu/số tiền) | `core/text/normalize.py` |
 | Graph: SUA_DOI_BO_SUNG, THAY_THE, BAI_BO, HUONG_DAN, DAN_CHIEU, DINH_NGHIA | `core/graph/extract_edges.py` |
 | Phiên bản theo hiệu lực `[valid_from, valid_to)`, nội dung sau sửa đổi | `core/graph/validity.py` |
+| Knowledge graph trên Neo4j: nạp tăng dần, mở rộng, lịch sử sửa đổi | `core/store/neo4j_graph.py` |
 | Hybrid search, RRF, rerank, tra đích danh | `core/retrieval/` |
 | Kiểm chứng trích dẫn: [n] có thật, trích dẫn khớp nguyên văn, reranker chấm độ hỗ trợ | `core/generation/verify_citations.py` |
 | Hội thoại: viết lại câu hỏi, bộ nhớ phiên, hỏi lại, gợi ý câu tiếp | `core/conversation/` |
@@ -44,7 +46,8 @@ Mỗi câu hỏi
 
 - **Cấu trúc trước, ngữ nghĩa sau.** Văn bản luật đã có sẵn cấu trúc nên chunk theo Khoản bằng regex; semantic chunking chỉ dùng cho tài liệu không cấu trúc (công văn, tài liệu người dùng tải lên).
 - **Hiệu lực là dữ liệu, không phải prompt.** Mỗi chunk có khoảng hiệu lực. Khi Khoản bị sửa, phiên bản cũ đóng lại và phiên bản mới mở ra; toàn văn Điều đưa vào model được **ghép lại từ các khoản còn hiệu lực tại ngày hỏi**, nên model không bao giờ thấy nội dung đã hết hiệu lực. Hỏi về mốc quá khứ ("năm 2020") cũng ra đúng phiên bản lúc đó.
-- **Graph gọn, không cần Neo4j hay GraphRAG tóm tắt cộng đồng.** Cạnh lưu trong bảng `legal_edges` (Postgres) hoặc trong corpus JSON; lúc truy vấn, mở rộng 1 bước chạy trong RAM trên các cạnh đã nạp (`core/graph/expand.py`), không gọi recursive CTE.
+- **Graph pháp lý nằm ở Neo4j, không dùng GraphRAG tóm tắt cộng đồng.** Corpus 111 văn bản có 18.138 cạnh pháp lý và 25 cạnh chờ duyệt. Mỗi câu hỏi chạy một truy vấn Cypher mở rộng 1 bước từ các khoản tìm được (đo trên laptop: p50 1,6 ms, p95 4,5 ms). Postgres giữ nội dung, embedding và quyết định duyệt cạnh của quản trị viên.
+- **Thêm văn bản không phải nạp lại cả graph.** Chỉ văn bản có phần graph thay đổi mới được ghi lại (nạp lần đầu khoảng 14 giây, nạp lại khi không đổi 0,5 giây). Dẫn chiếu tới văn bản chưa có được giữ thành nút chờ và tự nối khi văn bản đó được thêm. Graph dựng lại được hoàn toàn từ corpus nên không cần sao lưu.
 - **Rẻ ở đâu làm ở đó.** Regex cho phần làm được bằng quy tắc; LLM nhỏ cho hiểu câu hỏi và viết câu trả lời; model lớn hơn chỉ khi kiểm chứng trích dẫn thất bại nhiều. Reranker được dùng lại cho bước kiểm chứng, không tốn thêm lệnh gọi LLM.
 - **Lõi RAG không biết gì về gói hay thanh toán**: toàn bộ xác thực, hạn mức, thanh toán là middleware trong `apps/api`.
 - **Tự làm xác thực** (PyJWT EdDSA + JWKS, refresh token xoay vòng, argon2id, TOTP) để thể hiện hiểu cơ chế. Sản phẩm thật nên cân nhắc dịch vụ có sẵn (Keycloak, Auth0, Clerk, Supabase Auth).
@@ -56,7 +59,7 @@ Yêu cầu: Docker, Python 3.12 + [uv](https://docs.astral.sh/uv/), Node 20+.
 ```bash
 cp .env.example .env            # mặc định: LLM offline, embedding/rerank giả lập, thanh toán mock
 make ingest                     # nạp corpus demo -> data/corpus.json
-docker compose up --build       # postgres, redis, api :8000, web :3000
+docker compose up --build       # postgres, redis, neo4j, api :8000, web :3000
 # mở http://localhost:3000
 ```
 
@@ -82,9 +85,10 @@ Dev không dùng Docker cho app:
 
 ```bash
 uv venv -p 3.12 && uv pip install -e ".[dev]"
-make dev                        # postgres + redis trong Docker, api --reload, web dev
+make dev                        # postgres + redis + neo4j trong Docker, api --reload, web dev
 make test                       # pytest (test API/DB tự bỏ qua nếu không có Postgres)
 make eval                       # bộ đánh giá offline
+make graph-quality              # kiểm tra graph bằng Cypher trên Neo4j đang chạy
 ```
 
 Dùng model thật:
@@ -117,7 +121,7 @@ Corpus demo trong `tests/fixtures/` gồm **đoạn trích rút gọn** Bộ lu�
 | Vận hành | Độ trễ p50/p95, chi phí mỗi câu hỏi |
 
 <!-- EVAL_TABLE_START -->
-**Corpus thật hiện tại** (87 văn bản thuộc 16 lĩnh vực, 25.933 chunk, 70.963 quan hệ graph theo `eval/results/graph_topology.md`), 111 câu hỏi **nháp** (`eval/datasets/golden_real.draft.jsonl`) + 9 câu ngoài phạm vi, đo **offline** bằng embedder `hashing` và reranker `lexical` giả lập — không phải model thật. Chi tiết: `eval/results/real_offline.md` (bản tiếng Anh, 26 câu: `eval/results/real_offline_en.md`).
+**Corpus thật hiện tại** (87 văn bản thuộc 16 lĩnh vực, 25.933 chunk, 11.387 cạnh pháp lý và 57 cạnh chờ xác nhận), 111 câu hỏi **nháp** (`eval/datasets/golden_real.draft.jsonl`) + 9 câu ngoài phạm vi, đo **offline** bằng embedder `hashing` và reranker `lexical` giả lập — không phải model thật. Chi tiết: `eval/results/real_offline.md` (bản tiếng Anh, 26 câu: `eval/results/real_offline_en.md`).
 
 | Cấu hình | Recall@10 | MRR | Recall nhiều bước | Chunk hết hiệu lực |
 |---|---|---|---|---|

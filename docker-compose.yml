@@ -1,9 +1,9 @@
 # Hỏi đáp pháp luật — môi trường chạy bằng Docker Compose.
-#   docker compose up -d                      # postgres, redis, api, web (EMBEDDER=hashing, RERANKER=lexical)
+#   docker compose up -d                      # postgres, redis, neo4j, api, web (EMBEDDER=hashing, RERANKER=lexical)
 #   make models-up                            # thêm TEI bge-m3 + bge-reranker-v2-m3 (profile models)
 #   OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4318 docker compose --profile observability up -d
 #                                             # otel-collector + Jaeger + Prometheus + Grafana (cổng 3001)
-# Cổng trên máy: postgres 5433, redis 6380 (tránh đụng bản cài sẵn), api 8000, web 3000.
+# Cổng trên máy: postgres 5433, redis 6380 (tránh đụng bản cài sẵn), neo4j 7474 + 7687 (chỉ 127.0.0.1), api 8000, web 3000.
 name: legalrag
 
 x-restart: &restart
@@ -41,6 +41,32 @@ services:
       timeout: 3s
       retries: 20
 
+  # Knowledge graph (cạnh pháp lý). Dựng lại được từ corpus nên không cần sao lưu. Xem bằng Cypher: http://localhost:7474
+  neo4j:
+    <<: *restart
+    image: neo4j:5.26-community
+    environment:
+      # Chỉ có tác dụng khi volume neo4jdata được tạo lần đầu; đổi mật khẩu sau đó: docs/operations.md mục 5.2.
+      NEO4J_AUTH: neo4j/${NEO4J_PASSWORD:-legalgraph}
+      NEO4J_server_memory_heap_initial__size: 512m
+      NEO4J_server_memory_heap_max__size: 512m
+      NEO4J_server_memory_pagecache_size: 256m
+      NEO4J_dbms_usage__report_enabled: "false"
+    ports:
+      - "127.0.0.1:7474:7474"
+      - "127.0.0.1:7687:7687"
+    volumes:
+      - neo4jdata:/data
+    stop_grace_period: 60s
+    healthcheck:
+      # Chạy một truy vấn thật qua bolt: chứng minh cả đăng nhập lẫn database đều sẵn sàng.
+      test: ["CMD-SHELL", "NEO4J_USERNAME=neo4j NEO4J_PASSWORD=\"$${NEO4J_AUTH#neo4j/}\" cypher-shell -a bolt://localhost:7687 'RETURN 1' >/dev/null"]
+      interval: 30s       # mỗi lần chạy khởi động một JVM nhỏ, không nên quá dày
+      timeout: 15s
+      retries: 3
+      start_period: 90s
+      start_interval: 3s
+
   api:
     <<: *restart
     build:
@@ -54,6 +80,10 @@ services:
       # Địa chỉ nội bộ trong mạng compose (ghi đè giá trị localhost:5433 / 6380 trong .env dùng cho dev trên máy).
       DATABASE_URL: postgresql://${POSTGRES_USER:-legal}:${POSTGRES_PASSWORD:-legal}@postgres:5432/${POSTGRES_DB:-legal}
       REDIS_URL: redis://redis:6379/0
+      GRAPH_STORE: neo4j
+      NEO4J_URI: bolt://neo4j:7687
+      NEO4J_USER: neo4j
+      NEO4J_PASSWORD: ${NEO4J_PASSWORD:-legalgraph}
       JWT_KEYS_DIR: /app/keys
       EMBEDDER: ${EMBEDDER:-hashing}
       RERANKER: ${RERANKER:-lexical}
@@ -67,10 +97,18 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      neo4j:
+        condition: service_healthy
     ports:
       - "8000:8000"
     volumes:
       - jwtkeys:/app/keys
+    healthcheck:
+      # Lệnh kiểm tra lấy từ Dockerfile.api. Lần đầu chạy, api nạp graph vào Neo4j trước khi nhận request.
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 120s
 
   web:
     <<: *restart
@@ -159,27 +197,6 @@ services:
       - prometheus
     ports:
       - "127.0.0.1:3001:3000"
-
-  # ---------- profile "graph": Neo4j để khám phá graph pháp lý bằng Cypher (hệ thống chạy không cần nó).
-  # make graph-up rồi make graph-load; mở http://localhost:7474 (neo4j / NEO4J_PASSWORD).
-  neo4j:
-    profiles: ["graph"]
-    image: neo4j:5-community
-    environment:
-      NEO4J_AUTH: neo4j/${NEO4J_PASSWORD:-legalgraph}
-      NEO4J_server_memory_heap_max__size: 1G
-    ports:
-      - "127.0.0.1:7474:7474"
-      - "127.0.0.1:7687:7687"
-    volumes:
-      - neo4jdata:/data
-      - ./data/neo4j/import:/import:ro
-      - ./scripts/neo4j_load.cypher:/scripts/neo4j_load.cypher:ro
-    healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:7474 >/dev/null || exit 1"]
-      interval: 5s
-      timeout: 5s
-      retries: 30
 
 volumes:
   pgdata:

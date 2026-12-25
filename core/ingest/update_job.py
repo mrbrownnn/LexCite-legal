@@ -10,7 +10,7 @@ Các bước:
  2. Dựng lại TOÀN BỘ corpus (hiệu lực là quan hệ chéo giữa văn bản: một văn bản sửa đổi mới có thể
     làm thay đổi chunk của văn bản cũ, nên không nạp từng phần).
  3. So với corpus trước (data/corpus.json): văn bản thêm/bỏ/đổi, điều khoản thay đổi.
- 4. Ghi corpus.json mới; nếu có DATABASE_URL: nạp Postgres (idempotent, chỉ embed chunk đổi), xóa văn bản bị gỡ.
+ 4. Ghi corpus.json mới; nếu có DATABASE_URL: nạp Postgres và Neo4j (idempotent, chỉ embed chunk đổi), xóa văn bản bị gỡ.
  5. Nếu có REDIS_URL và có thay đổi: SADD doc_id vào `corpus:changed` (TTL 7 ngày) và PUBLISH lên
     `corpus:reload` JSON {"doc_ids": [...], "provision_ids": [...], "at": "..."}; API nghe kênh này để
     nạp lại corpus và xóa semantic cache theo doc_id (SemanticCache.invalidate_docs).
@@ -420,15 +420,16 @@ def run(manifest: Path, corpus_path: Path, *, crawl: bool = True, confirm: bool 
     corpus_path.parent.mkdir(parents=True, exist_ok=True)
     new.save(corpus_path)
     if database_url:
+        from core.store.neo4j_graph import load_graph
         from core.store.postgres import delete_documents, load_corpus_to_postgres
 
         async def pg():
             stats = await load_corpus_to_postgres(new, database_url)
             removed = await delete_documents(database_url, diff.removed_docs)
-            return stats, removed
+            return stats, removed, await load_graph(new, database_url)
 
-        stats, removed = asyncio.run(pg())
-        print(f"Postgres: {stats}, xóa {removed} văn bản")
+        stats, removed, graph = asyncio.run(pg())
+        print(f"Postgres: {stats}, xóa {removed} văn bản; Neo4j: {graph}")
     if redis_url and not diff.empty:
         import redis
 

@@ -5,6 +5,7 @@ import pytest
 
 from core.corpus import Corpus
 from core.ingest.metadata import extract_metadata
+from tests import graph_env
 
 FIX = Path(__file__).parent / "fixtures"
 
@@ -41,3 +42,18 @@ def corpus() -> Corpus:
 @pytest.fixture
 def today() -> date:
     return date(2026, 12, 16)
+
+
+@pytest.fixture(scope="session")
+def neo4j_server() -> None:
+    graph_env.require_neo4j()
+
+
+@pytest.fixture
+async def neo4j_graph(neo4j_server):
+    """Neo4jGraph trỏ tới Neo4j test, graph rỗng trước và sau mỗi test."""
+    graph = graph_env.make_graph()
+    await graph_env.wipe(graph)
+    yield graph
+    await graph_env.wipe(graph)
+    await graph.close()

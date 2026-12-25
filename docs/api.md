@@ -310,7 +310,7 @@ còn lại `RAG_TRACE_SAMPLE_RATE` (10%); tỷ lệ tính có trọng số `samp
 
 ## Vận hành
 
-`GET /healthz` (sống), `GET /readyz` (DB + Redis + corpus đã nạp; `counters`: bộ đếm trong tiến trình như
+`GET /healthz` (sống), `GET /readyz` (DB + Redis + corpus đã nạp + `graph` khi dùng Neo4j; `counters`: bộ đếm trong tiến trình như
 `ratelimit_redis_fallback`, `writebehind_flushed`, `writebehind_dead`, `cache_hit_local`, `cache_miss`).
 `GET /metrics` (Prometheus, ngoài `/api/v1`): cần `Authorization: Bearer $METRICS_TOKEN`; không đặt token thì chỉ mở cho
 địa chỉ nội bộ (không qua proxy). Ngoài quyền -> 404. Danh sách metric: `docs/operations.md` mục 6 (thêm

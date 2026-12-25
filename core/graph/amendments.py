@@ -1,7 +1,7 @@
 """Lịch sử sửa đổi của một điều khoản (cạnh SUA_DOI_BO_SUNG / THAY_THE / BAI_BO, bắc cầu).
 
-Cùng ngữ nghĩa với `core.store.postgres.amendment_chain` (recursive CTE trên legal_edges) để API trả cùng kết
-quả dù corpus nằm trong file hay Postgres: một cạnh tác động tới nút X nếu đích của nó là X, là điều khoản con
+Cùng ngữ nghĩa với `Neo4jGraph.amendment_chain` (core/store/neo4j_graph.py) để API trả cùng kết quả dù cạnh nằm
+trong corpus JSON hay Neo4j: một cạnh tác động tới nút X nếu đích của nó là X, là điều khoản con
 của X (sửa khoản 1 khi xem cả Điều) hoặc là tổ tiên của X (thay thế cả văn bản). Từ mỗi điều khoản sửa đổi tìm
 tiếp các cạnh sửa đổi chính nó, tối đa max_depth bước.
 """
@@ -31,7 +31,7 @@ class ChainEdge:
 
 def amendment_chain_memory(edges: Iterable[Edge], provision_id: str, *, types: Iterable[EdgeType] = AMEND_TYPES,
                            max_depth: int = 10) -> list[ChainEdge]:
-    """Như CTE Postgres nhưng trên danh sách cạnh trong bộ nhớ. Sắp theo (độ sâu, src, dst)."""
+    """Như bản Neo4j nhưng trên danh sách cạnh trong bộ nhớ. Sắp theo (độ sâu, src, dst)."""
     wanted = set(types)
     amend = [e for e in dict.fromkeys(edges) if e.type in wanted and not e.dst.startswith("?")]
     best: dict[tuple[str, str, EdgeType], ChainEdge] = {}

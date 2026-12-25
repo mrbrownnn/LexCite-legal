@@ -7,15 +7,18 @@ Tài liệu cho người triển khai và trực hệ thống. Lệnh tắt nằ
 | | dev | staging | prod |
 |---|---|---|---|
 | Chạy ở đâu | máy lập trình viên | 1 VPS, `docker compose` | VPS/VM riêng, `docker compose` (hoặc nhiều replica sau load balancer) |
-| Cách khởi động | `make dev` (Postgres + Redis bằng compose, API `uvicorn --reload`, web `next dev`) hoặc `make up` | tự động khi push `main` | `workflow_dispatch` + người duyệt |
+| Cách khởi động | `make dev` (Postgres + Redis + Neo4j bằng compose, API `uvicorn --reload`, web `next dev`) hoặc `make up` | tự động khi push `main` | `workflow_dispatch` + người duyệt |
 | Embedding / rerank | `EMBEDDER=hashing`, `RERANKER=lexical` (giả lập, không cần GPU) | `make models-up` (TEI bge-m3 + bge-reranker-v2-m3) | TEI (CPU, hoặc GPU với image `ghcr.io/huggingface/text-embeddings-inference:<gpu-tag>`) |
 | LLM | `LLM_PROVIDER=offline` | `anthropic`, khóa riêng của staging, trần chi phí thấp | `anthropic`, khóa production |
 | Thanh toán / hóa đơn / email | `mock` / `mock` / `console` | PayOS + VNPay sandbox, Stripe test, SePay eInvoice sandbox / Resend (tên miền phụ) | PayOS + VNPay + Stripe live, SePay eInvoice / Resend (mục 13) |
 | `COOKIE_SECURE` | `false` | `true` | `true` |
 | Dữ liệu | corpus demo (`tests/fixtures`) | bản sao kho văn bản production, **không** có dữ liệu người dùng thật | thật |
 | Kho văn bản | file `data/corpus.json` trong bộ nhớ | như prod | Postgres (`CORPUS_SOURCE=postgres`, `RETRIEVER=postgres`), `docker-compose.prod.yml` (mục 5.1) |
+| Knowledge graph | Neo4j; api tự đồng bộ từ file corpus lúc khởi động | như prod | Neo4j (`GRAPH_STORE=neo4j`), nạp bằng `loader` (mục 5.2) |
+| `NEO4J_PASSWORD` | mặc định `legalgraph` | đặt riêng | bắt buộc đặt riêng: compose và api từ chối chạy nếu thiếu hoặc dùng giá trị mặc định |
 
-Cổng trên máy khi chạy compose: Postgres **5433**, Redis **6380**, API 8000, web 3000 (tránh đụng Postgres/Redis cài sẵn).
+Cổng trên máy khi chạy compose: Postgres **5433**, Redis **6380**, Neo4j 7474 (giao diện) và 7687 (bolt), API 8000,
+web 3000 (tránh đụng Postgres/Redis cài sẵn). Neo4j chỉ mở trên `127.0.0.1`; production không mở 7474.
 Biến môi trường: xem `.env.example` (mọi biến đều có chú thích). `.env` không bao giờ được commit; trên máy chủ đặt ở
 `/srv/legalrag/.env`, quyền `600`, chủ sở hữu là user chạy docker.
 
@@ -32,17 +35,18 @@ thủ công   ──► Actions > Deploy > Run workflow (image_tag = sha đã ch
 Chuẩn bị máy chủ (một lần): cài Docker; `git clone` repo vào `/srv/legalrag` (chỉ cần `docker-compose.yml`,
 `docker-compose.prod.yml`, `scripts/`, `ops/systemd/`, `.env`); `docker login ghcr.io` bằng token chỉ có quyền
 `read:packages`; tạo user deploy và thêm public key. Trong `/srv/legalrag/.env` đặt
-`COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml` để mọi lệnh `docker compose` (deploy, cron, systemd) dùng cấu hình
+`NEO4J_PASSWORD` và `COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml` để mọi lệnh `docker compose` (deploy, cron, systemd) dùng cấu hình
 production; rồi nạp kho văn bản lần đầu (mục 5.1).
 
-Đường dẫn kiểm tra sức khỏe: API trả `GET /healthz` (sống) và `GET /readyz` (DB + Redis + kho văn bản đã nạp, 503 nếu
-thiếu); web chuyển tiếp chúng thành `/api/healthz`, `/api/readyz` (`apps/web/next.config.ts`) — workflow deploy và dịch vụ
+Đường dẫn kiểm tra sức khỏe: API trả `GET /healthz` (sống) và `GET /readyz` (DB + Redis + kho văn bản đã nạp + `graph`: Neo4j
+trả lời và có đủ mọi văn bản trong kho; 503 nếu thiếu một mục); web chuyển tiếp chúng thành `/api/healthz`, `/api/readyz` (`apps/web/next.config.ts`) — workflow deploy và dịch vụ
 uptime gọi qua tên miền web.
 
 Secrets GitHub (Settings > Environments, chỉ ghi tên, không bao giờ ghi giá trị vào repo):
 `STAGING_SSH_KEY`, `STAGING_SSH_HOST`, `STAGING_SSH_USER`, `STAGING_SSH_KNOWN_HOSTS`, `PROD_SSH_KEY`, `PROD_SSH_HOST`,
 `PROD_SSH_USER`, `PROD_SSH_KNOWN_HOSTS`; biến `STAGING_URL`, `PRODUCTION_URL`. Nạp corpus tự động (mục 5.1): biến
-`CORPUS_RUNNER`, `CORPUS_LOAD_MODE`; chế độ `direct` thêm secret `PROD_DATABASE_URL`, `PROD_REDIS_URL`, `PROD_TEI_EMBED_URL`. Environment `production` bật
+`CORPUS_RUNNER`, `CORPUS_LOAD_MODE`; chế độ `direct` thêm secret `PROD_DATABASE_URL`, `PROD_REDIS_URL`, `PROD_TEI_EMBED_URL`,
+`PROD_NEO4J_URI`, `PROD_NEO4J_PASSWORD` (`PROD_NEO4J_USER` nếu khác `neo4j`). Environment `production` bật
 **Required reviewers** và chỉ cho branch `main`.
 
 Quay lui (rollback) phiên bản: chạy lại workflow production với `image_tag` của bản trước. Image cũ vẫn còn trên GHCR.
@@ -58,6 +62,8 @@ Quay lui (rollback) phiên bản: chạy lại workflow production với `image_
   2. triển khai code đọc/ghi cả hai dạng; backfill dữ liệu bằng job riêng;
   3. *contract*: ở một bản phát hành sau, xóa cột cũ.
   Nhờ vậy quay lui code (chạy image cũ) luôn an toàn với schema mới.
+  **Ngoại lệ:** `014_drop_legal_edges.sql` xóa bảng `legal_edges` mà bản trước còn đọc. Quay lui qua mốc này phải khôi phục
+  bản sao lưu chụp trước triển khai (mục 4).
 - Tạo index trên bảng lớn bằng `CREATE INDEX CONCURRENTLY` trong file migration riêng (không trong transaction).
 - Khi một migration hỏng dữ liệu: dừng api → khôi phục bản sao lưu tự động chụp ngay trước triển khai (xem mục 4) →
   chạy image cũ.
@@ -103,16 +109,18 @@ Quay lui (rollback) phiên bản: chạy lại workflow production với `image_
 - Các script tự chọn cách chạy: biến `PG_CONTAINER` (docker exec), service compose `postgres` đang chạy, hoặc binary
   trên máy với biến libpq (`PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD`, `PGDATABASE`).
 - Redis chỉ chứa dữ liệu tạm (rate limit, hạn mức trong ngày, cache): không cần sao lưu; bật AOF để giữ qua khởi động lại.
+- Neo4j không cần sao lưu: graph dựng lại được từ corpus (mục 5.2). Quyết định duyệt cạnh nằm ở bảng Postgres
+  `legal_edge_reviews` nên có trong bản sao lưu Postgres.
 - Khóa JWT (`JWT_KEYS_DIR`, volume `jwtkeys`) sao lưu riêng, mã hóa (mất khóa = mọi người phải đăng nhập lại, không mất dữ liệu).
 
 ## 5. Dữ liệu pháp luật
 
-- `make ingest` dựng `data/corpus.json`; `make ingest-pg` nạp Postgres (idempotent: chạy lại chỉ cập nhật, chỉ embed
+- `make ingest` dựng `data/corpus.json`; `make ingest-pg` nạp Postgres và Neo4j (idempotent: chạy lại chỉ cập nhật, chỉ embed
   chunk đổi nội dung, xóa chunk không còn).
 - Cập nhật corpus `make corpus-update` (`core/ingest/update_job.py`; khác `make jobs-daily` là job nghiệp vụ
   `apps/api/jobs.py daily`): tải lại theo manifest (`core/ingest/crawl.py`: tôn trọng
   robots.txt, giãn cách ≥ 3 giây, ETag/Last-Modified) → dựng lại toàn bộ corpus + graph + hiệu lực → so sánh với bản trước
-  → nạp Postgres → nếu có thay đổi: `SADD corpus:changed <doc_id...>` (TTL 7 ngày) và `PUBLISH corpus:reload
+  → nạp Postgres và Neo4j → nếu có thay đổi: `SADD corpus:changed <doc_id...>` (TTL 7 ngày) và `PUBLISH corpus:reload
   {"doc_ids": [...], "provision_ids": [...], "removed_docs": [...], "at": ...}`. API nghe kênh `corpus:reload` để nạp lại
   corpus và xóa semantic cache theo doc_id; danh sách `provision_ids` dùng để báo người theo dõi điều khoản.
   Cron gợi ý: `30 1 * * *`.
@@ -120,19 +128,19 @@ Quay lui (rollback) phiên bản: chạy lại workflow production với `image_
   tổng hợp thương mại khi chưa có thỏa thuận.
 - Cạnh graph không chắc chắn: `python -m core.ingest.cli --confirm-edges` gửi một batch tới model nhỏ (Message Batches,
   rẻ hơn 50%) lúc nạp; không có lệnh gọi LLM nào cho graph lúc người dùng hỏi. Mỗi lần nạp lớn, lấy mẫu 50 cạnh kiểm tra
-  tay (cột `legal_edges.verified`).
+  tay; quyết định duyệt trên trang quản trị lưu ở bảng `legal_edge_reviews` và được áp lại mỗi lần nạp graph.
 - PDF scan: `core/ingest/ocr.py` (cài `.[ocr]` + Tesseract `vie`), văn bản OCR được gắn cờ `ocr` và giao diện cảnh báo.
 - Đổi embedder (hashing → TEI, hoặc đổi model) phải nạp lại toàn bộ vector: `make load-corpus LOAD_ARGS=--reembed`
   (`load_corpus_to_postgres(..., reembed=True)`).
 
-### 5.1 Production với corpus thật (Postgres + TEI)
+### 5.1 Production với corpus thật (Postgres + Neo4j + TEI)
 
 Production không dùng corpus demo trong image: `docker-compose.prod.yml` đặt `CORPUS_SOURCE=postgres`, `RETRIEVER=postgres`,
-`EMBEDDER=tei`, `RERANKER=tei`, bật `tei-embed` (bge-m3) và `tei-rerank` (bge-reranker-v2-m3) có healthcheck và giới hạn
+`GRAPH_STORE=neo4j`, `EMBEDDER=tei`, `RERANKER=tei`, bật `tei-embed` (bge-m3) và `tei-rerank` (bge-reranker-v2-m3) có healthcheck và giới hạn
 CPU/RAM, chỉ mở cổng trên `127.0.0.1`. Image api vẫn chứa corpus demo (dev/CI/e2e) nhưng bỏ qua khi
 `CORPUS_SOURCE=postgres`; build không có nó bằng `--build-arg DEMO_CORPUS=0`. Máy CPU: tối thiểu 8 vCPU / 16 GB RAM.
 
-Trước khi khởi động, đặt `PROMPT_CANARY` (ít nhất 16 ký tự ngẫu nhiên), `BILLING_PROVIDER=stripe` và
+Trước khi khởi động, đặt `NEO4J_PASSWORD` (`openssl rand -hex 24`), `PROMPT_CANARY` (ít nhất 16 ký tự ngẫu nhiên), `BILLING_PROVIDER=stripe` và
 `EINVOICE_PROVIDER=sepay` (hoặc `none` nếu chưa phát hành hóa đơn) trong `.env` trên máy chủ; xem mục 13.
 
 ```
@@ -140,16 +148,17 @@ Trước khi khởi động, đặt `PROMPT_CANARY` (ít nhất 16 ký tự ng�
 #    Corpus update) chép lên máy chủ: /srv/legalrag/data/corpus.real.json
 # 2. Bật stack production (lần đầu TEI tải model ~3 GB vào volume tei-models)
 make prod-up                       # = docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --wait
-# 3. Nạp vào Postgres (migration -> upsert văn bản/chunk/Điều/cạnh -> embed qua TEI -> xóa văn bản đã gỡ -> corpus:reload)
+# 3. Nạp vào Postgres và Neo4j (migration -> upsert văn bản/chunk/Điều -> embed qua TEI -> xóa văn bản đã gỡ -> đồng bộ
+#    graph -> corpus:reload)
 make prod-load-corpus              # CORPUS_FILE=<tên file trong ./data> nếu khác corpus.real.json
-# 4. Kiểm tra: corpus=true, rồi hỏi thử
+# 4. Kiểm tra: corpus=true và graph=true, rồi hỏi thử
 curl -fsS http://127.0.0.1:8000/readyz
 ```
 
 `scripts/load_corpus.py` (`make load-corpus CORPUS=...` khi chạy ngoài compose) idempotent: chạy lại chỉ embed chunk mới
 hoặc đổi nội dung; in một dòng JSON thống kê (`loaded`, `totals`, `diff`). Chặn nạp khi corpus có ít hơn `--min-docs` văn
 bản hoặc sẽ xóa hơn 20% văn bản đang có (`--max-removed-ratio`, ghi đè bằng `--force`) — corpus dựng hỏng vì lỗi mạng không
-xóa sạch production. Kho rỗng thì `/readyz` trả 503 và log api báo cần nạp. Job `apps/api/jobs.py daily` đọc kho từ
+xóa sạch production. Kho rỗng hoặc Neo4j thiếu văn bản thì `/readyz` trả 503 và log api báo cần nạp. Job `apps/api/jobs.py daily` đọc kho từ
 Postgres khi `CORPUS_SOURCE=postgres` (email điều khoản theo dõi).
 
 **Tự động sau khi merge PR cập nhật corpus** — workflow `Corpus load` (`.github/workflows/corpus-load.yml`) chạy khi
@@ -160,16 +169,58 @@ rồi nạp:
 | `CORPUS_LOAD_MODE` | Cách nạp | Secret cần |
 |---|---|---|
 | `ssh` (mặc định) | `scp` corpus lên `/srv/legalrag/data/`, chạy service `loader` bằng đúng image api đang chạy, TEI trong mạng compose | `PROD_SSH_KEY`, `PROD_SSH_HOST`, `PROD_SSH_USER`, `PROD_SSH_KNOWN_HOSTS` |
-| `direct` | runner kết nối thẳng DB/Redis/TEI (VPN, mạng nội bộ) | `PROD_DATABASE_URL`, `PROD_REDIS_URL`, `PROD_TEI_EMBED_URL` |
+| `direct` | runner kết nối thẳng DB/Neo4j/Redis/TEI (VPN, mạng nội bộ) | `PROD_DATABASE_URL`, `PROD_REDIS_URL`, `PROD_TEI_EMBED_URL`, `PROD_NEO4J_URI`, `PROD_NEO4J_PASSWORD` (`PROD_NEO4J_USER` nếu khác `neo4j`) |
 
 Workflow không chạy migration (`--no-migrate`): schema do lần deploy api quản lý. Không đặt `CORPUS_RUNNER` thì workflow bỏ qua.
 
 **Kiểm chứng tại chỗ không cần TEI**: tạo DB riêng (`CREATE DATABASE legal_prod_test` trên Postgres dev cổng 5433, không
-đụng DB `legal` đang dùng), nạp `DATABASE_URL=postgresql://legal:legal@localhost:5433/legal_prod_test EMBEDDER=hashing make
+đụng DB `legal` đang dùng) và một Neo4j riêng (đặt `NEO4J_URI`; loader xóa khỏi graph những văn bản không có trong corpus đang nạp),
+nạp `DATABASE_URL=postgresql://legal:legal@localhost:5433/legal_prod_test EMBEDDER=hashing make
 load-corpus LOAD_ARGS=--no-notify` (87 văn bản, 25 816 chunk, ~1,5 phút; chạy lại: 0 chunk embed, diff rỗng), rồi chạy API
-với `CORPUS_SOURCE=postgres RETRIEVER=postgres EMBEDDER=hashing RERANKER=st` trỏ vào DB đó và hỏi qua `/api/v1/guest/...`.
+với `CORPUS_SOURCE=postgres RETRIEVER=postgres GRAPH_STORE=neo4j EMBEDDER=hashing RERANKER=st` trỏ vào DB đó và hỏi qua `/api/v1/guest/...`.
 `EMBEDDER=st` (bge-m3 trong tiến trình, cùng không gian vector với TEI bge-m3) cũng dùng được nhưng embed 25 816 chunk trên
 laptop mất hơn một giờ; embedder lúc nạp và lúc chạy API phải giống nhau. Xóa DB thử khi xong.
+
+### 5.2 Knowledge graph trên Neo4j
+
+Neo4j giữ cấu trúc văn bản và cạnh pháp lý (sửa đổi, thay thế, bãi bỏ, hướng dẫn, dẫn chiếu, định nghĩa); Postgres giữ
+nội dung, embedding và quyết định duyệt cạnh (`legal_edge_reviews`). Trên corpus 111 văn bản: 18.138 cạnh pháp lý và 25 cạnh
+chờ duyệt.
+
+| Biến | Ý nghĩa |
+|---|---|
+| `GRAPH_STORE` | `neo4j` (compose đặt sẵn; bắt buộc khi `CORPUS_SOURCE=postgres`) hoặc `memory` (test, eval, chạy lẻ) |
+| `NEO4J_URI`, `NEO4J_USER`, `NEO4J_DATABASE` | mặc định `bolt://localhost:7687`, `neo4j`, `neo4j`; trong compose là `bolt://neo4j:7687` |
+| `NEO4J_PASSWORD` | tối thiểu 8 ký tự, bắt buộc đặt riêng ở production |
+
+- **Nạp.** `CORPUS_SOURCE=file`: api đồng bộ graph lúc khởi động. `CORPUS_SOURCE=postgres`: `make prod-load-corpus` nạp cả
+  Postgres và Neo4j; `/readyz` báo `graph=false` cho tới khi Neo4j có đủ mọi văn bản trong kho. Chỉ văn bản có phần graph
+  thay đổi mới được ghi lại. Đo trên laptop với corpus 111 văn bản: nạp lần đầu khoảng 14 giây, nạp lại khi không đổi 0,5 giây,
+  truy vấn mở rộng p50 1,6 ms và p95 4,5 ms.
+- **Bộ nhớ.** Heap 512 MB và page cache 256 MB (`docker-compose.yml`); đo sau khi nạp corpus 111 văn bản, container dùng
+  khoảng 0,9 GB. Production giới hạn 1,5 GB; corpus lớn hơn nhiều thì tăng cả heap, page cache và giới hạn này.
+- **Neo4j ngừng hoạt động.** Câu hỏi trả sự kiện `error` sau khoảng 7 giây và lượt hỏi được hoàn lại; `/readyz` trả 503 với
+  `graph=false`, `/healthz` vẫn 200. Khi Neo4j chạy lại, api tự kết nối lại, không cần khởi động lại. Nếu api khởi động lúc
+  Neo4j chưa chạy thì api thoát và Docker khởi động lại nó cho tới khi kết nối được. Xử lý: `docker compose ps neo4j`,
+  `docker compose logs --tail 50 neo4j`, `docker compose up -d neo4j`.
+- **Mất hoặc hỏng dữ liệu Neo4j.** Không cần bản sao lưu: dừng api và neo4j, xóa volume `legalrag_neo4jdata`, bật lại rồi nạp
+  (`make prod-load-corpus`; với `CORPUS_SOURCE=file` chỉ cần khởi động api).
+- **Đổi mật khẩu.** `NEO4J_AUTH` chỉ có tác dụng khi volume được tạo lần đầu; sửa `.env` sau đó không đổi mật khẩu trong
+  database, khiến neo4j không qua được healthcheck. Đổi trong database trước bằng `cypher-shell -d system` với lệnh
+  `ALTER CURRENT USER SET PASSWORD FROM '<cũ>' TO '<mới>'`, rồi sửa `.env` và chạy `docker compose up -d`.
+  Lỡ sửa `.env` trước: đặt lại mật khẩu cũ trong `.env`, chạy `docker compose up -d neo4j`, rồi làm theo thứ tự trên
+  (healthcheck sai mật khẩu liên tục khiến Neo4j tạm khóa đăng nhập).
+- **Kiểm tra chất lượng.** `make graph-quality` chạy các truy vấn Cypher trên Neo4j đang chạy.
+
+**Nâng cấp từ bản còn bảng `legal_edges`:**
+
+1. Trên máy chủ, cập nhật `docker-compose.yml` và `docker-compose.prod.yml` (workflow deploy không cập nhật hai file này), đặt
+   `NEO4J_PASSWORD` trong `.env`. Làm bước này trước khi deploy: api bản mới không khởi động được nếu thiếu Neo4j.
+   Nếu từng bật profile `graph` cũ thì volume `neo4jdata` còn giữ mật khẩu cũ: dùng lại mật khẩu đó hoặc xóa volume.
+2. Deploy. Migration `014_drop_legal_edges.sql` xóa bảng `legal_edges`; quyết định duyệt cạnh được giữ lại.
+3. Chạy `make prod-load-corpus`. Trước khi bước này xong, `/readyz` trả 503 và câu trả lời không có phần mở rộng bằng graph.
+4. Kiểm tra `/readyz` có `graph=true`.
+
 
 ## 6. Giám sát và cảnh báo
 
@@ -236,7 +287,7 @@ laptop mất hơn một giờ; embedder lúc nạp và lúc chạy API phải gi
   lúc build). Không gửi PII: `send_default_pii=False`, không gửi thân request (câu hỏi, mật khẩu), query string, cookie,
   header xác thực/IP, biến cục bộ trong stack frame; email/SĐT/CCCD trong message và breadcrumb bị che bằng
   `apps/api/pii.py`. **Web (Next.js) chưa có Sentry**: lỗi phía trình duyệt/SSR chỉ thấy qua log container `web`.
-- **Uptime**: dịch vụ ngoài (UptimeRobot, Better Stack...) gọi `GET /api/healthz` (sống) và `/api/readyz` (DB + Redis)
+- **Uptime**: dịch vụ ngoài (UptimeRobot, Better Stack...) gọi `GET /api/healthz` (sống) và `/api/readyz` (DB + Redis + kho văn bản + Neo4j)
   mỗi phút, báo khi 2 lần liên tiếp lỗi. API phục vụ `/healthz` và `/readyz`; `/api/healthz`, `/api/readyz` là rewrite
   của web (`apps/web/next.config.ts`), nên kiểm tra qua domain web đo được cả web lẫn API. Gọi thẳng API thì dùng `/healthz`.
 - **Ngưỡng** — `scripts/alert_check.py` chạy mỗi 5 phút trong container api (`legalrag-alert.timer`, hoặc cron

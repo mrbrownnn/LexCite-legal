@@ -33,6 +33,17 @@ jobs:
         ports: ["6379:6379"]
         options: >-
           --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 3s --health-retries 20
+      neo4j:
+        image: neo4j:5-community
+        env:
+          NEO4J_AUTH: neo4j/testpassword
+          NEO4J_server_memory_heap_initial__size: 512m
+          NEO4J_server_memory_heap_max__size: 512m
+          NEO4J_server_memory_pagecache_size: 128m
+        ports: ["7687:7687"]
+        options: >-
+          --health-cmd "cypher-shell -u neo4j -p testpassword 'RETURN 1'" --health-interval 5s --health-timeout 10s
+          --health-start-period 20s --health-retries 30
     env:
       ENV: test
       # Test API (backend) dùng legal_test; test core/store xóa schema nên dùng DB riêng.
@@ -41,6 +52,10 @@ jobs:
       STORE_TEST_DATABASE_URL: postgresql://postgres:test@localhost:5432/legal_store_test
       REDIS_URL: redis://localhost:6379/0
       TEST_REDIS_URL: redis://localhost:6379/0
+      # Đặt rõ: thiếu Neo4j thì test graph lỗi thay vì bỏ qua (tests/graph_env.py). GRAPH_STORE để mặc định (memory),
+      # test nào cần Neo4j tự bật.
+      STORE_TEST_NEO4J_URI: bolt://localhost:7687
+      STORE_TEST_NEO4J_PASSWORD: testpassword
       EMBEDDER: hashing
       RERANKER: lexical
       LLM_PROVIDER: offline

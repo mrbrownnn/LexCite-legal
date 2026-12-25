@@ -138,6 +138,8 @@ class RagService:
         self.on_reload = None  # async callable: huỷ cache đọc phụ thuộc corpus (apps/api/main.py)
         # async callable -> {(src, dst, type): verified}: quyết định duyệt cạnh graph (bảng legal_edge_reviews)
         self.edge_reviews = None
+        self.graph = None  # Neo4jGraph khi GRAPH_STORE=neo4j
+        self.graph_ready = settings.GRAPH_STORE == "memory"
 
     async def start(self) -> None:
         """Dựng pipeline lúc khởi động (corpus từ file hoặc Postgres, retriever trong bộ nhớ hoặc Postgres)."""
@@ -146,13 +148,17 @@ class RagService:
             log.warning("ENV=prod nhưng CORPUS_SOURCE=%s, EMBEDDER=%s: production nên chạy docker-compose.prod.yml "
                         "(kho văn bản từ Postgres, TEI)", s.CORPUS_SOURCE, s.EMBEDDER)
         self.embedder = build_embedder(s)
+        if s.GRAPH_STORE == "neo4j":
+            from core.store.neo4j_graph import Neo4jGraph
+
+            self.graph = Neo4jGraph.from_settings(s)
         corpus, retriever = await self._build_public()
         if s.CORPUS_SOURCE == "postgres" and not corpus.docs:
             log.error("kho văn bản trong Postgres rỗng: chạy `make prod-load-corpus` (scripts/load_corpus.py); "
                       "/readyz trả 503 cho tới khi có dữ liệu")
         self.pipeline = RAGPipeline(corpus, retriever, build_llm(s), build_reranker(s),
                                     rag_config(s),
-                                    cache=await self._build_cache())
+                                    cache=await self._build_cache(), graph=self.graph)
         if self.pipeline.cache is not None:
             self.pipeline.cache.set_version(self.corpus_version)
         log.info("RAG sẵn sàng: %d văn bản, %d chunk, LLM=%s, retriever=%s", len(corpus.docs), len(corpus.chunks),
@@ -195,7 +201,10 @@ class RagService:
                                       if path.exists() else None)
             if not path.exists():
                 log.warning("không thấy %s: chạy với kho văn bản rỗng (python -m core.ingest.cli)", path)
-        await self._apply_edge_reviews(corpus)
+        if self.graph is None:
+            await self._apply_edge_reviews(corpus)
+        else:
+            await self._prepare_graph(corpus)
         if s.RETRIEVER == "postgres":
             from core.store.postgres import PgRetriever, pad_embedder
 
@@ -204,6 +213,28 @@ class RagService:
         else:
             retriever = await asyncio.to_thread(HybridRetriever, corpus, self.embedder)
         return corpus, retriever
+
+    async def _prepare_graph(self, corpus: Corpus) -> None:
+        """Kho từ file: đồng bộ graph theo corpus (chỉ văn bản đổi). Kho Postgres: loader đã nạp, chỉ kiểm tra đủ."""
+        if self.settings.CORPUS_SOURCE == "file" and corpus.docs:
+            reviews = await self.edge_reviews() if self.edge_reviews is not None else {}
+            log.info("graph Neo4j: %s", await self.graph.sync(corpus, reviews=reviews))
+            corpus.edges, corpus.uncertain_edges = [], []   # Neo4j là nguồn duy nhất, không giữ bản sao trong RAM
+            corpus._index_edges()
+        await self.check_graph(corpus)
+
+    async def check_graph(self, corpus: Corpus | None = None) -> bool:
+        """Mọi văn bản trong kho đã có trong graph chưa (cho /readyz)."""
+        if self.graph is None:
+            return True
+        corpus = corpus or (self.pipeline.corpus if self.pipeline else None)
+        docs = set(corpus.docs) if corpus else set()
+        missing = docs - await self.graph.document_ids()
+        self.graph_ready = bool(docs) and not missing   # kho rỗng: chưa có gì để trả lời, không báo sẵn sàng
+        if missing:
+            log.error("Neo4j thiếu graph của %d/%d văn bản: chạy scripts/load_corpus.py (make prod-load-corpus)",
+                      len(missing), len(corpus.docs))
+        return self.graph_ready
 
     async def _apply_edge_reviews(self, corpus: Corpus) -> None:
         if self.edge_reviews is None:
@@ -220,7 +251,8 @@ class RagService:
     async def refresh_edge_reviews(self) -> None:
         """Áp quyết định duyệt cạnh mới lên corpus đang chạy (không dựng lại chỉ mục)."""
         if self.pipeline is not None:
-            await self._apply_edge_reviews(self.pipeline.corpus)
+            if self.graph is None:   # Neo4j: quyết định đã ghi thẳng lên cạnh, chỉ cần xóa cache
+                await self._apply_edge_reviews(self.pipeline.corpus)
             if self.on_reload is not None:
                 await self.on_reload()
 
@@ -265,6 +297,8 @@ class RagService:
                 await asyncio.sleep(5)
 
     async def close(self) -> None:
+        if self.graph is not None:
+            await self.graph.close()
         if self._pool is not None:
             await self._pool.close()
             self._pool = None

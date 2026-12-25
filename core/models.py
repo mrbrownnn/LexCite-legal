@@ -171,7 +171,9 @@ class Edge:
     type: EdgeType
     evidence: str = ""                # câu gốc làm căn cứ trích cạnh
     confidence: float = 1.0
-    method: str = "regex"             # regex | llm | manifest | replace_phrase
+    # regex | llm | manifest | review; cạnh SUA_DOI_BO_SUNG chỉ sửa một phần điều khoản: replace_phrase (cụm từ) |
+    # amend_lead (đoạn mở đầu) | amend_append (thêm vào cuối) | amend_title (tên Điều) | amend_fragment (một đoạn khác)
+    method: str = "regex"
 
 
 @dataclass

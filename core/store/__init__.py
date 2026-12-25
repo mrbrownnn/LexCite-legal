@@ -2,7 +2,6 @@
 from core.store.postgres import (
     EMBED_DIM,
     PgRetriever,
-    amendment_chain,
     create_pool,
     load_corpus_from_postgres,
     load_corpus_to_postgres,
@@ -10,6 +9,6 @@ from core.store.postgres import (
 )
 
 __all__ = [
-    "EMBED_DIM", "PgRetriever", "amendment_chain", "create_pool", "load_corpus_from_postgres",
+    "EMBED_DIM", "PgRetriever", "create_pool", "load_corpus_from_postgres",
     "load_corpus_to_postgres", "make_embedder",
 ]

@@ -23,6 +23,7 @@ import time
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field, replace
 from datetime import date
+from typing import TYPE_CHECKING
 
 from core import telemetry
 from core.cache import PUBLIC_SCOPE, PgSemanticCache, SemanticCache
@@ -81,6 +82,9 @@ from core.security import (
 )
 from core.telemetry import stage
 from core.text.lang import detect_lang
+
+if TYPE_CHECKING:
+    from core.store.neo4j_graph import Neo4jGraph
 
 log = logging.getLogger(__name__)
 
@@ -161,7 +165,8 @@ class Source:
 class RAGPipeline:
     def __init__(self, corpus: Corpus, retriever: HybridRetriever, llm: LLM, reranker: Reranker | None,
                  config: RAGConfig | None = None, cache: SemanticCache | PgSemanticCache | None = None,
-                 guard: InputGuard | None = None):
+                 guard: InputGuard | None = None, graph: Neo4jGraph | None = None):
+        self.graph = graph          # None: dùng cạnh trong corpus (kho từ file, test, eval)
         self.corpus, self.retriever, self.llm, self.reranker = corpus, retriever, llm, reranker
         self.cfg = config or RAGConfig()
         self.cache = cache
@@ -219,8 +224,9 @@ class RAGPipeline:
 
         with stage("graph_expand") as sp:
             if cfg.use_graph and cands:
-                cands = expand_one_hop(self.corpus, cands[: cfg.top_k * 2], as_of,
-                                       max_extra=cfg.graph_max_extra) + cands[cfg.top_k * 2:]
+                head = cands[: cfg.top_k * 2]
+                view = await self.graph.expansion(h.chunk.provision_id for h in head) if self.graph else None
+                cands = expand_one_hop(self.corpus, head, as_of, max_extra=cfg.graph_max_extra, graph=view) + cands[cfg.top_k * 2:]
             trace.after_graph = len(cands)
             sp.set_attribute("rag.candidates_after_graph", len(cands))
 
@@ -253,16 +259,18 @@ class RAGPipeline:
             # Sau rerank: khoản định nghĩa hiếm khi tự lọt top (cross-encoder chấm nó thấp vì không phải câu trả
             # lời), nên nối vào cuối làm ngữ cảnh, không đẩy hit nào ra khỏi danh sách.
             with stage("definitions") as sp:
+                view = await self.graph.definitions(h.chunk.doc_id for h in ranked) if self.graph else None
                 extra = expand_definitions(self.corpus, " ".join([*queries, question_for_lookup]), ranked, as_of,
-                                           max_extra=cfg.definitions_max_extra)
+                                           max_extra=cfg.definitions_max_extra, graph=view)
                 floor = min(h.score for h in ranked)
                 ranked += [ScoredChunk(e.chunk, floor, e.source) for e in extra]
                 sp.set_attribute("rag.definitions", len(extra))
         return ranked, trace
 
-    def build_sources(self, hits: list[ScoredChunk], as_of: date, private: PrivateIndex | None = None,
-                      lang: str = "vi") -> list[Source]:
+    async def build_sources(self, hits: list[ScoredChunk], as_of: date, private: PrivateIndex | None = None,
+                            lang: str = "vi") -> list[Source]:
         """Gom các khoản theo Điều (small-to-big): model thấy cả Điều, trích dẫn vẫn chỉ đúng khoản."""
+        view = await self.graph.adjustments(h.chunk.provision_id for h in hits) if self.graph and hits else None
         groups: dict[str, list[ScoredChunk]] = {}
         for h in hits:
             groups.setdefault(h.chunk.dieu_id, []).append(h)
@@ -276,7 +284,8 @@ class RAGPipeline:
                 note = "\n" + msg("amended_note", lang, doc=best.source_doc_id)
             # Mức tiền đã bị một văn bản sau điều chỉnh (Nghị quyết 954/2020 với mức 3,6 triệu của Luật Thuế TNCN):
             # câu chữ không đổi nên chunk vẫn "còn hiệu lực"; ghi rõ để model và người đọc không dùng mức cũ.
-            for adj in amount_adjustments(owner, [i.chunk.provision_id for i in items], as_of, best.valid_from):
+            for adj in amount_adjustments(owner, [i.chunk.provision_id for i in items], as_of, best.valid_from,
+                                          graph=view if owner is self.corpus else None):
                 when = f"{adj.valid_from:%d/%m/%Y}" if adj.valid_from else "?"
                 note += "\n" + msg("adjusted_note", lang, citation=adj.citation, date=when)
             citation = best.citation if len(items) == 1 else _merge_citations([i.chunk.citation for i in items])
@@ -371,7 +380,7 @@ class RAGPipeline:
         hits, trace = await self.retrieve(queries, as_of, question_for_lookup=q, private=private)
         insufficient = not hits or (not trace.direct and self.cfg.use_rerank and self.reranker is not None
                                     and trace.top_score < self.cfg.min_rerank_score)
-        sources = [] if insufficient else self.build_sources(hits, as_of, private, lang)
+        sources = [] if insufficient else await self.build_sources(hits, as_of, private, lang)
         status = "retrieval_only" if sources else "no_basis"
         text = msg(status, lang)
         state.add_user(q)
@@ -504,7 +513,7 @@ class RAGPipeline:
                    **_usage_summary(usage, t_start)}
             return
 
-        sources = self.build_sources(hits, as_of, private, lang)
+        sources = await self.build_sources(hits, as_of, private, lang)
         yield {"type": "sources", "sources": [s.public() for s in sources]}  # hiện bảng nguồn trước khi model viết xong
 
         # 7. Sinh câu trả lời (stream)

@@ -47,7 +47,9 @@ async def migrate(dsn: str, directory: Path = MIGRATIONS_DIR) -> list[str]:
 
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(message)s")
-    applied = asyncio.run(migrate(get_settings().DATABASE_URL))
+    settings = get_settings()
+    settings.check_runtime()    # cấu hình sai thì dừng trước khi đổi schema (014 xóa bảng bản cũ còn đọc)
+    applied = asyncio.run(migrate(settings.DATABASE_URL))
     log.info("xong: %d migration mới", len(applied))
 
 
