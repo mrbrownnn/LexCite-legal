@@ -208,6 +208,8 @@ chờ duyệt.
 - **Đổi mật khẩu.** `NEO4J_AUTH` chỉ có tác dụng khi volume được tạo lần đầu; sửa `.env` sau đó không đổi mật khẩu trong
   database, khiến neo4j không qua được healthcheck. Đổi trong database trước bằng `cypher-shell -d system` với lệnh
   `ALTER CURRENT USER SET PASSWORD FROM '<cũ>' TO '<mới>'`, rồi sửa `.env` và chạy `docker compose up -d`.
+  Lỡ sửa `.env` trước: đặt lại mật khẩu cũ trong `.env`, chạy `docker compose up -d neo4j`, rồi làm theo thứ tự trên
+  (healthcheck sai mật khẩu liên tục khiến Neo4j tạm khóa đăng nhập).
 - **Kiểm tra chất lượng.** `make graph-quality` chạy các truy vấn Cypher trên Neo4j đang chạy.
 
 **Nâng cấp từ bản còn bảng `legal_edges`:**
