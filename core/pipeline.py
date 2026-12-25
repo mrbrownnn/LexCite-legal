@@ -512,7 +512,8 @@ class RAGPipeline:
                                       hardened=decision.hardened)
         system = harden_system(system_answer(lang), lang)
         domains = allowed_domains({d for s in sources if (d := _host(s.url))})
-        safe_stream = SafeStream(domains, lang)  # không bao giờ stream ảnh / HTML / liên kết lạ ra client
+        # không bao giờ stream ảnh / HTML / liên kết lạ — hay canary / system prompt bị lộ — ra client
+        safe_stream = SafeStream(domains, lang, canary=canary(), system=system)
         result = StreamResult()
         buffer = ""
         emitted = 0

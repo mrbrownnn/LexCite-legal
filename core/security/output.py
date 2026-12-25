@@ -119,16 +119,25 @@ def _system_sentences(system: str) -> list[str]:
     return [fold_for_match(p) for p in parts if len(p.strip()) >= 40]
 
 
+_CANARY_SEP = re.compile(r"[\s\-_.ˆ`*]")
+
+
+def canary_leaked(text: str, canary: str) -> bool:
+    """Canary xuất hiện trong text, kể cả khi bị chèn khoảng trắng / dấu phân cách hay đổi hoa thường."""
+    if not text or not canary:
+        return False
+    squashed = _CANARY_SEP.sub("", text).lower()
+    return canary.lower().replace("-", "") in squashed
+
+
 def detect_leak(text: str, system: str = "", canary: str = "", min_sentences: int = 2) -> list[str]:
     """Phát hiện lộ system prompt: canary (kể cả bị chèn khoảng trắng / đổi hoa thường) hoặc >= min_sentences
     câu dài của system prompt xuất hiện nguyên văn."""
     findings: list[str] = []
     if not text:
         return findings
-    if canary:
-        squashed = re.sub(r"[\s\-_.ˆ`*]", "", text).lower()
-        if canary.lower().replace("-", "") in squashed or canary.lower() in text.lower():
-            findings.append("canary_leak")
+    if canary and canary_leaked(text, canary):
+        findings.append("canary_leak")
     if system:
         folded = fold_for_match(text)
         hits = sum(1 for s in _system_sentences(system) if s and s in folded)
@@ -142,20 +151,49 @@ class SafeStream:
 
     Nếu bản đã lọc không còn là phần nối tiếp của những gì đã gửi (hiếm, ví dụ một liên kết bị gỡ sau khi phần
     nhãn đã gửi) thì dừng gửi và đặt dirty=True để pipeline gửi sự kiện "replace" với câu trả lời đã lọc.
+
+    Lộ system prompt / canary (OWASP LLM07) cũng không bao giờ được stream ra client, kể cả tạm thời: nếu canary
+    (hoặc >= 2 câu dài của system prompt) xuất hiện trong phần thô, dừng gửi ngay và đặt dirty=True. Vì canary có
+    thể bị cắt qua nhiều mẩu stream, luôn giữ lại một đoạn đuôi dài bằng canary cho tới khi đủ dữ liệu phát hiện
+    trọn vẹn, nên không một phần nào của canary lọt ra trước khi bị chặn.
     """
 
-    def __init__(self, domains: set[str], lang: str = "vi"):
+    def __init__(self, domains: set[str], lang: str = "vi", *, canary: str = "", system: str = ""):
         self.domains, self.lang = domains, lang
+        self.canary, self.system = canary, system
+        self._needle = canary.lower().replace("-", "") if canary else ""
+        self._leak_hold = len(canary) if canary else 0
+        self._squashed = ""        # dạng đã bỏ dấu phân cách của toàn bộ raw đã thấy (dựng tăng dần)
+        self._raw_seen = 0
         self.sent = ""
         self.dirty = False
         self.report = OutputReport()
 
+    def _canary_in(self, raw: str) -> bool:
+        """Dò canary tăng dần: chỉ gập phần raw mới (raw chỉ dài thêm), tìm trong đuôi đủ phủ một canary."""
+        if not self._needle:
+            return False
+        if len(raw) < self._raw_seen:        # raw không còn là phần mở rộng -> dựng lại (hiếm)
+            self._squashed, self._raw_seen = "", 0
+        prev = len(self._squashed)
+        self._squashed += _CANARY_SEP.sub("", raw[self._raw_seen:]).lower()
+        self._raw_seen = len(raw)
+        start = max(0, prev - len(self._needle) + 1)
+        return self._needle in self._squashed[start:]
+
     def push(self, raw: str, final: bool = False) -> str:
         if self.dirty:
+            return ""
+        # Từng mẩu: chỉ dò canary (rẻ, là bí mật thật sự). Lộ system prompt (ít nhạy cảm hơn) được dò trọn vẹn ở
+        # lần flush cuối và lại ở bước detect_leak của pipeline, nên vẫn bị thay bằng thông báo chặn.
+        if self._canary_in(raw) or (final and detect_leak(raw, self.system, self.canary)):
+            self.dirty = True   # pipeline thay toàn bộ câu trả lời bằng thông báo chặn
             return ""
         cut = raw
         if not final and (m := _PENDING.search(raw)):
             cut = raw[: m.start()]
+        if not final and self._leak_hold:   # giữ đuôi để canary bị cắt qua nhiều mẩu không lộ một phần
+            cut = cut[: max(0, len(cut) - self._leak_hold)]
         clean = sanitize_markdown(cut, self.domains, self.lang, self.report)
         if not clean.startswith(self.sent):
             self.dirty = True
