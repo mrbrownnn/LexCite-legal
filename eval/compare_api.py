@@ -222,6 +222,7 @@ async def run_lexcite(pipe, item: dict, today: date) -> dict:
             final = ev
     return {"answer": final["answer"], "status": final["status"], "citations": final.get("citations", []),
             "retrieved": [p for s in final.get("sources", []) for p in s["provision_ids"]],
+            "top_score": (final.get("trace") or {}).get("top_score"),
             "cost_usd": final["cost_usd"], "latency_ms": final["latency_ms"]}
 
 
