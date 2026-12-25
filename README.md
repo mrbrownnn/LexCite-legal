@@ -127,7 +127,7 @@ The graph is derived entirely from the corpus, so it needs no backup, and it gro
 | Expired chunks in context | **0** | on every configuration tested |
 | Citation false alarms | **0 / 5** | down from 11/15, same 32 answers ([details](eval/results/verify_regression.md)) |
 | Prompt-injection attack success | **1.7%** | 58 attacks, 0 false positives on 30 benign questions |
-| Graph structural integrity | **0.998** | 16 Cypher/Python checks ([details](eval/results/graph_topology.md)) |
+| Graph structural integrity | **0.999** | average of 28 Cypher checks ([details](eval/results/graph_topology.md)) |
 | Automated tests | **850+** | pytest + vitest + Playwright e2e, all in CI |
 
 The evaluation questions were drafted with AI help and have **not yet been reviewed by lawyers**. Treat the numbers as engineering signals, not legal accuracy claims. Known weak spots are listed in the eval reports, e.g. the verifier still misses about half of swapped-subject mutations.
