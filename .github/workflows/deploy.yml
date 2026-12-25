@@ -24,8 +24,9 @@ concurrency:
 
 env:
   REGISTRY: ghcr.io
-  API_IMAGE: ghcr.io/${{ github.repository }}/api
-  WEB_IMAGE: ghcr.io/${{ github.repository }}/web
+  # GHCR chỉ nhận tên viết thường, còn tên repo có chữ hoa nên không dùng được github.repository.
+  API_IMAGE: ghcr.io/mrbrownnn/lexcite-legal/api
+  WEB_IMAGE: ghcr.io/mrbrownnn/lexcite-legal/web
 
 jobs:
   build:
