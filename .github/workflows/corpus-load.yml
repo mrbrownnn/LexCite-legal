@@ -1,7 +1,7 @@
 name: Corpus load
 
 # Sau khi PR cập nhật corpus (corpus-update.yml, nhánh corpus-update/auto) được người rà soát merge vào main:
-# dựng lại corpus thật từ manifest đã merge, chạy eval gate, rồi nạp vào Postgres production (scripts/load_corpus.py:
+# dựng lại corpus thật từ manifest đã merge, chạy eval gate, rồi nạp vào Postgres + Neo4j production (scripts/load_corpus.py:
 # idempotent, chỉ embed chunk đổi, chặn khi corpus mất > 20% văn bản) và phát corpus:reload để api nạp lại.
 #
 # Cần (Settings > Secrets and variables > Actions, environment "production" có Required reviewers):
@@ -11,7 +11,8 @@ name: Corpus load
 #   ssh:    PROD_SSH_KEY, PROD_SSH_HOST, PROD_SSH_USER, PROD_SSH_KNOWN_HOSTS (dùng chung với deploy.yml). Corpus được
 #           chép lên /srv/legalrag/data/ rồi nạp bằng service `loader` (docker-compose.prod.yml) trong mạng compose,
 #           dùng TEI của production; DB không phải mở ra ngoài.
-#   direct: PROD_DATABASE_URL, PROD_REDIS_URL, PROD_TEI_EMBED_URL — runner kết nối thẳng (VPN / mạng nội bộ).
+#   direct: PROD_DATABASE_URL, PROD_REDIS_URL, PROD_TEI_EMBED_URL, PROD_NEO4J_URI, PROD_NEO4J_PASSWORD
+#           (PROD_NEO4J_USER nếu khác "neo4j") — runner kết nối thẳng (VPN / mạng nội bộ).
 on:
   push:
     branches: [main]
@@ -82,7 +83,7 @@ jobs:
             --unanswerable-en eval/datasets/golden_real_en.unanswerable.draft.jsonl \
             --dialogues eval/datasets/none.jsonl --out out/eval_real_offline.md
 
-      - name: Nạp Postgres production qua SSH (service loader)
+      - name: Nạp Postgres + Neo4j production qua SSH (service loader)
         if: vars.CORPUS_LOAD_MODE != 'direct'
         env:
           SSH_KEY: ${{ secrets.PROD_SSH_KEY }}
@@ -107,16 +108,20 @@ jobs:
             && ln -sfn $name data/corpus.real.json \
             && ls -1t data/corpus.real.2*.json | tail -n +4 | xargs -r rm -f --"
 
-      - name: Nạp Postgres production trực tiếp
+      - name: Nạp Postgres + Neo4j production trực tiếp
         if: vars.CORPUS_LOAD_MODE == 'direct'
         env:
           DATABASE_URL: ${{ secrets.PROD_DATABASE_URL }}
           REDIS_URL: ${{ secrets.PROD_REDIS_URL }}
           TEI_EMBED_URL: ${{ secrets.PROD_TEI_EMBED_URL }}
+          NEO4J_URI: ${{ secrets.PROD_NEO4J_URI }}
+          NEO4J_USER: ${{ secrets.PROD_NEO4J_USER || 'neo4j' }}
+          NEO4J_PASSWORD: ${{ secrets.PROD_NEO4J_PASSWORD }}
           EMBEDDER: tei
           LOAD_ARGS: ${{ inputs.reembed && '--reembed' || '' }}
         run: |
           test -n "$DATABASE_URL" && test -n "$TEI_EMBED_URL" || { echo "::error::thiếu PROD_DATABASE_URL / PROD_TEI_EMBED_URL"; exit 1; }
+          test -n "$NEO4J_URI" && test -n "$NEO4J_PASSWORD" || { echo "::error::thiếu PROD_NEO4J_URI / PROD_NEO4J_PASSWORD"; exit 1; }
           .venv/bin/python -m scripts.load_corpus --corpus "$CORPUS" --no-migrate $LOAD_ARGS | tee out/load.json
           echo '```json' >> "$GITHUB_STEP_SUMMARY"; cat out/load.json >> "$GITHUB_STEP_SUMMARY"; echo '```' >> "$GITHUB_STEP_SUMMARY"
 
