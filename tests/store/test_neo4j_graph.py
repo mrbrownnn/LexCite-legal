@@ -413,3 +413,69 @@ async def test_amount_adjustments_equal_memory(neo4j_graph, rich):
     view = await neo4j_graph.adjustments([f"{BASE}:D2:K2"])
     found = amount_adjustments(rich, [f"{BASE}:D2:K2"], date(2097, 1, 1), graph=view)
     assert [a.doc_id for a in found] == [ADJUST]
+
+
+# ---------------------------------------------------------------------- mô hình nút (SCHEMA_VERSION 2)
+async def test_real_sub_provision_and_broken_reference_have_different_labels(neo4j_graph, demo):
+    """Dẫn chiếu tới điểm có thật (chunk nguyên khoản) là :SubProvision; tới chỗ không có trong luật là :Unresolved."""
+    src = f"{DECREE}:D2"
+    whole = next(c for c in demo.chunks.values() if c.doc_id == BASE and c.chunk_id == c.provision_id
+                 and c.chunk_id.count(":K") == 1)
+    whole.text = "Gồm:\na) Một;\nb) Hai."
+    real, broken = f"{whole.provision_id}:b", f"{whole.provision_id}:x"
+    demo.edges += [Edge(src, real, EdgeType.DAN_CHIEU), Edge(src, broken, EdgeType.DAN_CHIEU)]
+    await neo4j_graph.sync(demo)
+    assert "SubProvision" in await labels(neo4j_graph, real)
+    assert "Unresolved" not in await labels(neo4j_graph, real)
+    assert "Unresolved" in await labels(neo4j_graph, broken)
+    assert "SubProvision" not in await labels(neo4j_graph, broken)
+
+
+async def test_amended_article_text_is_a_version_not_an_article(neo4j_graph, demo):
+    demo.articles[f"{BASE}:D1@{AMEND}"] = "Điều 1. Toàn văn sau khi sửa"
+    await neo4j_graph.sync(demo)
+    rows = await neo4j_graph._read("MATCH (a:Article) RETURN a.id AS id, a.number AS n")
+    assert {r["id"] for r in rows} >= {a for a in demo.articles if "@" not in a}
+    assert not [r["id"] for r in rows if "@" in r["id"]]
+    assert all(r["n"] for r in rows)
+
+
+async def test_version_head_is_the_start_of_its_text(neo4j_graph, demo):
+    await neo4j_graph.sync(demo)
+    rows = await neo4j_graph._read("MATCH (v:Version) RETURN v.id AS id, v.head AS head")
+    assert {r["id"]: r["head"] for r in rows} == {k: c.text[:80] for k, c in demo.chunks.items()}
+
+
+# ---------------------------------------------------------------------- scripts/graph_quality.py
+def quality_checks(names: set[str]) -> dict[str, int]:
+    from neo4j import GraphDatabase
+
+    from scripts.graph_quality import CHECKS, eval_against_truth
+
+    with GraphDatabase.driver(graph_env.URI, auth=(graph_env.USER, graph_env.PASSWORD),
+                              notifications_min_severity="OFF") as driver:
+        def run(q, **kw):
+            return [r.data() for r in driver.execute_query(q, kw).records]
+
+        eval_against_truth(run, [f"{AMEND}|{BASE}|amends"])
+        found = {n: run(q, asof=date(2096, 1, 1))[0]["bad"] or 0 for n, _, q in CHECKS}
+    assert names <= set(found)
+    return found
+
+
+async def test_quality_checks_catch_planted_defects(neo4j_graph, demo):
+    """Phép kiểm chỉ có ích nếu nó báo khi graph sai: cấy từng lỗi rồi so số vi phạm trước và sau."""
+    names = {"version_interval", "version_overlap", "dangling_reference", "self_loops", "action_rank", "domain_range"}
+    await neo4j_graph.sync(demo)
+    before = await asyncio.to_thread(quality_checks, names)
+    a, b = [c for c in demo.chunks.values() if c.doc_id == BASE and c.valid_to is None][:2]
+    a.valid_from, a.valid_to = date(2095, 1, 1), date(2094, 1, 1)
+    twin = copy.deepcopy(b)
+    twin.chunk_id += "@x"
+    demo.chunks[twin.chunk_id] = twin
+    demo.edges += [Edge(f"{DECREE}:D2", f"{BASE}:D999", EdgeType.DAN_CHIEU), Edge(DECREE, BASE, EdgeType.THAY_THE),
+                   Edge(f"{BASE}:D1", f"{BASE}:D1", EdgeType.DAN_CHIEU),
+                   Edge(f"{BASE}:D1", "term:x", EdgeType.DAN_CHIEU)]
+    await neo4j_graph.sync(demo)
+    after = await asyncio.to_thread(quality_checks, names)
+    assert {n for n in names if after[n] <= before[n]} == set()
