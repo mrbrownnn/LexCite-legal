@@ -184,17 +184,16 @@ class RAGPipeline:
             return private.corpus
         return self.corpus
 
-    async def retrieve(self, queries: list[str], as_of: date, *, legal_field: str = "", question_for_lookup: str = "",
+    async def retrieve(self, queries: list[str], as_of: date, *, question_for_lookup: str = "",
                        boost_provisions: list[str] | None = None, private: PrivateIndex | None = None,
                        ) -> tuple[list[ScoredChunk], RetrievalTrace]:
         with telemetry.collect_timings() as timings:
-            ranked, trace = await self._retrieve(queries, as_of, legal_field=legal_field,
-                                                 question_for_lookup=question_for_lookup,
+            ranked, trace = await self._retrieve(queries, as_of, question_for_lookup=question_for_lookup,
                                                  boost_provisions=boost_provisions, private=private)
         trace.timings_ms.update({k: round(v, 2) for k, v in timings.items()})
         return ranked, trace
 
-    async def _retrieve(self, queries: list[str], as_of: date, *, legal_field: str, question_for_lookup: str,
+    async def _retrieve(self, queries: list[str], as_of: date, *, question_for_lookup: str,
                         boost_provisions: list[str] | None, private: PrivateIndex | None,
                         ) -> tuple[list[ScoredChunk], RetrievalTrace]:
         cfg, trace = self.cfg, RetrievalTrace()
@@ -208,10 +207,9 @@ class RAGPipeline:
             sp.set_attribute("rag.lookup.direct_refs", len(trace.direct))
 
         with stage("hybrid", queries=len(queries), private_index=private is not None) as sp:
-            filters = SearchFilters(as_of=as_of, legal_field=legal_field)
-            cands = await self._search(self.retriever, queries, filters)
-            if not cands and legal_field:  # lĩnh vực đoán sai -> bỏ lọc lĩnh vực
-                cands = await self._search(self.retriever, queries, SearchFilters(as_of=as_of))
+            # Không lọc theo lĩnh vực model đoán: đoán sai thì vẫn có kết quả ở lĩnh vực khác, điều luật đúng bị loại và
+            # câu hỏi bị từ chối oan.
+            cands = await self._search(self.retriever, queries, SearchFilters(as_of=as_of))
             if private is not None:  # tài liệu riêng của tổ chức (không bao giờ lẫn sang tổ chức khác)
                 cands += await self._search(private.retriever, queries, SearchFilters(as_of=as_of))
             # Ưu tiên điều khoản đã trích ở lượt trước (câu hỏi nối tiếp).
@@ -491,7 +489,7 @@ class RAGPipeline:
         queries = self.queries_for(u, question)
         boost = state.active_provisions if u.intent == "follow_up" else None
         with stage("retrieve", parent=pctx, sink=st_ms, queries=len(queries)):
-            hits, trace = await self.retrieve(queries, as_of, legal_field=u.legal_field,
+            hits, trace = await self.retrieve(queries, as_of,
                                               question_for_lookup=" ".join([question, *u.article_refs]),
                                               boost_provisions=boost, private=private)
         st_ms.update({k: v for k, v in trace.timings_ms.items() if k not in st_ms})

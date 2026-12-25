@@ -45,6 +45,15 @@ async def test_full_flow(corpus):
     assert "<nguon so=\"1\"" in llm.last_answer_input
 
 
+async def test_wrong_guessed_field_does_not_hide_the_right_article(corpus):
+    """Model đoán nhầm lĩnh vực có thật trong kho: câu trả lời vẫn dựa trên đúng Điều, không bị từ chối."""
+    q = "Nghỉ việc với hợp đồng không xác định thời hạn thì phải báo trước bao nhiêu ngày?"
+    other = next(d.legal_field for d in corpus.docs.values() if d.legal_field not in ("", "lao_dong"))
+    llm = FakeLLM(GOOD, U(q, search_queries=["thời hạn báo trước đơn phương chấm dứt hợp đồng lao động"], legal_field=other))
+    final = (await run(mk(corpus, llm), q, ConversationState("s")))[-1]
+    assert final["status"] == "ok" and final["sources"][0]["dieu_id"] == "45/2019/QH14:D35"
+
+
 async def test_cache_hit_keeps_event_order(corpus):
     """Câu trả lời từ semantic cache vẫn phát sources -> token -> final (client mở bảng nguồn nhờ `sources`)."""
     q = "Nghỉ việc với hợp đồng không xác định thời hạn thì phải báo trước bao nhiêu ngày?"
