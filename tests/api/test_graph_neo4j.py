@@ -267,6 +267,6 @@ async def test_neo4j_down_returns_503(settings, database_url, demo, neo4j_graph,
         monkeypatch.setattr(app.state.rag.graph, "_read", down)
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as c:
             # Điều khoản không dùng ở test khác: tránh trúng cache Redis dùng chung.
-            r = await c.get("/api/v1/corpus/amendments", params={"provision_id": "45/2019/QH14:D36:K2"})
+            r = await c.get("/api/v1/corpus/amendments", params={"provision_id": "45/2019/QH14:D35:K2"})
         assert r.status_code == 503 and r.json()["error"] == "service_unavailable"
         assert (await _readyz(app))[0] == 503
