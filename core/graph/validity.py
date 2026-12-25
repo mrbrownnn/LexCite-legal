@@ -23,6 +23,10 @@ Các dạng sửa đổi:
   - sửa một phần điều khoản (cạnh method="amend_lead" | "amend_append" | "amend_fragment"): nội dung trích chỉ là đoạn mở
     đầu / đoạn thêm vào cuối / một đoạn, nên phần còn lại của điều khoản được giữ. "amend_title" (tên Điều) không đổi nội
     dung khoản nào.
+  - phụ lục: thay cả phụ lục (method="replace_appendix") đóng phụ lục cũ và ghi nhận phụ lục kế nhiệm của văn bản nguồn,
+    để lần sửa sau áp lên bản đang dùng; sửa một phần (method="amend_appendix") áp vào đúng dòng "số thứ tự N" / cụm từ
+    khi định vị được, nếu không thì ghi chú vào chunk của mẫu hoặc của phụ lục;
+  - bãi bỏ vài dòng của một điểm ("repeal_lines") hoặc chỉ một phần nội dung, cho một nhóm đối tượng ("repeal_content").
 """
 from __future__ import annotations
 
@@ -40,7 +44,14 @@ from core.graph.effective_dates import (
     own_effective_date,
     part_effects,
 )
-from core.graph.extract_edges import DOC_KIND, RE_PHRASE_OP, SO_HIEU
+from core.graph.extract_edges import (
+    DOC_KIND,
+    RE_APPENDIX,
+    RE_PHRASE_OP,
+    SO_HIEU,
+    appendix_successors,
+    strip_quotes,
+)
 from core.models import Chunk, Edge, EdgeType, ValidityStatus
 
 if TYPE_CHECKING:
@@ -49,6 +60,8 @@ if TYPE_CHECKING:
 
 RE_AFTER_NHU_SAU = re.compile(r"như sau\s*:\s*(.*)", re.DOTALL)
 RE_DIEU_HEAD = re.compile(r"^(?:Điều|ĐIỀU)\s+(\d+[a-zA-ZđĐ]?)\b")
+# Cạnh không lấy nội dung mới từ đoạn trích của câu dẫn.
+_OWN_TEXT = {"replace_phrase", "amend_appendix", "repeal_lines", "repeal_content"}
 _ORDER = {EdgeType.THAY_THE: 0, EdgeType.SUA_DOI_BO_SUNG: 1, EdgeType.BAI_BO: 2}
 # Nội dung là điều khoản hiệu lực ("Luật này có hiệu lực thi hành từ ngày ..."): chỉ hợp lệ khi điều khoản bị sửa
 # cũng là điều khoản hiệu lực (Điều "Hiệu lực thi hành"); nếu không, đó là dấu hiệu trích nhầm đích / nhầm đoạn.
@@ -205,6 +218,46 @@ def apply_phrase(text: str, evidence: str) -> str | None:
     return re.sub(r"[ \t]{2,}", " ", found) if n else None
 
 
+def _list_rows(lines: list[str]) -> dict[int, int]:
+    """Dòng bắt đầu của từng số thứ tự trong bảng đã trải thành dòng ("1", "Sản xuất con dấu", "2", ...): {số: dòng}."""
+    rows: dict[int, int] = {}
+    for i, ln in enumerate(lines):
+        if ln.strip() == str(len(rows) + 1):
+            rows[len(rows) + 1] = i
+    return rows
+
+
+def edit_row(text: str, evidence: str, body: str) -> str | None:
+    """Áp "Sửa đổi, bổ sung số thứ tự 29" / "Bổ sung số thứ tự 138 vào sau số thứ tự 137" lên bảng số thứ tự - tên. None nếu
+    không xác định chắc chắn được dòng: số không liên tục, dòng bổ sung đã có, nội dung mới không phải đúng một dòng."""
+    m = re.search(r"(?P<verb>Sửa đổi|Bổ sung)(?:,?\s*bổ sung)?\s+số thứ tự\s+(?P<n>\d+)(?:\s+vào\s+sau\s+số thứ tự\s+(?P<after>\d+))?"
+                  r"\s*(?:như sau|:|$)", evidence)
+    new = [[c.strip() for c in ln.strip().strip("|").split("|")] for ln in body.splitlines()
+           if ln.strip().startswith("|") and not set(ln) <= set("|-: ")]
+    if m is None or len(new) != 1 or len(new[0]) != 2 or new[0][0] != m.group("n"):
+        return None
+    lines, n = text.splitlines(), int(m.group("n"))
+    rows = _list_rows(lines)
+    if m.group("verb") == "Sửa đổi" and n in rows and n + 1 in rows:
+        return "\n".join([*lines[:rows[n]], *new[0], *lines[rows[n + 1]:]])
+    if m.group("after") and int(m.group("after")) == n - 1 == len(rows):  # sau dòng cuối cùng của bảng
+        return "\n".join([*lines, *new[0]])
+    return None
+
+
+def repeal_lines(text: str, numbers: list[int]) -> str | None:
+    """Bỏ các gạch đầu dòng thứ N; None nếu đoạn không có đủ số gạch đầu dòng đó."""
+    lines = text.splitlines()
+    starts = [i for i, ln in enumerate(lines) if re.match(r"\s*[-–]\s*\S", ln)]
+    if not numbers or max(numbers) > len(starts):
+        return None
+    drop: set[int] = set()
+    for n in numbers:
+        end = starts[n] if n < len(starts) else len(lines)
+        drop.update(range(starts[n - 1], end))
+    return "\n".join(ln for i, ln in enumerate(lines) if i not in drop)
+
+
 def _sort_key(component: str) -> tuple:
     c = component[1:] if component[:1] in "DK" and component[1:2].isdigit() else component
     m = re.match(r"(\d*)(\D*)(\d*)", c)
@@ -245,6 +298,7 @@ class _Applier:
     def __init__(self, corpus: Corpus):
         self.corpus = corpus
         self.docs = corpus.docs
+        self.successors: dict[str, str] = {}  # phụ lục bị thay -> phụ lục đang dùng thay nó
         self.part_effects: dict[str, list[PartEffect]] = {}
         self.exceptions: list[tuple[str, date]] = []        # phần của văn bản bị thay thế hết hiệu lực vào ngày riêng
         self.shift_effective_dates()
@@ -535,7 +589,7 @@ class _Applier:
             c.text = text
             return
         self.close([c], when, by)
-        self.new_version(c.provision_id, text, when, by, c)
+        self.new_version(c.provision_id, text, when, by, c, kind=c.kind)
 
     def _expiry(self, c: Chunk) -> date | None:
         d = self.docs.get(c.doc_id)
@@ -588,6 +642,8 @@ class _Applier:
             return self.replace_doc(e)
         when = self.event_date(e)
         by = e.src.split(":")[0]
+        if e.method == "replace_appendix":
+            self.replace_successor(e, when, by)
         chunks = self.current(e.dst, when)
         if chunks:
             self.close([c for c in chunks if when is None or c.valid_from is None or c.valid_from < when]
@@ -601,6 +657,71 @@ class _Applier:
                     continue
                 self.revise(c, new_text, when, by)
         self.mark_partial(e.dst.split(":")[0])
+
+    # ---------------------------------------------------------------- phụ lục
+    def replace_successor(self, e: Edge, when: date | None, by: str) -> None:
+        """NĐ 421/2026 thay Phụ lục II của NĐ 181/2025, vốn đã được NĐ 144/2026 thay: đóng cả Phụ lục II của NĐ 144/2026."""
+        if prev := self.successors.pop(e.dst, None):
+            self.close(self.current(prev, when), when, by)
+        new = appendix_successors(e.evidence, by).get(e.dst.rsplit(":PL", 1)[1])
+        if new and self.corpus.chunks_for_provision(new):
+            self.successors[e.dst] = new
+
+    def amend_appendix(self, e: Edge, when: date | None, by: str) -> None:
+        """Sửa một phần phụ lục: dòng "số thứ tự N" hoặc cụm từ khi vị trí chắc chắn, nếu không thì ghi chú vào đúng mẫu
+        (hoặc đầu phụ lục), để người đọc không thấy bản cũ như thể còn nguyên."""
+        target = self.successors.get(e.dst, e.dst)
+        chunks = sorted((c for c in self.current(target, when) if when is None or c.valid_from is None or c.valid_from <= when),
+                        key=lambda c: int(re.sub(r"\D", "", c.provision_id.rsplit(":", 1)[-1]) or 0))
+        if not chunks:
+            return  # kho không có phụ lục này: cạnh vẫn được giữ trong graph
+        self.mark_partial(target.split(":")[0])
+        src = self.parsed_text(e.src)
+        body = amended_content(src) if RE_AFTER_NHU_SAU.search(src.split("\n", 1)[0] + "\n") and "như sau" in e.evidence else ""
+        if body:
+            for c in chunks:
+                if (text := edit_row(c.text, e.evidence, body)) is not None:
+                    return self.revise(c, text, when, by)
+        loc = strip_quotes(e.evidence)
+        op = RE_PHRASE_OP.search(e.evidence)
+        at = ((op.group("loc") or op.group("loc0") or "") if op else "").strip()
+        if RE_APPENDIX.match(at) and "(" not in at:  # vị trí là cả phụ lục, không phải một mẫu / mục của nó
+            hits = [(c, t) for c in chunks if (t := apply_phrase(c.text, e.evidence)) is not None]
+            for c, text in hits:
+                self.revise(c, text, when, by)
+            if hits:
+                return
+        note = f"[{by} sửa đổi, bổ sung{f' từ {when:%d/%m/%Y}' if when else ''}: {e.evidence.strip().rstrip(';,.')}{f' {body}' if body else ''}]"
+        old = re.split(r"\s(?:bằng|thành)\s", loc, maxsplit=1)[0]
+        forms = _form_chunks(chunks, old)
+        if not forms and (title := self.appendix_title(target)) and re.search(r"\bmẫu\s", title) and title in _squash(old):
+            forms = chunks  # "Mẫu quyết định phê duyệt phương án ... tại Phụ lục ...": phụ lục chỉ gồm đúng mẫu này
+        for c in forms or chunks[:1]:
+            self.revise(c, f"{c.text}\n{note}", when, by)
+
+    def appendix_title(self, node_id: str) -> str:
+        parsed = self.corpus._parsed.get(node_id.split(":")[0])
+        node = parsed.by_id().get(node_id) if parsed is not None else None
+        return _squash(re.sub(r"\([^)]*\)", " ", node.title or "")) if node is not None else ""
+
+    def repeal_part(self, e: Edge, when: date | None, by: str) -> None:
+        """Bãi bỏ vài gạch đầu dòng của một điểm, hoặc chỉ phần nội dung áp dụng cho một nhóm đối tượng."""
+        chunks = self.current(e.dst, when)
+        if not chunks:
+            chunks = self.covering(e.dst, when)[1]
+        if not chunks:
+            return
+        self.mark_partial(e.dst.split(":")[0])
+        note = f"[{by} bãi bỏ một phần{f' từ {when:%d/%m/%Y}' if when else ''}: {e.evidence.strip().rstrip(';,.')}]"
+        if e.method == "repeal_lines":
+            numbers = [int(n) for n in re.findall(r"\d+", re.split(r"\b(?:điểm|khoản)\b", e.evidence, maxsplit=1)[0])]
+            comp = e.dst.split(":")[-1]
+            for c in chunks:
+                seg = c.text if c.provision_id == e.dst else segment_for(c.text, comp)
+                if seg and len(chunks) == 1 and (new := repeal_lines(seg, numbers)) is not None:
+                    text = new if c.provision_id == e.dst else _replace_segment(c.text, comp, new)
+                    return self.revise(c, text or c.text, when, by)
+        self.revise(chunks[0], f"{chunks[0].text}\n{note}", when, by)
 
     def is_effect_provision(self, pid: str) -> bool:
         """Điều khoản thuộc Điều "Hiệu lực thi hành" (hoặc chính nó là câu "... này có hiệu lực ...")."""
@@ -618,6 +739,10 @@ class _Applier:
         base_id = e.dst.split(":")[0]
         if e.method == "replace_phrase":
             return self.replace_phrase(e, when, by)
+        if e.method == "amend_appendix":
+            return self.amend_appendix(e, when, by)
+        if e.method in ("repeal_lines", "repeal_content"):
+            return self.repeal_part(e, when, by)
         # Chữ của chính nút nguồn trong cây đã parse. Chunk của điểm có kèm câu dẫn của khoản ("2. Sửa đổi một số điều
         # của Luật X như sau:"), nếu dùng chunk thì câu dẫn của điểm bị coi là nội dung mới.
         body = amended_content(self.parsed_text(e.src) or _node_text(e.src, self.corpus.chunks_for_provision(e.src)))
@@ -625,7 +750,7 @@ class _Applier:
             return
         comp = e.dst.split(":")[-1]
         # Một câu dẫn sửa nhiều điều khoản: lấy đúng đoạn của điều khoản này.
-        same = [x for x in self.corpus.out_edges(e.src, {EdgeType.SUA_DOI_BO_SUNG}) if x.method != "replace_phrase"]
+        same = [x for x in self.corpus.out_edges(e.src, {EdgeType.SUA_DOI_BO_SUNG}) if x.method not in _OWN_TEXT]
         if len(same) > 1:
             for k in {x.dst.split(":")[-1][1:] for x in same if re.search(r":K[^:]+$", x.dst)}:
                 # "... cần thiết. 5a. Ở những đoạn ...": bản nguồn dính hai khoản mới trên một dòng (Luật 35/2024 Điều 84)
@@ -786,6 +911,30 @@ def apply_validity(corpus: Corpus) -> None:
     ap.add_notes()
 
 
+def _squash(text: str) -> str:
+    return re.sub(r"\s+", " ", text).strip().lower()
+
+
+def _form_chunks(chunks: list[Chunk], loc: str) -> list[Chunk]:
+    """Các chunk của những mẫu được nêu ("Mẫu số 05, 06, 07 của Phụ lục I"): từ chunk mang số mẫu tới trước mẫu kế tiếp. Chunk
+    nêu từ ba mẫu trở lên là bảng danh mục mẫu, không phải mẫu. Rỗng nếu có mẫu không tìm thấy."""
+    names = {n.lower().lstrip("0") for m in re.finditer(r"[Mm]ẫu\s+số\s+(\d+[a-zđ]?\b(?:\s*(?:,|và)\s*(?:[Mm]ẫu\s+số\s+)?\d+[a-zđ]?\b)*)", loc)
+             for n in re.findall(r"\d+[a-zđ]?", m.group(1))}
+    heads: list[tuple[int, str]] = []
+    for i, c in enumerate(chunks):
+        found = {x.lower().lstrip("0") for x in re.findall(r"\bMẫu số\s+(\d+[a-zđ]?)\b", c.text)}
+        if 0 < len(found) < 3:
+            heads += [(i, x) for x in found]
+    if not names or not names <= {x for _, x in heads}:
+        return []
+    out: list[int] = []
+    for i, x in heads:
+        if x in names:
+            end = min((j for j, _ in heads if j > i), default=len(chunks))
+            out += [k for k in range(i, end) if k not in out]
+    return [chunks[k] for k in sorted(out)]
+
+
 def _node_text(node_id: str, chunks: list[Chunk]) -> str:
     exact = [c for c in chunks if c.provision_id == node_id]
     if exact:
@@ -803,6 +952,8 @@ def _citation_for(pid: str, base_doc, amending_doc) -> str:
             labels.append(f"Khoản {p[1:]}")
         elif p.startswith("PL"):
             labels.append(f"Phụ lục {p[2:]}")
+        elif re.fullmatch(r"T\d+", p):
+            continue  # khối thứ n của phụ lục
         else:
             labels.append(f"Điểm {p}")
     base = base_doc.display_name if base_doc else pid.split(":")[0]

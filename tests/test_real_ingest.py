@@ -285,8 +285,9 @@ def test_tiet_amendment_is_uncertain_and_partial_repeal_of_annex_is_not_whole_do
            "Điều 21. Hiệu lực\nThông tư này có hiệu lực thi hành từ ngày 30 tháng 7 năm 2015.")
     c = _corpus((_doc("111/2013/TT-BTC", "Thông tư 111", DocType.THONG_TU, date(2013, 8, 15), date(2013, 10, 1)), tt),
                 (_doc("92/2015/TT-BTC", "Thông tư 92", DocType.THONG_TU, date(2015, 6, 15), date(2015, 7, 30)), sua))
-    amend = {(e.src, e.dst) for e in c.edges if e.type == EdgeType.SUA_DOI_BO_SUNG}
-    assert amend == {("92/2015/TT-BTC:D20:K2", "111/2013/TT-BTC:D25:K1:c")}
+    amend = {(e.src, e.dst, e.method) for e in c.edges if e.type == EdgeType.SUA_DOI_BO_SUNG}
+    assert amend == {("92/2015/TT-BTC:D20:K2", "111/2013/TT-BTC:D25:K1:c", "regex"),
+                     ("92/2015/TT-BTC:D20:K3", "97/2015/QH13:PL1", "amend_appendix")}
     assert ("92/2015/TT-BTC:D20:K1", "111/2013/TT-BTC:D25:K1:b") in {(e.src, e.dst) for e in c.uncertain_edges}
     assert not [e for e in c.edges if e.type == EdgeType.BAI_BO and e.dst == "97/2015/QH13"]
     text = " ".join(x.text for x in c.chunks_for_provision("111/2013/TT-BTC:D25", date(2016, 1, 1)))
