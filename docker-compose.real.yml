@@ -1,0 +1,7 @@
+# Corpus thật (111 văn bản) thay corpus demo. Dựng trước bằng `make corpus-real`, rồi `make up-real`.
+services:
+  api:
+    environment:
+      CORPUS_PATH: /app/data/corpus.real.json
+    volumes:
+      - ./data/corpus.real.json:/app/data/corpus.real.json:ro

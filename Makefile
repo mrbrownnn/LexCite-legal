@@ -7,7 +7,7 @@ DEV_DATABASE_URL ?= postgresql://legal:legal@localhost:5433/legal
 DEV_REDIS_URL ?= redis://localhost:6380/0
 PROD_COMPOSE ?= $(COMPOSE) -f docker-compose.yml -f docker-compose.prod.yml
 
-.PHONY: ci-remote help dev up down logs seed-users graph-up graph-load graph-quality ingest ingest-pg eval eval-gate eval-candidates test lint fmt migrate \
+.PHONY: ci-remote corpus-real up-real help dev up down logs seed-users graph-up graph-load graph-quality ingest ingest-pg eval eval-gate eval-candidates test lint fmt migrate \
         jobs-daily jobs-billing corpus-update load-corpus prod-up prod-load-corpus alert-check \
         backup verify-backup restore models-up obs-up install e2e
 
@@ -65,6 +65,14 @@ graph-quality: ## Đo chất lượng topology graph bằng Cypher (cần make g
 
 ingest: ## Dựng data/corpus.json từ data/manifest.jsonl
 	$(PY) -m core.ingest.cli --manifest data/manifest.jsonl --out data/corpus.json
+
+corpus-real: ## Tải văn bản thật từ vbpl.vn theo data/manifest.real.jsonl (tôn trọng robots.txt, ~10 phút) rồi dựng data/corpus.real.json
+	$(PY) -m core.ingest.crawl --manifest data/manifest.real.jsonl
+	$(PY) -m core.ingest.cli --manifest data/manifest.real.jsonl --out data/corpus.real.json
+
+up-real: ## Chạy stack với corpus thật (cần make corpus-real trước)
+	@test -f data/corpus.real.json || { echo "Thiếu data/corpus.real.json: chạy make corpus-real trước"; exit 1; }
+	docker compose -f docker-compose.yml -f docker-compose.real.yml up --build -d
 
 ingest-pg: ## Dựng corpus và nạp vào Postgres (DATABASE_URL, mặc định compose dev)
 	DATABASE_URL=$${DATABASE_URL:-$(DEV_DATABASE_URL)} $(PY) -m core.ingest.cli --postgres

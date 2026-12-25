@@ -60,6 +60,16 @@ docker compose up --build       # postgres, redis, api :8000, web :3000
 # mở http://localhost:3000
 ```
 
+**Dùng AI thật trên luật thật:** đặt `LLM_PROVIDER=openai` + `OPENAI_API_KEY` (hoặc `LLM_PROVIDER=anthropic` + `ANTHROPIC_API_KEY`) trong `.env`, rồi:
+
+```bash
+uv venv -p 3.12 && uv pip install -e .
+make corpus-real                # tải 111 văn bản từ vbpl.vn và dựng corpus (~10 phút)
+make up-real                    # chạy stack với corpus thật -> http://localhost:3000
+```
+
+Chi phí đo trên máy: khoảng $0,007 mỗi câu hỏi (gpt-5.4-mini, kể cả lần gọi lại bằng gpt-5.5). Chế độ không key (`LLM_PROVIDER=offline`) không gọi AI: chỉ trích nguyên văn khoản tìm được.
+
 Kiểm thử E2E (Playwright, trình duyệt thật trên stack compose: đăng ký, hỏi đáp + nguồn, giới hạn tốc độ, nâng cấp mock,
 xuất PDF, 2FA, quên mật khẩu, chia sẻ, quản trị, mời thành viên, tài liệu riêng, ngày áp dụng):
 

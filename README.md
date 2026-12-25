@@ -11,7 +11,7 @@
 ![Next.js](https://img.shields.io/badge/Next.js-App_Router-000?logo=nextdotjs)
 ![Postgres](https://img.shields.io/badge/Postgres-pgvector-4169E1?logo=postgresql&logoColor=white)
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)
-![Runs offline](https://img.shields.io/badge/demo-runs_without_an_API_key-16795c)
+![Models](https://img.shields.io/badge/LLM-OpenAI_%7C_Claude-16795c)
 
 [English](README.md) · [Tiếng Việt](README.vi.md)
 
@@ -56,15 +56,36 @@ The core insight: in legal RAG, accuracy comes from **keeping the document struc
 </tr>
 </table>
 
-## Try it in 3 commands (no API key needed)
+## Try it
+
+### 1. Real AI on real laws (recommended)
+
+You need Docker, Python 3.12 with [uv](https://docs.astral.sh/uv/), and an OpenAI or Anthropic API key.
 
 ```bash
-cp .env.example .env          # offline LLM, simulated embeddings, mock billing
-make ingest                   # build the demo corpus
+cp .env.example .env
+# edit .env:  LLM_PROVIDER=openai  and  OPENAI_API_KEY=sk-...
+#        or:  LLM_PROVIDER=anthropic and ANTHROPIC_API_KEY=...
+uv venv -p 3.12 && uv pip install -e .
+make corpus-real     # download 111 laws from vbpl.vn and build the corpus (~10 min, polite crawling)
+make up-real         # → http://localhost:3000
+```
+
+Then ask something like *"How many days' notice must an employee give to quit?"* or *"Mức giảm trừ gia cảnh cho người phụ thuộc là bao nhiêu?"*.
+
+**Cost:** about **$0.007 per question** (measured locally over 43 questions with `gpt-5.4-mini`, including retries on the larger `gpt-5.5`). Every call is logged with tokens and cost on the admin AI dashboard.
+
+**Better retrieval:** the default embedder and reranker are lightweight stand-ins. For the quality in the numbers below, run `bge-m3` and `bge-reranker-v2-m3` locally with `docker compose --profile models up` and set `EMBEDDER=tei`, `RERANKER=tei`.
+
+### 2. Quick look, no API key
+
+```bash
+cp .env.example .env
+make ingest                   # small demo corpus
 docker compose up --build     # → http://localhost:3000
 ```
 
-Offline mode answers by quoting the retrieved clauses with `[n]` markers, enough to explore the whole flow. Plug in a real model with `LLM_PROVIDER=anthropic` or `LLM_PROVIDER=openai`, and self-hosted `bge-m3` + `bge-reranker-v2-m3` with `docker compose --profile models up`.
+This shows the interface, retrieval, citations and the sources panel. **It does not call an AI model**: answers are the retrieved clauses quoted verbatim with `[n]` markers, and the demo corpus is a small excerpt. Use path 1 to see real answers.
 
 ## How it works
 
