@@ -2,12 +2,12 @@
 SHELL := /bin/bash
 PY ?= .venv/bin/python
 COMPOSE ?= docker compose
-# Dev trên máy: compose mở postgres ở 5433, redis ở 6380.
+# Dev trên máy: compose mở postgres ở 5433, redis ở 6380, neo4j ở 7687.
 DEV_DATABASE_URL ?= postgresql://legal:legal@localhost:5433/legal
 DEV_REDIS_URL ?= redis://localhost:6380/0
 PROD_COMPOSE ?= $(COMPOSE) -f docker-compose.yml -f docker-compose.prod.yml
 
-.PHONY: ci-remote corpus-real up-real help dev up down logs seed-users graph-up graph-load graph-quality ingest ingest-pg eval eval-gate eval-candidates test lint fmt migrate \
+.PHONY: ci-remote corpus-real up-real help dev up down logs seed-users graph-quality ingest ingest-pg eval eval-gate eval-candidates test lint fmt migrate \
         jobs-daily jobs-billing corpus-update load-corpus prod-up prod-load-corpus alert-check \
         backup verify-backup restore models-up obs-up install e2e
 
@@ -19,16 +19,16 @@ install: ## Tạo .venv và cài thư viện (Python + web)
 	uv pip install -p $(PY) -e '.[dev]'
 	cd apps/web && npm ci
 
-dev: ## Postgres + Redis bằng compose, API (uvicorn --reload) và web (next dev) chạy trên máy
-	$(COMPOSE) up -d --wait postgres redis
+dev: ## Postgres + Redis + Neo4j bằng compose, API (uvicorn --reload) và web (next dev) chạy trên máy
+	$(COMPOSE) up -d --wait postgres redis neo4j
 	DATABASE_URL=$(DEV_DATABASE_URL) $(PY) -m apps.api.migrate
 	@trap 'kill 0' INT TERM EXIT; \
-	DATABASE_URL=$(DEV_DATABASE_URL) REDIS_URL=$(DEV_REDIS_URL) \
+	DATABASE_URL=$(DEV_DATABASE_URL) REDIS_URL=$(DEV_REDIS_URL) GRAPH_STORE=neo4j \
 	  $(PY) -m uvicorn apps.api.main:app --reload --port 8000 & \
 	(cd apps/web && API_INTERNAL_URL=http://localhost:8000 npm run dev) & \
 	wait
 
-up: ## Chạy toàn bộ stack bằng compose (postgres, redis, api, web)
+up: ## Chạy toàn bộ stack bằng compose (postgres, redis, neo4j, api, web)
 	$(COMPOSE) up -d --build
 
 down: ## Dừng stack (giữ dữ liệu trong volume)
@@ -46,13 +46,6 @@ obs-up: ## Bật otel-collector + Jaeger + Prometheus + Grafana (profile observa
 seed-users: ## Tạo tài khoản test dev (*@example.com, mật khẩu MockTest@2026; chỉ chạy khi ENV=dev/test)
 	$(PY) -m scripts.seed_dev_users
 
-graph-up: ## Bật Neo4j (profile graph) tại http://localhost:7474
-	$(COMPOSE) --profile graph up -d --wait neo4j
-
-graph-load: ## Xuất corpus (CORPUS=data/corpus.real.json) ra CSV và nạp vào Neo4j
-	$(PY) -m scripts.export_neo4j --corpus $(or $(CORPUS),data/corpus.real.json) --out data/neo4j/import
-	$(COMPOSE) --profile graph exec -T neo4j cypher-shell -u neo4j -p $${NEO4J_PASSWORD:-legalgraph} -f /scripts/neo4j_load.cypher
-
 ci-remote: ## Chạy CI trên GitHub Actions cho branch hiện tại (đã push) và chờ kết quả, không chạy test ở máy
 	@b=$$(git branch --show-current); \
 	git push -q -u origin "$$b" && \
@@ -60,8 +53,8 @@ ci-remote: ## Chạy CI trên GitHub Actions cho branch hiện tại (đã push)
 	id=$$(gh run list --workflow ci.yml --branch "$$b" --limit 1 --json databaseId -q '.[0].databaseId') && \
 	gh run watch "$$id" --exit-status || { gh run view "$$id" --log-failed | tail -80; exit 1; }
 
-graph-quality: ## Đo chất lượng topology graph bằng Cypher (cần make graph-up && make graph-load)
-	$(PY) -m scripts.graph_quality --out eval/results/graph_topology.md
+graph-quality: ## Đo chất lượng topology graph bằng Cypher trên Neo4j đang chạy (NEO4J_*, mặc định compose dev)
+	$(PY) -m scripts.graph_quality
 
 ingest: ## Dựng data/corpus.json từ data/manifest.jsonl
 	$(PY) -m core.ingest.cli --manifest data/manifest.jsonl --out data/corpus.json
@@ -74,7 +67,7 @@ up-real: ## Chạy stack với corpus thật (cần make corpus-real trước)
 	@test -f data/corpus.real.json || { echo "Thiếu data/corpus.real.json: chạy make corpus-real trước"; exit 1; }
 	docker compose -f docker-compose.yml -f docker-compose.real.yml up --build -d
 
-ingest-pg: ## Dựng corpus và nạp vào Postgres (DATABASE_URL, mặc định compose dev)
+ingest-pg: ## Dựng corpus và nạp vào Postgres + Neo4j (DATABASE_URL, mặc định compose dev)
 	DATABASE_URL=$${DATABASE_URL:-$(DEV_DATABASE_URL)} $(PY) -m core.ingest.cli --postgres
 
 eval: ## Chạy bộ đánh giá truy xuất (offline)
@@ -113,18 +106,18 @@ jobs-billing: ## Job thanh toán (mỗi 5 phút): đối soát đơn PayOS/VNPay
 	DATABASE_URL=$${DATABASE_URL:-$(DEV_DATABASE_URL)} REDIS_URL=$${REDIS_URL:-$(DEV_REDIS_URL)} \
 	  $(PY) -m apps.api.jobs billing
 
-corpus-update: ## Cập nhật corpus: crawl theo manifest, dựng lại, nạp Postgres, báo corpus:reload
+corpus-update: ## Cập nhật corpus: crawl theo manifest, dựng lại, nạp Postgres + Neo4j, báo corpus:reload
 	DATABASE_URL=$${DATABASE_URL:-$(DEV_DATABASE_URL)} REDIS_URL=$${REDIS_URL:-$(DEV_REDIS_URL)} \
 	  $(PY) -m core.ingest.update_job
 
-load-corpus: ## Nạp corpus JSON vào Postgres (CORPUS=data/corpus.real.json; idempotent, xóa văn bản đã gỡ)
+load-corpus: ## Nạp corpus JSON vào Postgres + Neo4j (CORPUS=data/corpus.real.json; idempotent, xóa văn bản đã gỡ)
 	DATABASE_URL=$${DATABASE_URL:-$(DEV_DATABASE_URL)} REDIS_URL=$${REDIS_URL:-$(DEV_REDIS_URL)} \
 	  $(PY) -m scripts.load_corpus --corpus $(or $(CORPUS),data/corpus.real.json) $(LOAD_ARGS)
 
 prod-up: ## Production: stack + TEI, kho văn bản từ Postgres (docker-compose.prod.yml)
 	$(PROD_COMPOSE) up -d --wait
 
-prod-load-corpus: ## Production: nạp ./data/<CORPUS_FILE> (mặc định corpus.real.json) vào Postgres bằng image api
+prod-load-corpus: ## Production: nạp ./data/<CORPUS_FILE> (mặc định corpus.real.json) vào Postgres + Neo4j bằng image api
 	$(PROD_COMPOSE) --profile tools run --rm loader
 
 alert-check: ## Kiểm tra lỗi / p95 / chi phí LLM / job / thanh toán / ghi trễ / backup, báo Telegram + email

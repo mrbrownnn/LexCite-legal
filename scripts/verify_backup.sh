@@ -56,7 +56,7 @@ min_rows() { # min_rows <bảng> -> số dòng tối thiểu (0 nếu không đ�
 status=0
 printf '%-20s %10s\n' "bảng" "số dòng"
 for t in schema_migrations plans users orgs subscriptions payment_orders conversations messages usage_events \
-         legal_documents legal_chunks legal_articles legal_edges; do
+         legal_documents legal_chunks legal_articles legal_edge_reviews; do
   if [[ "$(psql_q "$scratch" "SELECT to_regclass('public.$t') IS NOT NULL")" != "t" ]]; then
     printf '%-20s %10s\n' "$t" "THIẾU"
     case "$t" in schema_migrations) ;; *) status=1 ;; esac
