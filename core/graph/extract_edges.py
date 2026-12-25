@@ -547,6 +547,36 @@ def _reference_groups(plain: str, doc: Document, resolve: DocResolver,
     return out
 
 
+def _doc_level(so: str) -> int:
+    """Cấp hiệu lực theo ký hiệu: Quốc hội / UBTVQH, Chính phủ, Thủ tướng, bộ."""
+    kind = so.rsplit("/", 1)[-1]
+    return 1 if "QH" in kind else 3 if kind.startswith(("NĐ", "NQ")) else 4 if kind.startswith("QĐ") else 5
+
+
+def ended_docs(text: str, this: str, resolve: DocResolver) -> tuple[list[str], list[str]]:
+    """(văn bản bị thay thế cả, điều khoản bị bãi bỏ) trong một danh sách "... hết hiệu lực" / "thay thế ...".
+
+    Mỗi đoạn kết thúc bằng một số hiệu: "Nghị định số 58/2020/NĐ-CP ... và khoản 2 Điều 43 Nghị định số 158/2025/NĐ-CP" là
+    thay thế cả văn bản thứ nhất, bãi bỏ một khoản của văn bản thứ hai. Bỏ qua số hiệu chỉ để mô tả văn bản khác: "... sửa
+    đổi một số điều của Nghị định số X", "mẫu số 01 kèm theo Thông tư số X", "có hiệu lực từ ngày Nghị quyết số X hết hiệu
+    lực", và văn bản cấp cao hơn văn bản đang xét (thông tư không thể thay thế nghị định)."""
+    text = _drop_amended_lists(text)
+    whole: list[str] = []
+    parts: list[str] = []
+    start = 0
+    for m in RE_SO_HIEU.finditer(text):
+        seg, start, so = text[start:m.end()], m.end(), m.group(0)
+        # phần đứng trước tên văn bản: "... kèm theo [Thông tư số]", "... từ ngày [Nghị quyết số]"
+        lead = re.sub(r"(?s)^(.*)\b(?:" + DOC_KIND + r")\b.*$", r"\1", text[max(0, m.start() - 160):m.start()]).rstrip()
+        if so == this or _doc_level(this) > _doc_level(so) or re.search(r"(?:kèm theo|\btừ ngày)$", lead):
+            continue
+        if re.search(r"\bĐiều\s+\d", seg):
+            parts += [d for d in _refs_in(seg, this, None, resolve) if d.split(":")[0] != this]
+        elif not re.search(r"(?:sửa đổi|bổ sung|hướng dẫn|quy định chi tiết)[^;]*\bcủa$", lead):
+            whole.append(resolve("", so) or so)
+    return list(dict.fromkeys(whole)), list(dict.fromkeys(parts))
+
+
 def extract_edges(parsed: ParseResult, doc: Document, resolve: DocResolver,
                   has_article: Callable[[str], bool] | None = None) -> ExtractResult:
     """`has_article(id Điều)`: Điều có trong corpus không (để gán dẫn chiếu không ghi tên văn bản của văn bản
@@ -774,31 +804,26 @@ def extract_edges(parsed: ParseResult, doc: Document, resolve: DocResolver,
 
         # --- Thay thế / hết hiệu lực (điều khoản thi hành).
         for m in RE_THAY_THE.finditer(text):
-            for so in RE_SO_HIEU.findall(_drop_amended_lists(m.group("body"))):
-                dst = resolve("", so) or so
-                if dst != this:
-                    res.edges.append(Edge(this, dst, EdgeType.THAY_THE, evidence=m.group(0)[:300]))
+            whole, refs = ended_docs(m.group("body"), this, resolve)
+            res.edges += [Edge(this, d, EdgeType.THAY_THE, evidence=m.group(0)[:300]) for d in whole]
+            res.edges += [Edge(this, d, EdgeType.BAI_BO, evidence=m.group(0)[:300], confidence=0.9) for d in refs]
         for m in RE_HET_HIEU_LUC.finditer(strip_quotes(text)):
-            before = _drop_amended_lists(m.group("before"))
-            # Mỗi đoạn kết thúc bằng một số hiệu: "Nghị định số 58/2020/NĐ-CP ... và khoản 2 Điều 43 Nghị định số
-            # 158/2025/NĐ-CP ... hết hiệu lực" là thay thế cả văn bản thứ nhất, bãi bỏ một khoản của văn bản thứ hai.
-            start = 0
-            for sm in RE_SO_HIEU.finditer(before):
-                seg, start, so = before[start:sm.end()], sm.end(), sm.group(0)
-                if so == this:
-                    continue
-                if re.search(r"\bĐiều\s+\d", seg):  # điều khoản cụ thể hết hiệu lực = bãi bỏ
-                    res.edges += [Edge(this, dst, EdgeType.BAI_BO, evidence=m.group(0)[:300], confidence=0.9)
-                                  for dst in _refs_in(seg, this, None, resolve) if dst.split(":")[0] != this]
-                else:
-                    res.edges.append(Edge(this, resolve("", so) or so, EdgeType.THAY_THE, evidence=m.group(0)[:300],
-                                          confidence=0.9))
+            whole, refs = ended_docs(m.group("before"), this, resolve)
+            res.edges += [Edge(this, d, EdgeType.THAY_THE, evidence=m.group(0)[:300], confidence=0.9) for d in whole]
+            res.edges += [Edge(this, d, EdgeType.BAI_BO, evidence=m.group(0)[:300], confidence=0.9) for d in refs]
 
         # --- Điểm của khoản "Các quy định sau đây hết hiệu lực": mỗi điểm nêu điều khoản + văn bản bị bãi bỏ.
         par = by_id.get(node.parent_id) if node.level == NodeLevel.DIEM and node.parent_id else None
         if par is not None and RE_LIST_REPEAL.search(_first_line(par.text or "")):
             item = _drop_phrase_segments(_drop_amended_lists(re.sub(r"\([^)]*\)", " ", _first_line(text))))
-            if RE_SO_HIEU.search(item) and re.search(r"\b(?:Điều|khoản|điểm)\b", item, re.IGNORECASE):
+            bare = re.sub(r"^\s*[a-zđ]\d*\)\s*", "", item)
+            if RE_WHOLE_DOC.match(bare):
+                # "d) Nghị định số 149/2018/NĐ-CP ... quy định chi tiết khoản 3 Điều 63 của Bộ luật Lao động ...;": bãi bỏ cả
+                # nghị định; "khoản 3 Điều 63" thuộc tên của nó.
+                for dst in [] if re.search(r"\btrừ\b", _first_line(text)) else ended_docs(bare, this, resolve)[0]:
+                    res.edges.append(Edge(node.node_id, dst, EdgeType.BAI_BO, evidence=item[:300], confidence=0.9))
+                amending = True
+            elif RE_SO_HIEU.search(item) and re.search(r"\b(?:Điều|khoản|điểm)\b", item, re.IGNORECASE):
                 amending = True
                 for dst in _refs_in(_lower_ref(item), this, None, resolve):
                     if dst.split(":")[0] != this:
