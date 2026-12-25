@@ -195,7 +195,7 @@ chờ duyệt.
 
 - **Nạp.** `CORPUS_SOURCE=file`: api đồng bộ graph lúc khởi động. `CORPUS_SOURCE=postgres`: `make prod-load-corpus` nạp cả
   Postgres và Neo4j; `/readyz` báo `graph=false` cho tới khi Neo4j có đủ mọi văn bản trong kho. Chỉ văn bản có phần graph
-  thay đổi mới được ghi lại. Đo trên laptop với corpus 111 văn bản: nạp lần đầu khoảng 14 giây, nạp lại khi không đổi 0,5 giây,
+  thay đổi mới được ghi lại. Đo trên laptop với corpus 111 văn bản: nạp lần đầu khoảng 18 giây, nạp lại khi không đổi 0,4 giây,
   truy vấn mở rộng p50 1,6 ms và p95 4,5 ms.
 - **Bộ nhớ.** Heap 512 MB và page cache 256 MB (`docker-compose.yml`); đo sau khi nạp corpus 111 văn bản, container dùng
   khoảng 0,9 GB. Production giới hạn 1,5 GB; corpus lớn hơn nhiều thì tăng cả heap, page cache và giới hạn này.
