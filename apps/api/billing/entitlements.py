@@ -67,11 +67,14 @@ class EntitlementService:
         return await self.for_plan(await self.plan_of(org_id))
 
     async def can(self, org_id, feature: str) -> bool:
+        """Cổng NĂNG LỰC kiểu bool (export, api_keys, watch_provisions...). "null = không giới hạn" chỉ áp dụng cho
+        hạn mức dạng SỐ (xem limit()); ở đây một quyền thiếu/không khai báo (None) phải bị TỪ CHỐI (fail-closed),
+        nếu không một gói cấu hình sai sẽ mở quyền trả phí cho mọi tổ chức."""
         v = (await self.all_for(org_id)).get(feature)
         if isinstance(v, bool):
             return v
-        if v is None:              # null = không giới hạn
-            return True
+        if v is None:              # quyền không khai báo trong gói -> từ chối (fail-closed)
+            return False
         return bool(v)             # số > 0
 
     async def limit(self, org_id, metric: str) -> int | None:
