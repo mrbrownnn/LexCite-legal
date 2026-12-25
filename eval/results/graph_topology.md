@@ -83,7 +83,7 @@ khoản có nội dung hiệu lực ngày 2026-12-25 khác trước. Đã đọc
 bản gốc; chưa đối chiếu từng điều khoản một. Nhóm cần người có chuyên môn xem lại trước:
 
 - 36/2005/QH11: 164 điều khoản đóng ngày 2028-01-01 thay vì 2027-07-01; 106 điều khoản mới được ghi bãi bỏ từ 2027-07-01.
-- 102/2024/NĐ-CP (123) theo NĐ 226/2025; 168/2024/NĐ-CP (81) theo NĐ 238/2026, trong đó 31 điều khoản của Điều 3 khoản 3 không còn bị đóng nhầm.
+- 102/2024/NĐ-CP (123, trong đó 116 theo NĐ 226/2025); 168/2024/NĐ-CP (81, chủ yếu theo NĐ 238/2026), trong đó 31 điều khoản của Điều 3 khoản 3 không còn bị đóng nhầm.
 - 68/2026/NĐ-CP: Điều 3, 4, 9–12, 17, 18 có lại nội dung sau khi thay "500 triệu" bằng "01 tỷ".
 - 59/2020/QH14 Điều 25, 26, 50 có hiệu lực trở lại; 123/2024/NĐ-CP Điều 29 bị bãi bỏ một phần.
 - 31/2024/QH15 Điều 190, 248 (từ 2024-04-01); 35/2024/QH15 Điều 43, 50 (từ 2024-10-01); 48/2024/QH15 Điều 5 khoản 25 (từ 2026-01-01).
