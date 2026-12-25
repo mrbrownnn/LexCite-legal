@@ -184,7 +184,7 @@ laptop mất hơn một giờ; embedder lúc nạp và lúc chạy API phải gi
 ### 5.2 Knowledge graph trên Neo4j
 
 Neo4j giữ cấu trúc văn bản và cạnh pháp lý (sửa đổi, thay thế, bãi bỏ, hướng dẫn, dẫn chiếu, định nghĩa); Postgres giữ
-nội dung, embedding và quyết định duyệt cạnh (`legal_edge_reviews`). Trên corpus 111 văn bản: 18.138 cạnh pháp lý và 25 cạnh
+nội dung, embedding và quyết định duyệt cạnh (`legal_edge_reviews`). Trên corpus 111 văn bản: 18.455 cạnh pháp lý và 21 cạnh
 chờ duyệt.
 
 | Biến | Ý nghĩa |

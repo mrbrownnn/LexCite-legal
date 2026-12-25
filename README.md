@@ -74,7 +74,7 @@ make up-real         # → http://localhost:3000
 
 Then ask something like *"How many days' notice must an employee give to quit?"* or *"Mức giảm trừ gia cảnh cho người phụ thuộc là bao nhiêu?"*.
 
-**Cost:** about **$0.007 per question** (measured locally over 43 questions with `gpt-5.4-mini`, including retries on the larger `gpt-5.5`). Every call is logged with tokens and cost on the admin AI dashboard.
+**Cost:** about **$0.007 to $0.014 per question** (two local runs of 43 and 52 questions with `gpt-5.4-mini`, including retries on the larger `gpt-5.5`). Every call is logged with tokens and cost on the admin AI dashboard.
 
 **Better retrieval:** the default embedder and reranker are lightweight stand-ins. For the quality in the numbers below, run `bge-m3` and `bge-reranker-v2-m3` locally with `docker compose --profile models up` and set `EMBEDDER=tei`, `RERANKER=tei`.
 
@@ -111,7 +111,7 @@ flowchart LR
 
 **Validity is data, not a prompt.** When a clause is amended, the old version gets a `valid_to` and the new one opens as `…@<amending law>`. Superseded text is kept, so "what applied in 2023?" works, but it never leaks into a "today" answer. Resolutions that only *adjust an amount* are linked too, so the newest figure wins.
 
-**Legal knowledge graph.** 18,138 typed legal edges (amends, replaces, repeals, guides, refers to, defines) on the 111-document corpus, plus 25 awaiting human review, live in Neo4j. Each question expands one hop from the retrieved clauses with a Cypher query (p50 1.6 ms, p95 4.5 ms on a laptop); amendment history follows the chain across documents. Postgres keeps the text, the embeddings and the human review decisions.
+**Legal knowledge graph.** 18,455 typed legal edges (amends, replaces, repeals, guides, refers to, defines) on the 111-document corpus, plus 21 awaiting human review, live in Neo4j. Each question expands one hop from the retrieved clauses with a Cypher query (p50 1.6 ms, p95 4.5 ms on a laptop); amendment history follows the chain across documents. Postgres keeps the text, the embeddings and the human review decisions.
 
 The graph is derived entirely from the corpus, so it needs no backup, and it grows document by document: only documents whose part of the graph changed are rewritten (first load about 14 s, unchanged reload 0.5 s). A reference to a law that is not loaded yet is kept as a placeholder node and connects by itself once that law is added.
 
@@ -123,12 +123,17 @@ The graph is derived entirely from the corpus, so it needs no backup, and it gro
 
 | What | Result | Notes |
 |---|---|---|
-| Retrieval Recall@10 | **0.956** | 87-document corpus, 113 questions, bge-m3 + bge-reranker-v2-m3 ([details](eval/results/real_models.md)) |
+| Retrieval Recall@10 | **0.966** | 111-document corpus, 134 Vietnamese questions, bge-m3 + bge-reranker-v2-m3; 0.949 on 39 English ones ([details](eval/results/real_models.md)) |
+| Fully correct answers | **82%** | vs 45% for `gpt-5.4-mini` and 57% for `gpt-5.5` without retrieval, 44 questions ([details](eval/results/api_benchmark.md)) |
+| Answers contradicting the law | **5%** | vs 48% and 39%, same questions |
+| Answers citing a missing or expired article | **0** | vs 16% and 16%, same questions |
 | Expired chunks in context | **0** | on every configuration tested |
 | Citation false alarms | **0 / 5** | down from 11/15, same 32 answers ([details](eval/results/verify_regression.md)) |
 | Prompt-injection attack success | **1.7%** | 58 attacks, 0 false positives on 30 benign questions |
 | Graph structural integrity | **0.999** | average of 28 Cypher checks ([details](eval/results/graph_topology.md)) |
 | Automated tests | **850+** | pytest + vitest + Playwright e2e, all in CI |
+
+The answer comparison was judged by an LLM (`gpt-5.5`), the reference answers come from LexCite's own corpus, and the plain models had no web search. It predates the latest graph and retrieval fixes. On the 8 English questions LexCite did not beat the plain models.
 
 The evaluation questions were drafted with AI help and have **not yet been reviewed by lawyers**. Treat the numbers as engineering signals, not legal accuracy claims. Known weak spots are listed in the eval reports, e.g. the verifier still misses about half of swapped-subject mutations.
 
